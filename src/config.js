@@ -620,7 +620,12 @@ const CONFIG = {
 
   // Whale body model (render only): tail beat speed and amplitude grow with swim speed; `bend` is how much
   // the body curves into turns.
-  whaleLook: { beatIdle: 1.4, beatPerSpeed: 4.5, ampIdle: 0.25, ampPerSpeed: 1.0, tailSwing: 13, bend: 20 },
+  // A bigger whale beats its tail slower (beat x size^beatSizeExp) but each beat is a felt surge: thrust and top speed
+  // pulse with the beat by pulse[0] (calf) .. pulse[1] (full size), with a deep thump from beatSoundAt size on.
+  // Age shows on the body: the narrow lower jaw hangs open more (jawHang, radians), more and bigger teeth, more
+  // scars (squid sucker rings and scratches) on the head (scars[0]..scars[1]).
+  whaleLook: { beatIdle: 1.4, beatPerSpeed: 4.5, ampIdle: 0.25, ampPerSpeed: 1.0, tailSwing: 13, bend: 20,
+               beatSizeExp: -0.7, pulse: [0.1, 0.4], beatSoundAt: 1.6, jawHang: [0.03, 0.16], teeth: [6, 16], scars: [2, 22] },
 
   // Testing only. noDeath: dying heals you and puts you back at the surface above where you died
   // (respawnInvuln s of invulnerability). Set noDeath to false for the real game.

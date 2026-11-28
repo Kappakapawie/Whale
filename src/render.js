@@ -600,8 +600,33 @@ function drawWhaleModel(ctx, w, mode, px) {
     const i = 12 + k * 1.4 | 0, p = top[i], q = bot[i];
     ctx.beginPath(); ctx.moveTo(p[0], p[1] + 6); ctx.quadraticCurveTo(p[0] - 3, (p[1] + q[1]) / 2, p[0] + 1, q[1] - 6); ctx.stroke();
   }
-  // lower jaw and mouth line
-  ctx.strokeStyle = 'rgba(20,26,32,0.6)'; ctx.lineWidth = 1.4;
+  // age (0 = calf, 1 = full grown) shows on the head: scars, and a narrow lower jaw that hangs open with more teeth
+  const age = clamp((w.size - 1) / (CONFIG.growth.maxSize - 1), 0, 1);
+  // scars: round squid-sucker rings and long scratches on the head, more of them the older you are
+  const nScar = Math.round(lerp(A.scars[0], A.scars[1], age));
+  ctx.lineCap = 'round';
+  for (let k = 0; k < nScar; k++) {
+    const sx = 40 + hash(k, 3.1) * 50, i = Math.max(1, Math.min(10, Math.round((94 - sx) / (174 / N))));
+    const sy = top[i][1] + 4 + hash(k, 7.7) * (bot[i][1] - top[i][1] - 12) * 0.75;
+    ctx.strokeStyle = `rgba(215,222,228,${(0.22 + 0.2 * hash(k, 1.9)).toFixed(3)})`; ctx.lineWidth = 0.7;
+    if (hash(k, 5.3) < 0.55) { ctx.beginPath(); ctx.arc(sx, sy, 0.9 + hash(k, 2.2) * 1.6, 0, TAU); ctx.stroke(); } // sucker ring
+    else { const a = (hash(k, 4.4) - 0.5) * 1.2, l = 5 + hash(k, 6.6) * 11; // scratch
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - l * 0.5 * Math.cos(a), sy - l * 0.5 * Math.sin(a) + 1.5, sx - l * Math.cos(a), sy - l * Math.sin(a)); ctx.stroke(); }
+  }
+  // the narrow lower jaw, hinged at the back of the mouth, hanging open a little (more with age, and while eating)
+  const hang = lerp(A.jawHang[0], A.jawHang[1], age) + (w.jawOpen || 0) * 0.25 + 0.015 * Math.sin(ph * 0.5);
+  const hx = 28, hy = bot[8][1] - 4;
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(hang);
+  const jl = 58, nT = Math.round(lerp(A.teeth[0], A.teeth[1], age)), tH = lerp(1.6, 3.4, age);
+  ctx.fillStyle = '#f2ede2'; // teeth on top of the jaw, pointing up into the gap
+  for (let k = 0; k < nT; k++) { const tx = 6 + (k + 0.5) * (jl - 10) / nT;
+    ctx.beginPath(); ctx.moveTo(tx - 1, -1.2); ctx.lineTo(tx, -1.2 - tH * (0.8 + 0.4 * hash(k, 9))); ctx.lineTo(tx + 1, -1.2); ctx.fill(); }
+  ctx.fillStyle = alive ? '#5d6670' : '#3a3e44'; // the jaw itself: a long, narrow rod
+  ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(jl, -1.4); ctx.quadraticCurveTo(jl + 3, 0.5, jl - 1, 2.4); ctx.lineTo(4, 3.4); ctx.quadraticCurveTo(-2, 1, 0, -2); ctx.fill();
+  ctx.fillStyle = 'rgba(220,230,238,0.35)'; ctx.fillRect(6, 1.2, jl - 10, 1); // pale underside
+  ctx.restore();
+  // the dark gap of the open mouth under the head
+  ctx.strokeStyle = 'rgba(14,18,22,0.7)'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(86, bot[1][1] - 4); ctx.quadraticCurveTo(60, bot[4][1] - 3, 28, bot[8][1] - 5); ctx.stroke();
   // eye with a glint
   const ey = top[8][1] + 0.62 * (bot[8][1] - top[8][1]);
@@ -876,6 +901,10 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
+// Classic, readable bar colours: red health, blue air, amber food (darker when too low to sprint), violet size,
+// green zone adaptation (gold when you rule it), yellow-green venom.
+const BARS = { health: '#D9443F', air: '#3E8FD6', food: '#E0A23A', foodLow: '#8A6A34', size: '#8E79D2', zone: '#5FAE5A',
+               zoneRuled: '#D8B443', venom: '#A6C93A' };
 function bar(ctx, x, y, w, frac, color, label, warn) {
   hudFont(ctx, 12, true, true); ctx.fillStyle = warn ? HUD.warn : HUD.text;
   if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
@@ -885,7 +914,7 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
   ctx.fillStyle = 'rgba(255,255,255,0.10)'; roundRect(ctx, bx, y - h / 2, w, h, 4); ctx.fill();
   ctx.strokeStyle = 'rgba(207,239,245,0.25)'; ctx.lineWidth = 1; roundRect(ctx, bx + 0.5, y - h / 2 + 0.5, w - 1, h - 1, 4); ctx.stroke();
   if (f > 0.01) {
-    ctx.save(); ctx.shadowColor = warn ? HUD.warn : color; ctx.shadowBlur = 8;
+    ctx.save(); ctx.shadowColor = warn ? HUD.warn : color; ctx.shadowBlur = 3; // a soft glow, not neon
     ctx.fillStyle = warn ? HUD.warn : color; roundRect(ctx, bx, y - h / 2, Math.max(h, w * f), h, 4); ctx.fill(); ctx.restore();
   }
   return bx;
@@ -905,17 +934,17 @@ function drawHUD(ctx, game) {
     // --- top left: four thin stat lines, no numbers
     const BW = 220, L = 28;
     ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, game.wanted > 0 ? 184 : 148, 6); ctx.fill(); // backing for contrast
-    bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, HUD.cyan, 'AIR', lowAir && blinkOn);
+    bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, BARS.air, 'AIR', lowAir && blinkOn);
     const poisoned = w.poisonT > 0; // stonefish venom: the health bar turns sickly green and blinks
-    bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? '#B8F06A' : '#F2F7F8', poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
+    bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? BARS.venom : BARS.health, poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
-    const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? HUD.food : '#A88B4A', 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
+    const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
-    bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), '#9C8CFF', 'SIZE');
+    bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);
     if (zd) {
-      bar(ctx, L, 120, BW, ruled ? 1 : (w.adapt[zd.id] || 0), ruled ? HUD.food : HUD.green, 'ZONE');
+      bar(ctx, L, 120, BW, ruled ? 1 : (w.adapt[zd.id] || 0), ruled ? BARS.zoneRuled : BARS.zone, 'ZONE');
       hudLabel(ctx, `${zd.name.toUpperCase()} · ${ruled ? 'YOU RULE IT' : 'ADAPTING - YOU ARE WEAK HERE'}`, L, 142, ruled ? HUD.food : HUD.text);
     }
     if (game.wanted > 0) { // GTA-style wanted stars

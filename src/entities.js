@@ -184,14 +184,17 @@ class Whale {
     this.atSurface = atSurface;
 
     if (inWater) {
+      // each tail beat is a surge, stronger the bigger you are (CONFIG.whaleLook.pulse)
+      const WL = CONFIG.whaleLook, age = clamp((this.size - 1) / (CONFIG.growth.maxSize - 1), 0, 1);
+      const beat = Math.sin(this.swimPhase || 0), P = lerp(WL.pulse[0], WL.pulse[1], age);
       if (moving) {
-        const l = Math.hypot(ix, iy);
-        this.vx += ix / l * s.accel * mult * dt;
-        this.vy += iy / l * s.accel * mult * dt;
+        const l = Math.hypot(ix, iy), th = 1 + P * beat;
+        this.vx += ix / l * s.accel * mult * th * dt;
+        this.vy += iy / l * s.accel * mult * th * dt;
       }
       const k = Math.exp(-s.drag * dt);
       this.vx *= k; this.vy *= k;
-      const sp = Math.hypot(this.vx, this.vy), max = s.maxSpeed * mult;
+      const sp = Math.hypot(this.vx, this.vy), max = s.maxSpeed * mult * (1 + 0.35 * P * beat);
       if (sp > max) { const f = lerp(1, max / sp, Math.min(1, dt * 4)); this.vx *= f; this.vy *= f; }
     } else {
       this.vy += 900 * dt; // breaching: gravity in the air
@@ -211,10 +214,13 @@ class Whale {
     // Animation state for the body model (render only): the tail beats faster and wider with speed,
     // and the body bends into turns.
     const A = CONFIG.whaleLook, sf = clamp(sp / s.maxSpeed, 0, 1.6);
-    this.swimPhase = (this.swimPhase || 0) + dt * (A.beatIdle + A.beatPerSpeed * sf);
+    const prevBeat = Math.sin(this.swimPhase || 0);
+    this.swimPhase = (this.swimPhase || 0) + dt * (A.beatIdle + A.beatPerSpeed * sf) * Math.pow(this.size, A.beatSizeExp); // big = slow, heavy beats
+    if (this.size >= A.beatSoundAt && sf > 0.3 && this.y > 0 && prevBeat < 0 && Math.sin(this.swimPhase) >= 0) game.sfx.beat(clamp((this.size - 1) / 2, 0, 1) * Math.min(1, sf));
     this.swimAmp = lerp(this.swimAmp || 0, A.ampIdle + A.ampPerSpeed * sf, Math.min(1, dt * 3));
     const turn = angleDiff(this.lastAngle ?? this.angle, this.angle) / Math.max(dt, 1e-3);
     this.lastAngle = this.angle;
+    this.jawOpen = Math.max(0, (this.jawOpen || 0) - dt * 2);
     this.bend = lerp(this.bend || 0, clamp(turn, -2, 2), Math.min(1, dt * 4));
 
     // Breathing (in the cosmic realm the whale is godly: no air needed, no pressure)

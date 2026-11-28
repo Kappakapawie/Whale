@@ -138,6 +138,7 @@ function updateGrab(game, dt) {
     g.biteT = thrash ? G.thrashInterval : G.biteInterval;
     if (biteGrabbed(game, g)) return; // it died
   }
+  w.jawOpen = 1; // the jaw gapes while you hold something
   game.fight = { prey: p, t: 1, label: game.fight ? game.fight.label : 'grabbed', grip: 1 - clamp(g.escape, 0, 1), open: g.openT > 0 };
   if (g.escape >= 1) breakFree(game, g);
 }

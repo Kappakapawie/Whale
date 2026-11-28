@@ -385,7 +385,11 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   bottom right only when you have some. Keep the screen this quiet: show numbers only where they matter.
 - **Whale model** (`drawWhaleModel`, `CONFIG.whaleLook`): shaded sperm whale drawn along a bending spine; the tail
   beats faster/wider with speed and the body curves into turns (`swimPhase`/`swimAmp`/`bend` set in `Whale.update`).
-  It's only the picture - collision and sonar still use `w.poly`.
+  It's only the picture - collision and sonar still use `w.poly`. **Age shows**: the narrow lower jaw hangs open
+  more with size (`whaleLook.jawHang`, gaping while you hold prey - `whale.jawOpen`) with more and bigger teeth
+  (`teeth`), and the head gathers squid-sucker rings and scratches (`scars`). **A big whale is heavy**: its tail beats
+  slower (`beatSizeExp`) and every beat is a felt surge - thrust and top speed pulse with the beat (`pulse`, about
+  +-20% speed at full size) with a deep thump (`Sfx.beat`, from `beatSoundAt` size).
 - **3D creature models** (`src/models3d.js`, `MODELS3D`, `drawCreature3D`, `CONFIG.models3d`): every prey, orca,
   ambient/mythical animal and carcass is drawn as a small lit 3D mesh (body lofted from cross-sections + flat fins +
   waving strands for arms/tentacles), sorted back to front. Each keeps a 3D orientation from how it moves
@@ -417,7 +421,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   warm or blue cast, light shafts and caustics fade at night, and the darkness overlay is rebuilt as daylight
   changes. Night is real gameplay: `lightAt` includes daylight (down to `nightLight`), so the deep starts shallower,
   orcas see you less well and stealth works better.
-- **Stat bars**: 8 px rounded bars with a soft glow, bold labels and a dark backing panel (no numbers).
+- **Stat bars**: 8 px rounded bars with a soft glow, bold labels and a dark backing panel (no numbers), in classic
+  readable colours (`BARS` in render.js): red health (yellow-green VENOM while poisoned), blue air, amber food,
+  violet size, green zone (gold when ruled).
 - **Water shading** (`drawWaterShading`): dappled caustics under the surface, slow parallax haze, marine snow and a
   screen vignette - all drawn before the darkness, so the deep stays black.
   P / Esc: pause, which also shows the sound menu (sliders for master, sonar, eating/breathing and damage/harpoons;
