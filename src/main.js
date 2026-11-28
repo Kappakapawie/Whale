@@ -610,7 +610,7 @@ class Game {
     if (solid.kind === 'hazard') return 'hazard';
     const o = solid.owner;
     // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
-    // swimmers and stonefish are grey; everything else is yellow
+    // swimmers and stonefish are seafloor blue; everything else is yellow
     if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
     if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
     return o.sp === this.whale.topSpecies() ? 'edible' : 'old';
