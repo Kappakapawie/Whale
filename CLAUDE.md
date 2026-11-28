@@ -515,6 +515,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 
 ## Working agreements for Claude
 
+- **Context budget: 300k tokens, not 1 million.** Keep a session's context under ~300k tokens: when a conversation
+  gets near that, it should be compacted (`/compact`) or continued in a fresh session. (A note in this file can't
+  change the model's context window itself - that is the model/session setting; this is the working rule.)
 - Keep changes small and playable; after a change, run the game in the browser and check the console for errors.
 - When adding a feature, put its numbers in `config.js` and update this file's file map / gameplay section.
 - Respect the hard design rules above; if a request conflicts with them, point it out and ask.
