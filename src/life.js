@@ -68,6 +68,7 @@ function startGrab(game, p, need) {
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
                 missT: 0, prevPress: game.input.beamHeld,
+                thrash: null, thrashT: rand(0.6, 1.1), fightK: need.strength >= G.thrashMin, // real fight: thrash prompts + slow motion
                 ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
   const label = need.ratio > 0.85 ? 'a real struggle' : need.strength > 1 ? 'it fights back' : need.struggle ? need.struggle.label : 'grabbed';
   game.fight = { prey: p, t: 1, label };
@@ -110,9 +111,30 @@ function updateGrab(game, dt) {
       else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
     }
   }
+  // a real fight: it THRASHES toward one of 8 directions - follow it with the movement keys or you let go
+  if (g.fightK) {
+    if (!g.thrash) {
+      g.thrashT -= dt;
+      if (g.thrashT <= 0 && g.openT <= 0) {
+        const a = Math.floor(Math.random() * 8) * Math.PI / 4;
+        g.thrash = { a, t: G.thrashWindow };
+        const j = G.thrashYank * Math.sqrt(w.size) * (0.6 + 0.4 * g.strength);
+        w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
+        addShake(game, biteLoudness(g.strength) * 0.7);
+      }
+    } else {
+      g.thrash.t -= dt;
+      const ix = (game.input.right ? 1 : 0) - (game.input.left ? 1 : 0), iy = (game.input.down ? 1 : 0) - (game.input.up ? 1 : 0);
+      if ((ix || iy) && Math.abs(angleDiff(Math.atan2(iy, ix), g.thrash.a)) < G.thrashAngle) { // you went with it: you hold on
+        g.escape = Math.max(0, g.escape - G.thrashHoldKnock);
+        game.popup(p.x, p.y - p.radius - 14, 'HOLD!', '#bfffd0');
+        g.thrash = null; g.thrashT = rand(G.thrashEvery[0], G.thrashEvery[1]) / (0.7 + 0.3 * Math.min(2, g.strength));
+      } else if (g.thrash.t <= 0) { letGo(game, g); return; }
+    }
+  }
   // it thrashes: yanks you around and slows you down (not while it is tired)
   g.jerkT -= dt;
-  if (g.jerkT <= 0 && g.openT <= 0) {
+  if (!g.fightK && g.jerkT <= 0 && g.openT <= 0) {
     g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
     const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
     w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
@@ -178,6 +200,35 @@ function biteGrabbed(game, g) {
   return true;
 }
 
+// You missed a thrash and let go: it speeds away with a boost - or, if it is stronger than you, it turns on you.
+function letGo(game, g) {
+  const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab, a = g.thrash ? g.thrash.a : rand(0, TAU);
+  releaseGrab(game);
+  p.regrabT = G.regrabTime; p.planT = 0;
+  game.localEcho(p);
+  if (g.strength >= G.turnOnAt) {
+    p.ragingT = G.turnChase; p.fleeT = 0; p.attackT = 0.6;
+    p.rageDamage = G.turnDamage * g.strength * w.stats.maxHealth;
+    throwOff(game, p.x, p.y, G.turnDamage * g.strength, g.ratio, `Mauled by a ${sp.name.toLowerCase()} that turned on you.`);
+    game.popup(p.x, p.y - p.radius - 24, 'IT TURNS ON YOU', '#ffb0b0');
+    game.fight = { prey: p, t: 2.5, label: 'it turns on you' };
+    return;
+  }
+  p.fleeT = G.releaseFlee; p.boostT = G.releaseFlee * 0.5; p.stamina = 1; p.exhausted = false;
+  const v = (sp.fleeSpeed || 60) * G.releaseBoost;
+  p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.angle = a; p.updatePoly();
+  game.popup(p.x, p.y - p.radius - 20, 'YOU LET GO', '#ffd166');
+  game.fight = { prey: p, t: 2, label: 'let go' };
+}
+
+// slow motion while you fight something in your jaws (CONFIG.grab.timeScale)
+function fightTimeScale(game, realDt) {
+  const G = CONFIG.grab, want = game.grab && game.grab.fightK && game.state === 'playing' ? G.timeScale : 1;
+  game.timeScale = lerp(game.timeScale || 1, want, Math.min(1, realDt / G.slowEase));
+  if (Math.abs(game.timeScale - want) < 0.01) game.timeScale = want;
+  return game.timeScale;
+}
+
 function breakFree(game, g) {
   const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
   releaseGrab(game);
@@ -194,6 +245,68 @@ function breakFree(game, g) {
     game.popup(w.head.x, w.head.y - 50 * w.size, 'IT LASHES OUT', '#ffb0b0');
   }
   game.fight = { prey: p, t: 2.5, label: 'broke free' };
+}
+
+// ================================================================ trailing tentacles (giant squid)
+// The path the animal swam is recorded behind it; its two long tentacles lie along that path (spread a little to
+// each side, waving), so they follow every turn it made. They are sonar solids owned by the animal.
+function updateTrailTentacles(p, t) {
+  const T = p.sp.trailTentacles, L = p.length * T.length;
+  const c = Math.cos(p.angle), s = Math.sin(p.angle);
+  const bx = p.x - c * p.length * 0.42, by = p.y - s * p.length * 0.42; // the rear of the body
+  const path = p.trailPath || (p.trailPath = []);
+  if (!path.length || dist(path[0][0], path[0][1], bx, by) > T.spacing) path.unshift([bx, by]);
+  else { path[0][0] = bx; path[0][1] = by; }
+  // walk back along the path for L units (straight on behind if the path is short)
+  const pts = [[bx, by]]; let left = L, i = 1;
+  while (left > 0) {
+    const a = pts[pts.length - 1];
+    let nx, ny;
+    if (i < path.length) { nx = path[i][0]; ny = path[i][1]; i++; }
+    else { const b = pts.length > 1 ? pts[pts.length - 2] : [bx + c, by + s]; const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1;
+           nx = a[0] + dx / l * T.spacing; ny = a[1] + dy / l * T.spacing + 2; }
+    const d = dist(a[0], a[1], nx, ny);
+    if (d < 0.01) continue;
+    if (d > left) { const k = left / d; nx = a[0] + (nx - a[0]) * k; ny = a[1] + (ny - a[1]) * k; }
+    pts.push([nx, ny]); left -= Math.min(d, left);
+  }
+  if (path.length > i + 4) path.length = i + 4;
+  // the tentacles: offset to each side of the path, waving, slightly apart
+  const n = pts.length, ten = [];
+  for (let k = 0; k < T.count; k++) {
+    const side = k % 2 ? 1 : -1, line = [];
+    for (let j = 0; j < n; j++) {
+      const a = pts[Math.max(0, j - 1)], b = pts[Math.min(n - 1, j + 1)];
+      let ox = -(b[1] - a[1]), oy = b[0] - a[0]; const l = Math.hypot(ox, oy) || 1; ox /= l; oy /= l;
+      const u = j / Math.max(1, n - 1);
+      const off = p.length * (T.spread * Math.min(1, u * 4) * side + T.wave * u * Math.sin(t * 2.2 + u * 9 + k * 1.7));
+      line.push([pts[j][0] + ox * off, pts[j][1] + oy * off]);
+    }
+    ten.push(line);
+  }
+  p.tentacles = ten;
+  const w = p.length * T.width;
+  if (!p.trailSolids) p.trailSolids = ten.map(() => makeSolid(p.solid.kind, [], p));
+  ten.forEach((line, k) => { const sd = p.trailSolids[k]; sd.kind = p.solid.kind; sd.poly = stripPoly(line, w, w * 0.5); refreshSolid(sd); });
+}
+function drawTrailTentacles(ctx, p, t) {
+  const T = p.sp.trailTentacles, w = p.length * T.width;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const line of p.tentacles) {
+    const n = line.length;
+    for (let j = 1; j < n; j++) { // tapering
+      ctx.strokeStyle = shadeHex(p.sp.color, 0.95 - 0.3 * j / n);
+      ctx.lineWidth = w * (1 - 0.55 * j / n);
+      ctx.beginPath(); ctx.moveTo(line[j - 1][0], line[j - 1][1]); ctx.lineTo(line[j][0], line[j][1]); ctx.stroke();
+    }
+    // the club at the end, with suckers
+    const e = line[n - 1], f = line[Math.max(0, n - 4)], a = Math.atan2(e[1] - f[1], e[0] - f[0]);
+    ctx.fillStyle = shadeHex(p.sp.color, 0.7);
+    ctx.beginPath(); ctx.ellipse(e[0], e[1], p.length * T.club, p.length * T.club * 0.4, a, 0, TAU); ctx.fill();
+    ctx.fillStyle = shadeHex(p.sp.color, 1.05);
+    for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.arc(e[0] + Math.cos(a) * k * p.length * T.club * 0.35, e[1] + Math.sin(a) * k * p.length * T.club * 0.35, p.length * 0.006, 0, TAU); ctx.fill(); }
+  }
+  ctx.restore();
 }
 
 // ================================================================ how animals move
@@ -237,6 +350,17 @@ function preyMoveExtras(p, dt, game, fleeing, attacking, startled) {
         p.vx += dx / l * v; p.vy += dy / l * v;
       } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between jets slows it
       break; }
+    case 'sword': // swordfish: zigzags even while cruising, and when fleeing it swerves constantly
+      if (!fleeing) {
+        p.zigT -= dt;
+        if (p.zigT <= 0) {
+          p.zigT = rand(M.cruiseZig[0], M.cruiseZig[1]);
+          const a = p.angle + rand(-M.cruiseAngle, M.cruiseAngle), v = sp.speed * 0.6;
+          p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v; p.planT = 0;
+        }
+        break;
+      }
+      // falls through: fleeing works like a burst, only much more often and sharper
     case 'burst': // fleeing tuna/swordfish: sudden sprints with sharp swerves
       if (!fleeing) break;
       p.burstT -= dt;
@@ -392,11 +516,13 @@ function updateAlgae(game, dt) {
   }
   // what parts the haze: the whale's body, and every creature on screen that is moving
   const src = [];
-  for (const c of [...game.prey, ...game.fauna, ...game.orcas, ...game.subs]) {
+  const movers = [...game.prey, ...game.fauna, ...game.orcas, ...game.subs, ...(game.reefFish || []), ...(game.kraken ? [game.kraken] : [])];
+  for (const c of movers) {
     if (c.dead || c.x < bx0 || c.x > bx0 + bw || c.y < by0 || c.y > by0 + bh) continue;
     const sp = Math.hypot(c.vx || 0, c.vy || 0);
-    if (sp < 4) continue;
-    src.push({ x: c.x, y: c.y, r: Math.max(25, (c.length || 100 * c.scale) * 0.6), f: A.fishPush * sp + 15 });
+    if (sp < 3) continue;
+    const len = c.length || (c.radius ? c.radius * 2 : 0) || 100 * (c.scale || 1);
+    src.push({ x: c.x, y: c.y, r: Math.max(A.fishMinRadius, len * A.fishRadius), f: A.fishPush * sp + 30 });
   }
   const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale();
   const wf = A.push * sp + 30, drag = Math.exp(-A.drag * dt), K = A.springBack, t = game.time;

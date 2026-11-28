@@ -156,7 +156,9 @@ function drawGame(game) {
   // --- Creatures, humans
   const hideFish = game.cosmic && !CONFIG.paint.showFish; // in space you only see the holes fish leave in the paint
   for (const p of game.prey) {
-    if (hideFish || !inView(p.solid, 20)) continue;
+    if (hideFish) continue;
+    if (p.tentacles) drawTrailTentacles(ctx, p, t); // (they reach far beyond the body)
+    if (!inView(p.solid, 20)) continue;
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, p, t, { color: p.sp.color })) continue;
     ctx.fillStyle = p.sp.color; tracePoly(ctx, p.poly); ctx.fill();
   }
@@ -274,6 +276,20 @@ function drawGame(game) {
     ctx.setLineDash([]); ctx.lineWidth = (inSweet ? 5 : 3) * px; // the shrinking ring
     ctx.strokeStyle = inSweet ? 'rgba(255,230,120,1)' : 'rgba(255,209,102,0.85)';
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1 * px, R0 * k), 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  if (game.grab && game.grab.thrash) { // the thrash: an arrow shows where it yanks - follow it with the movement keys
+    const p = game.grab.prey, th = game.grab.thrash, k = clamp(th.t / CONFIG.grab.thrashWindow, 0, 1);
+    const c = Math.cos(th.a), s2 = Math.sin(th.a), r0 = p.length * 0.5 + 40 * px, r1 = r0 + 90 * px;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    ctx.strokeStyle = `rgba(255,${(150 + 90 * k) | 0},120,${0.5 + 0.5 * k})`; ctx.lineWidth = 6 * px;
+    ctx.beginPath(); ctx.moveTo(p.x + c * r0, p.y + s2 * r0); ctx.lineTo(p.x + c * r1, p.y + s2 * r1); ctx.stroke();
+    const hx = p.x + c * (r1 + 14 * px), hy = p.y + s2 * (r1 + 14 * px);
+    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath();
+    ctx.moveTo(hx, hy); ctx.lineTo(hx - c * 26 * px - s2 * 16 * px, hy - s2 * 26 * px + c * 16 * px);
+    ctx.lineTo(hx - c * 26 * px + s2 * 16 * px, hy - s2 * 26 * px - c * 16 * px); ctx.fill();
+    ctx.lineWidth = 3 * px; ctx.strokeStyle = 'rgba(255,240,210,0.6)'; // the time left to react
+    ctx.beginPath(); ctx.arc(p.x, p.y, r0 - 12 * px, th.a - Math.PI * k, th.a + Math.PI * k); ctx.stroke();
     ctx.restore();
   }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
@@ -1054,7 +1070,7 @@ function drawHUD(ctx, game) {
         ctx.fillStyle = HUD.track; ctx.fillRect(bx, by + 10, bw, 3);
         ctx.fillStyle = gp < 0.3 ? HUD.warn : HUD.cyan; ctx.fillRect(bx + bw * (1 - gp) / 2, by + 10, bw * gp, 3);
         ctx.textAlign = 'center'; hudFont(ctx, 10, true); ctx.fillStyle = HUD.label;
-        ctx.fillText(game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT', W / 2, by + 24);
+        ctx.fillText((game.grab.fightK ? 'STEER WITH THE THRASH ARROW TO HOLD ON · ' : '') + (game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT'), W / 2, by + 24);
         if (game.fight.open) { // an opening: it tires for a moment
           const pulse = 0.7 + 0.3 * Math.sin(game.time * 30);
           ctx.font = `bold 26px ${HUD.sans}`; ctx.fillStyle = `rgba(255,209,102,${pulse.toFixed(3)})`;
@@ -1231,13 +1247,18 @@ function drawFoodChain(ctx, game) {
 }
 
 // Evolve menu: spend scarce upgrade points (1 point = 1 level). Quest rewards show as bonus levels.
-// Evolve: three random choices from the skills you can level now (game.evolveChoices, rerolled after each pick), and
+// Evolve: three random choices from the skills you can level now (game.evolveChoices, rerolled after each pick; skill
+// categories you have nothing in yet are forced in first), and
 // the skill tree below them - 8 main skills, each with its nested skills (which can't pass the main skill's level).
 function evolveChoices(game) {
   const w = game.whale;
   if (!game.evolveChoices || game.evolveChoices.some(id => !w.canBuy(CONFIG.upgrades.find(u => u.id === id)))) {
-    const open = CONFIG.upgrades.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
-    game.evolveChoices = open.slice(0, 3).map(u => u.id);
+    const U = CONFIG.upgrades, open = U.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
+    // a skill category (main skill + its nested skills) you have no levels in at all is FORCED into the choices
+    const untouched = open.filter(u => !u.requires && U.every(x => (x.id !== u.id && x.requires !== u.id) || !w.totalLevel(x.id)));
+    const pick = untouched.slice(0, 3);
+    for (const u of open) if (pick.length < 3 && !pick.includes(u)) pick.push(u);
+    game.evolveChoices = pick.sort(() => Math.random() - 0.5).map(u => u.id);
   }
   return game.evolveChoices.map(id => CONFIG.upgrades.find(u => u.id === id));
 }

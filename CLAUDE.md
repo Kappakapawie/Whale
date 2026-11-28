@@ -74,7 +74,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Memory can never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`; in the Evolve
   menu they sit in a framed box under Echo Focus that says it must come first - `upgradeMenuLayout`): the nearest ones
   get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
-  Terrain, plants and the kraken are not limited.
+  Terrain, plants and the kraken are not limited. **Off-screen the sonar only picks up the prey you hunt** (green):
+  any other creature outside the view gives nothing (`sonar.offscreenOnlyPrey`).
 - **Clicking is loud.** Every click can be heard by orcas within the click's `loudness` radius. Sonar must stay a
   trade-off between information and exposure.
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
@@ -206,6 +207,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Stealth.** Prey that could notice you rolls `Whale.detectChance()`: always in light; in the dark Quiet Clicks
   can make you go unnoticed. Sprinting always gets you noticed. Quiet Clicks also shrink the distance at which prey
   notices you at all (`stealth.quietNotice`: ~0.6x at level 3), so you can creep closer.
+- **Swordfish are the hardest catch** - even faster than tuna (`fleeSpeed` 340), skittish too, and they turn all the
+  time: zigzags while cruising, constant sharp swerves when fleeing (move `sword`).
 - **Tuna are skittish sprinters** (species `skittish`): they flee far faster than you can sprint (`fleeSpeed` 280),
   so only an ambush catches one - but they only run `skittish.run` s, then calm down and ignore you for
   `skittish.calm` s, so you stalk them again instead of chasing forever. (An intended exception to "prey flee speeds
@@ -280,26 +283,37 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   bar under the fight bar) fills by strength (ratio + tier gap); each bite knocks it back. When it breaks free it
   bursts away wounded (hp stays down, `regrabTime` before you can seize it again) and strong animals lash out at you.
   Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
-  Only one animal in your jaws at a time. Feedback scales with the prey's strength (`biteLoudness`): easy prey
+  Only one animal in your jaws at a time.
+  **Real fights (strength >= `grab.thrashMin`) are in slow motion** (`timeScale`, `fightTimeScale` in life.js, eased in
+  `Game.tick`): every `thrashEvery` s the prey yanks toward one of 8 directions (an arrow + a closing arc shows it,
+  `thrashWindow` s). Press the movement key(s) that way to HOLD on; miss it and you let go (`letGo`): it speeds away
+  with a boost (`releaseBoost`, `boostT`) - or, if it is stronger than you (strength >= `turnOnAt`), it turns around,
+  throws you off and attacks you for `turnChase` s (`Prey.ragingT`). Feedback scales with the prey's strength (`biteLoudness`): easy prey
   (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Distance, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
   (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
-  levels than its main skill (`Whale.upgradeCap`/`canBuy`). Echo Lock also needs Echo Focus AND Echo Memory fully
+  levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
+  the three Evolve choices first. Echo Lock also needs Echo Focus AND Echo Memory fully
   levelled first (`requiresFull`) - quests never offer it before that (and a stale reward turns into a point). The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
-- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s;
-  ENDLESS SPRINT - a one-level skill under Agility that needs Sprint Distance maxed - removes the time limit): hold Shift to sprint, let go to stop
+- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, `sprintCooldown` 7 s). Sprint Distance gives +1 s and
+  -35% cooldown per level, and its LAST level makes sprint endless (upgrade `also` / `atMax` fields, applied in
+  `Whale.recomputeStats`). Sprint Muscles is +0.36 sprint multiplier per level (nerfed by 1/4). Hold Shift to sprint, let go to stop
   early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
-- **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% / +40% / +50% speed
-  (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
+- **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +60% / +80% / +100% speed
+  (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
+  `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
   in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
   so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
+- **The giant squid trails two very long tentacles** (`trailTentacles` on the species, `updateTrailTentacles`/
+  `drawTrailTentacles` in life.js): its path is recorded and the tentacles (2.6 body lengths, clubs at the ends) lie
+  along it, following every turn it made. They are sonar solids owned by the squid (`Prey.trailSolids`).
 - **Dead fish** (`Carcass` in fauna.js, `CONFIG.carcass`). Carcasses of random species (up to 3 tiers above your
   diet) sink belly-up and rest on the seabed. You can eat any of them (energy + some growth, no diet progress);
   scavengers (octopus, toothfish, sleeper shark, crabs) smell them and eat them too. They rot after `life` s.
@@ -311,7 +325,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
   (with a soft bloom) fills the view, denser toward 2000 m, and wraps around the camera so it always surrounds you.
-  Each speck has a home spot: you AND every moving creature part the haze and the specks drift slowly back
+  Each speck has a home spot: you AND every moving creature (prey, fauna, orcas, subs, reef fish, the kraken - with a
+  radius of `fishRadius` x its length, at least `fishMinRadius`) part the haze and the specks drift slowly back
   (`springBack`), leaving a wake. They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
@@ -340,8 +355,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   out of the darkness (`collectLights`/`drawLitDarkness`) and creatures inside it are drawn lit (`drawLitCreatures`).
   Smaller fish and squid (incl. food-chain prey and hatchetfish) within `lureRange` are drawn toward the lure; one that
   reaches its mouth is struck with a fast lunge and swallowed, then it digests for a while. Fear of you breaks the lure.
-- **Creature colors: green, grey and yellow.** Echoes, holograms and indicators for creatures are GREEN only for the
-  species you are hunting (your top species), GREY (`sonar.colors.old`) for food you have outgrown plus carcasses,
+- **Creature colors: green, blue and yellow.** Echoes, holograms and indicators for creatures are GREEN only for the
+  species you are hunting (your top species), the seafloor's BLUE (`sonar.colors.old`) for food you have outgrown plus carcasses,
   swimmers and stonefish, and YELLOW for everything else (`Game.echoClass`). Terrain is cyan. Never make creatures red.
 - **Learned creatures off-screen.** When a 100%-scanned creature is pinged outside the screen, an edge arrow with a
   small silhouette points to it (`drawLearnedIndicators`), like the propeller indicator.

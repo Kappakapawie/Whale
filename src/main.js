@@ -526,7 +526,7 @@ class Game {
 
   allSolids() {
     return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...this.carcasses.map(c => c.solid),
-            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
+            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
 
@@ -552,8 +552,12 @@ class Game {
     if (!res) return;
     // Only the nearest stats.sonarTargets creatures are resolved by this click (Echo Focus raises it): the rest give
     // no echo lines, no hologram and no scan.
+    // Off-screen, the sonar only picks up the prey you are hunting (green, echoClass 'edible'): everything else
+    // out there gives nothing (CONFIG.sonar.offscreenOnlyPrey).
+    const V = viewRect(this);
+    const offOk = sd => !CONFIG.sonar.offscreenOnlyPrey || (sd.bx > V.x0 && sd.bx < V.x1 && sd.by > V.y0 && sd.by < V.y1) || this.echoClass(sd) === 'edible';
     const near = [...res.hitSolids].filter(([sd]) => sd.owner && this.isCreature(sd.owner)).sort((a, b) => a[1] - b[1]);
-    const keep = new Set(near.slice(0, Math.round(s.sonarTargets)).map(([sd]) => sd.owner));
+    const keep = new Set(near.filter(([sd]) => offOk(sd)).slice(0, Math.round(s.sonarTargets)).map(([sd]) => sd.owner));
     if (near.length > keep.size) {
       for (const [sd] of near) if (!keep.has(sd.owner)) res.hitSolids.delete(sd);
       const t0 = this.time;
@@ -1282,7 +1286,7 @@ class Game {
   }
 
   tick(dt) {
-    if (this.state === 'playing') this.update(dt);
+    if (this.state === 'playing') this.update(dt * fightTimeScale(this, dt)); // slow motion while fighting prey in your jaws
     else if (this.state === 'title' || this.state === 'dead' || this.state === 'won') { this.time += dt; this.sonar.update(dt, this.time); }
     drawGame(this);
   }

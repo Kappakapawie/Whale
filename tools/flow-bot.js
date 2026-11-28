@@ -14,6 +14,7 @@ const res=await p.evaluate((MIN)=>{game.reset(1);game.state='playing';const w=ga
   if(tgt){tx=tgt.x;ty=tgt.y;}
   I.right=tx>w.x+15;I.left=tx<w.x-15;I.down=ty>w.y+15;I.up=ty<w.y-15;
   if(tgt&&Math.hypot(tgt.x-w.x,tgt.y-w.y)<500*w.size&&w.energy>w.stats.maxEnergy*0.5)I.sprint=true;
+  if(game.grab&&game.grab.thrash&&Math.random()<0.15){const c=Math.cos(game.grab.thrash.a),s=Math.sin(game.grab.thrash.a);I.right=c>0.3;I.left=c<-0.3;I.down=s>0.3;I.up=s<-0.3;I.sprint=false;} // follow the thrash (a bit late)
   game.update(dt);
   const nt=w.topSpecies().id;if(nt!==lastTop){const tt=game.time;log.push({species:w.topSpecies().name,atMin:+(tt/60).toFixed(1),stepMin:+((tt-lastT)/60).toFixed(1),size:+w.size.toFixed(2)});lastTop=nt;lastT=tt;}
   if(f%(60*30*5)===0)sizeAt[Math.round(game.time/60)+'min']=+w.size.toFixed(2)+' '+(w.zone||'')+' '+[...w.apex].join('+');

@@ -57,6 +57,8 @@ class Whale {
       const lv = (this.levels[u.id] || 0) + (this.bonusLevels[u.id] || 0);
       if (!lv) continue;
       for (const k of [].concat(u.stat)) s[k] = u.mult ? s[k] * Math.pow(u.mult, lv) : s[k] + u.add * lv;
+      for (const e of u.also || []) s[e.stat] = e.mult ? s[e.stat] * Math.pow(e.mult, lv) : s[e.stat] + e.add * lv; // extra stats per level
+      if (u.atMax && lv >= u.max) Object.assign(s, u.atMax); // e.g. Sprint Distance's last level: endless sprint
     }
     if (this.zonePenalty > 0) { // not adapted to this zone yet: weak
       const p = this.zonePenalty;
@@ -243,8 +245,15 @@ class Whale {
     this.swimAmp = lerp(this.swimAmp || 0, A.ampIdle + A.ampPerSpeed * sf, Math.min(1, dt * 3));
     const turn = angleDiff(this.lastAngle ?? this.angle, this.angle) / Math.max(dt, 1e-3);
     this.lastAngle = this.angle;
-    // swimming straight (Momentum): little turning, decent speed
-    if (moving && Math.abs(turn) < CONFIG.momentum.turnTolerance && sp > s.maxSpeed * CONFIG.momentum.minSpeed) this.straightT = (this.straightT || 0) + dt;
+    // swimming straight (Momentum): forgiving - only a heading change of more than resetAngle within turnWindow s
+    // (or stopping) resets it; small turns are fine
+    const MOc = CONFIG.momentum, hist = this.headHist || (this.headHist = []);
+    hist.push([this.timeAlive, this.angle]);
+    while (hist.length > 1 && this.timeAlive - hist[0][0] > MOc.turnWindow) hist.shift();
+    let swing = 0;
+    for (const h of hist) swing = Math.max(swing, Math.abs(angleDiff(h[1], this.angle)));
+    if (swing > MOc.resetAngle) { this.straightT = 0; hist.length = 0; }
+    else if (moving && sp > s.maxSpeed * MOc.minSpeed) this.straightT = (this.straightT || 0) + dt;
     else this.straightT = Math.max(0, (this.straightT || 0) - dt * 4);
     this.jawOpen = Math.max(0, (this.jawOpen || 0) - dt * 2);
     this.bend = lerp(this.bend || 0, clamp(turn, -2, 2), Math.min(1, dt * 4));
@@ -538,13 +547,23 @@ class Prey extends Creature {
     }
     const a = sp.attack;
     // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
-    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length;
-    if (attacking) {
+    // a prey you let go of in a fight that is stronger than you turns around and attacks you (life.js letGo)
+    this.ragingT = (this.ragingT || 0) - dt; this.boostT = (this.boostT || 0) - dt;
+    const raging = this.ragingT > 0 && w.alive;
+    const attacking = raging || (a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length);
+    if (attacking && !raging) {
       this.chaseT += dt;
       if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
 
-    if (attacking) {
+    if (raging) {
+      this.steer(w.x, w.y, sp.fleeSpeed * CONFIG.grab.turnSpeed, dt, 4);
+      if (this.attackT <= 0 && this.touches(w)) {
+        w.damage(this.rageDamage || 10, `Killed by a ${sp.name.toLowerCase()} you let go of.`, game);
+        game.flash = Math.max(game.flash, 0.5); game.sfx.hurt();
+        this.attackT = 1.2;
+      }
+    } else if (attacking) {
       this.steer(w.x, w.y, a.chaseSpeed, dt, 2);
       if (this.attackT <= 0 && this.touches(w)) {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
@@ -564,7 +583,7 @@ class Prey extends Creature {
         this.stamina -= dt / ST.endurance;
         if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
       }
-      const fleeSpeed = this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed;
+      const fleeSpeed = (this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed) * (this.boostT > 0 ? CONFIG.grab.releaseBoost : 1); // boost: you let it go
       preyFleeSteer(this, w, fleeSpeed, dt); // darters flash-turn (life.js)
     } else if (this.luredBy && followLure(this, dt, sp.speed)) {
       // drawn toward an anglerfish's light
@@ -615,6 +634,7 @@ class Prey extends Creature {
     this.integrate(dt, game, this.bodyRadius());
     if (!sp.nearFloor) this.keepDepth(sp.depthMin, sp.depthMax); // big deep fish never come up
     preyPostMove(this, dt);
+    if (this.sp.trailTentacles) updateTrailTentacles(this, game.time); // giant squid: two long tentacles trail along its path
   }
 
   // Does this creature's front touch the whale?

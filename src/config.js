@@ -128,11 +128,12 @@ const CONFIG = {
     { id: 'breath',     name: 'Deep Breath',     desc: '+60% air refill speed', stat: 'oxygenRefill', mult: 1.6, max: 3, cost: 4, requires: 'lungs' },
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
-    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6, requires: 'agility' },
-    { id: 'sprintdist', name: 'Sprint Distance', desc: '+1 s of sprint each time you sprint', stat: 'sprintDuration', add: 1, max: 3, cost: 5, requires: 'agility' },
-    { id: 'endless',    name: 'Endless Sprint',  desc: 'Sprint as long as you have the energy', stat: 'sprintUnlimited', add: 1, max: 1, cost: 6,
-      requires: 'agility', requiresFull: ['sprintdist'] }, // only once Sprint Distance is fully levelled
-    { id: 'momentum',   name: 'Momentum',        desc: '+30% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
+    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 3, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
+    // Sprint Distance: +1 s of sprint and -35% sprint cooldown per level; its LAST level makes sprint endless
+    // (also: extra stats per level, atMax: stats set at the max level - see Whale.recomputeStats)
+    { id: 'sprintdist', name: 'Sprint Distance', desc: '+1 s of sprint, -35% cooldown; level 3: sprint without end', stat: 'sprintDuration', add: 1, max: 3, cost: 5, requires: 'agility',
+      also: [{ stat: 'sprintCooldown', mult: 0.65 }], atMax: { sprintUnlimited: 1 } },
+    { id: 'momentum',   name: 'Momentum',        desc: '+60% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
     { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
     { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8, requires: 'blubber' },
@@ -172,12 +173,13 @@ const CONFIG = {
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
+    offscreenOnlyPrey: true, // outside the screen a click only resolves the prey you hunt (green); the rest gives nothing
     // Creature echoes/holograms are only ever green or yellow: green = in your diet (you can eat it),
     // yellow = everything else (prey you haven't unlocked, predators, ships). Terrain stays cyan.
     colors: {
       terrain:   [120, 230, 255],
       edible:    [110, 255, 140], // the species you are HUNTING (your top species) - the only green creatures
-      old:       [150, 160, 166], // species you can eat but have outgrown, carcasses, swimmers, stonefish: grey
+      old:       [120, 230, 255], // species you can eat but have outgrown, carcasses, swimmers, stonefish: the same blue as the seafloor
       inedible:  [255, 222, 90],
       cable:     [225, 160, 255],
       flora:     [175, 205, 255], // plants and corals
@@ -188,10 +190,11 @@ const CONFIG = {
     cableFx: { jitter: 5, flicker: 0.75, sparkChance: 0.06, sparkLen: 22, segments: 4 },
   },
 
-  // Momentum (upgrade, stat `momentum`): after swimming straight (turning less than turnTolerance rad/s, at least
-  // minSpeed of your top speed) for delays[level - 1] s you get +boost speed, easing in over rampTime s.
-  // boosts[level - 1]: higher levels also make the boost itself bigger
-  momentum: { boost: 0.3, boosts: [0.3, 0.4, 0.5, 0.6], delays: [5, 3.5, 2, 1.2], turnTolerance: 0.35, minSpeed: 0.5, rampTime: 0.8 },
+  // Momentum (upgrade, stat `momentum`): after swimming fairly straight (at least minSpeed of your top speed) for
+  // delays[level - 1] s you get +boosts[level - 1] speed (swim AND sprint), easing in over rampTime s. It is forgiving:
+  // small turns don't matter - it only resets when your heading changes more than resetAngle (45 deg) within
+  // turnWindow s (or you stop).
+  momentum: { boosts: [0.6, 0.8, 1.0, 1.2], delays: [5, 3.5, 2, 1.2], resetAngle: Math.PI / 4, turnWindow: 1.2, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
   points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
@@ -246,7 +249,16 @@ const CONFIG = {
           jerk: 70, drag: 0.6, shake: 3, shakeDecay: 9, bloodPerBite: 0.45,
           // easy prey (strength below easyStrength) makes no screen shake and only a soft gulp; above it, shake and
           // bite sound grow with the prey's strength
-          easyStrength: 0.5 },
+          easyStrength: 0.5,
+          // THRASHES (real fights only, strength >= thrashMin): time slows down (timeScale, eased in over slowEase s)
+          // and every thrashEvery s the prey yanks toward one of 8 directions (an arrow shows it). Press the movement
+          // key(s) that way within thrashWindow s (game time) to hold on (escape -thrashHoldKnock). Miss it and you
+          // let go: it speeds away (x releaseBoost of its flee speed) - or, if it is stronger than you
+          // (strength >= turnOnAt), it turns around and attacks you (turnDamage x strength of max health, then chases
+          // you for turnChase s).
+          thrashMin: 0.8, timeScale: 0.45, slowEase: 0.35, thrashEvery: [1.1, 2.0], thrashWindow: 0.75, thrashAngle: 0.5,
+          thrashHoldKnock: 0.1, thrashYank: 110, releaseBoost: 2.6, releaseFlee: 4, turnOnAt: 1.3, turnDamage: 0.05,
+          turnChase: 3, turnSpeed: 0.7 },
 
   // Dead fish: carcasses of random species drift down and settle on the seabed. You (and scavengers: octopus,
   // toothfish, sleeper sharks, crabs) can eat them regardless of tier - dead animals don't fight back.
@@ -277,6 +289,7 @@ const CONFIG = {
     darter: { zig: [0.35, 0.8], zigAngle: 1.1, fleeTurn: 7, turnK: 12 },
     jet:    { period: [1.1, 2.0], impulse: 1.6, startle: 2.6, glide: 0.9, inkCooldown: 9, inkSize: 1.4, turnK: 6 },
     burst:  { every: [0.8, 1.6], impulse: 1.3, swerve: 0.7, turnK: 9 },
+    sword:  { every: [0.25, 0.55], impulse: 1.45, swerve: 1.3, turnK: 14, cruiseZig: [0.8, 1.6], cruiseAngle: 0.9 }, // swordfish: turns all the time
     glide:  { turnMult: 0.4, turnK: 2.2 },
     stalk:  { weave: 0.5, weaveSpeed: 0.6, impulse: 1.5, lungeRange: 260, turnK: 4 },
     oarfish:{ turnK: 3 },
@@ -317,7 +330,9 @@ const CONFIG = {
       mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 280, move: 'burst',
       skittish: { run: 2.5, calm: 6 } },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
-      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 55, fleeSpeed: 125, move: 'burst' },
+      // swordfish: even harder than tuna - faster (fleeSpeed 340), skittish too, and it zigzags constantly ('sword' move)
+      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 70, fleeSpeed: 340, move: 'sword',
+      skittish: { run: 2.2, calm: 7 } },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
       mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m
@@ -327,7 +342,10 @@ const CONFIG = {
       mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 9500, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
       mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 9800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
-      hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 28, chaseTime: 10, rest: 15 } },
+      hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 28, chaseTime: 10, rest: 15 },
+      // two very long feeding tentacles trail behind it along the path it swam (life.js updateTrailTentacles); they
+      // echo on sonar. length/spread/width in body lengths; spacing = path sample distance in units
+      trailTentacles: { count: 2, length: 2.6, spread: 0.07, width: 0.045, club: 0.07, spacing: 14, wave: 0.03 } },
 
     // --- The cosmic food chain (cosmic: true): only exists after the ascension (CONFIG.ascension), in the
     // "intergalactic soup". Same rules as the ocean: eat 10 of your top species to unlock the next. They glow
@@ -605,7 +623,8 @@ const CONFIG = {
   // body length) and they slowly drift back to where they were (springBack), leaving a wake. fishPush: fish part it too.
   algae: { startM: 1000, fullM: 2000, perScreen: [450, 1700], pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
            // no flashing, no swelling and no bloom: the specks never light up what moves through them, they only part
-           fishPush: 1.4, glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.4, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },
+           fishPush: 2.6, fishRadius: 1.3, fishMinRadius: 45, // every moving creature parts the haze too (radius x its length)
+           glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.4, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },
 
   // Anglerfish (fauna `lure`, life.js): hovers with its lure lit. The lure is a real light: it lights up the water
   // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)
