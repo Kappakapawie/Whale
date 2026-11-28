@@ -415,7 +415,7 @@ function updateAlgae(game, dt) {
       if (d >= c.r || d < 0.01) continue;
       const f = 1 - d / c.r; a.vx += dx / d * f * c.f * dt; a.vy += dy / d * f * c.f * dt; pushed = Math.max(pushed, f);
     }
-    if (pushed > 0) a.flash = Math.min(1, a.flash + pushed * dt * 5);
+    if (pushed > 0 && A.flash > 0) a.flash = Math.min(1, a.flash + pushed * dt * 5); // (off: CONFIG.algae.flash 0)
     // drift slowly back home (the wake closes again)
     a.vx = a.vx * drag + (a.hx - a.x) * K * dt; a.vy = a.vy * drag + (a.hy - a.y) * K * dt;
     a.hx += Math.sin(t * 0.2 + a.ph) * 2 * dt; a.hy += Math.cos(t * 0.17 + a.ph * 1.3) * 1.5 * dt;
@@ -439,7 +439,7 @@ function drawAlgae(ctx, game, px) {
     const al = Math.min(1, gate * (A.baseAlpha * lerp(0.5, 1, deep) * tw + a.flash * A.flash));
     if (al < 0.015) continue;
     buckets[a.flash > 0.1 ? 1 : 0][Math.min(NB - 1, Math.floor(al * NB))].push(a);
-    if (a.flash > 0.45 && glows.length < 60) glows.push([a, al]);
+    if (A.flash > 0 && a.flash > 0.45 && glows.length < 60) glows.push([a, al]);
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (let c = 0; c < 2; c++) {
@@ -448,10 +448,12 @@ function drawAlgae(ctx, game, px) {
       const B = buckets[c][i];
       if (!B.length) continue;
       const al = (i + 0.5) / NB;
+      if (A.bloom > 0) {
       ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(al * A.bloomAlpha).toFixed(3)})`; // soft bloom: the haze
       ctx.beginPath();
       for (const a of B) { const r = A.size * A.bloom * a.s * (1 + a.flash) * px / 2; ctx.moveTo(a.x + r, a.y); ctx.arc(a.x, a.y, r, 0, TAU); }
       ctx.fill();
+      }
       ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${al.toFixed(3)})`;
       ctx.beginPath();
       for (const a of B) { const s = A.size * a.s * (1 + a.flash) * px; ctx.rect(a.x - s / 2, a.y - s / 2, s, s); }

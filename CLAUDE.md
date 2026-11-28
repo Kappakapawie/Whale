@@ -264,8 +264,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
   (with a soft bloom) fills the view, denser toward 2000 m, and wraps around the camera so it always surrounds you.
-  Each speck has a home spot: you AND every moving creature part the haze, the specks flash when disturbed and drift
-  slowly back (`springBack`), leaving a wake. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
+  Each speck has a home spot: you AND every moving creature part the haze and the specks drift slowly back
+  (`springBack`), leaving a wake. They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
   a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).

@@ -560,7 +560,8 @@ const CONFIG = {
   // A haze: many faint specks that fill the view; whatever swims through (you and fish) parts them (pushRadius x the
   // body length) and they slowly drift back to where they were (springBack), leaving a wake. fishPush: fish part it too.
   algae: { startM: 1000, fullM: 2000, perScreen: [450, 1700], pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
-           fishPush: 1.4, glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.45, flash: 0.7, flashDecay: 1.2, size: 1.8, bloom: 4, bloomAlpha: 0.12 },
+           // no flashing, no swelling and no bloom: the specks never light up what moves through them, they only part
+           fishPush: 1.4, glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.4, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },
 
   // Anglerfish (fauna `lure`, life.js): hovers with its lure lit. The lure is a real light: it lights up the water
   // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)
