@@ -233,7 +233,7 @@ class Game {
     this.manageKraken();
     this.manageSubs(minD);
     this.manageFauna(minD);
-    if (!this.cosmic) manageReefFish(this, minD); // coral reefs are full of fish (life.js)
+    if (!this.cosmic) { manageReefFish(this, minD); manageRadFish(this, minD); } // reef fish, radioactive fish (life.js)
     // dead fish drifting down (random species up to a few tiers above your diet)
     const CC = CONFIG.carcass;
     if (this.carcasses.length < CC.count && Math.random() < CC.spawnChance) {
@@ -843,8 +843,15 @@ class Game {
       const P = CONFIG.poison;
       f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'edible', 0, 0, true);
       w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
-      w.poisonT = P.duration; w.poisonReason = 'Killed by stonefish venom.';
-      this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
+      w.poisonT = P.duration;
+      if (f.def.radioactive) { // radioactive fish: poison - and enough of them make you glow
+        const T = CONFIG.toxic; w.radEaten = (w.radEaten || 0) + 1; w.poisonReason = 'Killed by radiation poisoning.';
+        if (w.radEaten === T.glowAfter) this.say(`You have eaten ${T.glowAfter} radioactive fish... you are starting to GLOW.`, 5, '#b8ff6a');
+        else this.say(`Radioactive fish - you are POISONED (${Math.min(w.radEaten, T.glowAfter)}/${T.glowAfter})`, 3, '#c8f06a');
+      } else {
+        w.poisonReason = 'Killed by stonefish venom.';
+        this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
+      }
       this.popup(f.x, f.y - 20, 'POISONED', '#c8f06a');
     }
     // dead fish: anyone can eat them, any tier

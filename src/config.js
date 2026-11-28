@@ -515,6 +515,10 @@ const CONFIG = {
     // Stonefish (venom: true): camouflaged as a stone on shallow seabeds and reefs, never moves. You can eat it - but
     // it poisons you (CONFIG.poison).
     { id: 'stonefish', name: 'Stonefish',      shape: 'fatfish', length: 30,   color: '#6f6252', depthMin: 60, depthMax: 700, count: 3, speed: 0, bottom: true, venom: true },
+    // Radioactive fish (radioactive: true): live around the radioactive dump sites (CONFIG.toxic), glow green. Edible but
+    // poisonous; eat enough of them and you start to glow yourself.
+    { id: 'radfish',   name: 'Radioactive Fish', shape: 'fish',  length: 26,   color: '#8fbf4a', depthMin: 0, depthMax: 12000, count: 0, speed: 24, venom: true, radioactive: true,
+      glow: { c: [130, 255, 90], pts: [[10, 0], [-20, 0]], r: 5, speed: 3 } },
     // Reef fish (reef: true): live on coral reefs (CONFIG.reefs), dart about and hide in the coral when you come close.
     { id: 'clownfish', name: 'Clownfish',      shape: 'fish',    length: 17,   color: '#ff7a1c', stripes: '#fff4ea', depthMin: 0, depthMax: 700, count: 0, speed: 30, reef: true },
     { id: 'bluetang',  name: 'Blue Tang',      shape: 'fatfish', length: 21,   color: '#2f6fe0', depthMin: 0, depthMax: 700, count: 0, speed: 34, reef: true },
@@ -585,7 +589,13 @@ const CONFIG = {
   // (`leakEvery` s) that rise (`rise`), drift with the current (`drift`), swell and fade over `life` s - trails in the
   // water. Touching the liquid poisons you for `poison` s (CONFIG.poison effects). Barrels echo orange on sonar.
   toxic: { chance: 0.05, minDistFromStart: 6000, barrels: [3, 7], leakChance: 0.7, leakEvery: [0.2, 0.5], life: 22,
-           rise: 14, drift: 9, size: [22, 44], grow: 2.2, poison: 14, maxBlobs: 700, color: [120, 255, 90] },
+           rise: 14, drift: 9, size: [22, 44], grow: 2.2, poison: 14, maxBlobs: 700, color: [120, 255, 90],
+           // each barrel's leak is drawn as one continuous brush swipe (bristles = streaks, spatter = droplets)
+           bristles: 5, spatter: 0.18,
+           // radioactive fish swim around each site (fish per site, within `roam` of it). Eating one poisons you;
+           // after glowAfter of them you glow: a small light around you (glowRadius x body scale, growing a little
+           // with every further fish up to glowMax x)
+           fish: [6, 10], roam: 520, glowAfter: 10, glowRadius: 140, glowMax: 1.6 },
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

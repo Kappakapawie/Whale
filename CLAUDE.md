@@ -273,7 +273,12 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`chance` per chunk, never near the start) clusters of hazard barrels on the seabed at any depth. Leaking barrels
   release blobs of glowing green liquid that rise and drift with the current as trails (drawn after the darkness, so
   you see them in the deep). Touching the liquid poisons you (`toxic.poison` s, same effects as stonefish venom,
-  `whale.poisonReason`). Barrels are sonar solids of kind `hazard` (echo orange).
+  `whale.poisonReason`). Barrels are sonar solids of kind `hazard` (echo orange). Each barrel's leak is drawn as ONE
+  continuous brush swipe (`drawToxic`: a body that swells and tapers, bristle streaks, spatter droplets).
+  **Radioactive fish** (fauna `radioactive`, `manageRadFish`/`radFishUpdate`) glow green and loop around each site;
+  edible but poisonous. After `toxic.glowAfter` (10) of them you GLOW: a small light around you
+  (`toxic.glowRadius` x body scale, a bit bigger per extra fish) that lights up the water and nearby creatures
+  (`collectLights` - `whale.radEaten`).
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef

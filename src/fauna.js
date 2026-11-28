@@ -54,6 +54,7 @@ class Fauna extends Creature {
       return;
     }
     if (d.reef) { reefFishUpdate(this, dt, game); return; } // coral reef fish (life.js)
+    if (d.radioactive && this.site) { radFishUpdate(this, dt, game); return; } // radioactive fish around a dump site
     if (d.lure && anglerUpdate(this, dt, game)) return;     // anglerfish: luring / striking (life.js)
     if (d.bottom) { // crawl along the seabed, stop and go
       this.pauseT -= dt;

@@ -346,6 +346,11 @@ function collectLights(game, x0, x1, y0, y1) {
     const pulse = 0.8 + 0.2 * Math.sin(game.time * f.def.glow.speed + f.phase);
     out.push({ x: lx, y: ly, r: r * (f.digestT > 0 ? 0.7 : 1), a: pulse * (f.digestT > 0 ? 0.6 : 1) });
   }
+  const w = game.whale, T = CONFIG.toxic; // a whale that ate enough radioactive fish glows a little
+  if ((w.radEaten || 0) >= T.glowAfter && w.alive) {
+    const k = Math.min(T.glowMax, 1 + (w.radEaten - T.glowAfter) * 0.05);
+    out.push({ x: w.x, y: w.y, r: T.glowRadius * w.bodyScale() * k, a: 0.75 + 0.15 * Math.sin(game.time * 2.2), whale: true });
+  }
   return out;
 }
 
@@ -800,7 +805,7 @@ function updateToxic(game, dt) {
       b.leakT = (b.leakT ?? rand(0, 1)) - dt;
       if (b.leakT > 0 || blobs.length >= T.maxBlobs) continue;
       b.leakT = rand(T.leakEvery[0], T.leakEvery[1]);
-      blobs.push({ x: b.cx + rand(-4, 4), y: b.cy - b.h * 0.4, vx: rand(-3, 3), vy: -T.rise * rand(0.6, 1.3), r: rand(T.size[0], T.size[1]) * 0.5,
+      blobs.push({ src: b, x: b.cx + rand(-4, 4), y: b.cy - b.h * 0.4, vx: rand(-3, 3), vy: -T.rise * rand(0.6, 1.3), r: rand(T.size[0], T.size[1]) * 0.5,
                    age: 0, life: T.life * rand(0.7, 1.2), ph: rand(0, TAU) });
     }
   }
@@ -823,17 +828,88 @@ function updateToxic(game, dt) {
   }
 }
 
-// The leaking liquid glows (drawn after the darkness, so it is seen in the deep too): soft green blobs in trails.
+// The leaking liquid glows (drawn after the darkness, so it is seen in the deep too). Each barrel's leak is drawn as ONE
+// continuous brush swipe through its blobs (newest at the barrel, oldest at the far end): a thick body that swells
+// and tapers out, a few thin bristle streaks along it, and small spatter droplets beside it.
 function drawToxic(ctx, game, px) {
   const T = CONFIG.toxic, blobs = game.toxicBlobs;
   if (!blobs || !blobs.length) return;
-  const c = T.color, t = game.time;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const b of blobs) {
-    const f = b.age / b.life, r = b.r * (1 + T.grow * f) * (1 + 0.08 * Math.sin(t * 2 + b.ph));
-    const a = Math.min(1, b.age * 2) * (1 - f) * 0.45;
-    if (a < 0.02) continue;
-    glowDot(ctx, b.x, b.y, Math.max(r * 1.6, 4 * px), c, a);
+  const c = T.color, t = game.time, rgb = `${c[0]},${c[1]},${c[2]}`;
+  const trails = new Map();
+  for (const b of blobs) { if (!trails.has(b.src)) trails.set(b.src, []); trails.get(b.src).push(b); }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const pts of trails.values()) {
+    pts.sort((p, q) => p.age - q.age); // from the barrel outwards
+    const n = pts.length;
+    if (n < 2) continue;
+    const W = i => { const p = pts[i], f = p.age / p.life; return p.r * (1 + T.grow * f) * Math.sin(Math.min(1, (1 - f) * 1.6) * Math.PI / 2) * Math.min(1, p.age * 3); };
+    const A = i => { const f = pts[i].age / pts[i].life; return (1 - f) * Math.min(1, pts[i].age * 2); };
+    // soft glow under the stroke
+    for (let i = 1; i < n; i++) {
+      const a = pts[i - 1], b = pts[i], w = (W(i - 1) + W(i)) / 2;
+      ctx.strokeStyle = `rgba(${rgb},${(0.035 * A(i)).toFixed(3)})`; ctx.lineWidth = Math.max(2 * px, w * 3.2);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    // the stroke body (segment by segment so its width swells and tapers like a brush); normal blending, so the
+    // overlapping segments don't pile up into white
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 1; i < n; i++) {
+      const a = pts[i - 1], b = pts[i], w = (W(i - 1) + W(i)) / 2;
+      ctx.strokeStyle = `rgba(${Math.round(c[0] * 0.75)},${Math.round(c[1] * 0.85)},${Math.round(c[2] * 0.6)},${(0.22 * A(i)).toFixed(3)})`; ctx.lineWidth = Math.max(1.5 * px, w * 1.5);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    // bristle streaks: thin lines offset to the sides, each breaking off at its own point
+    for (let k = 0; k < T.bristles; k++) {
+      const off = (k / (T.bristles - 1) - 0.5) * 1.3, stop = n * (0.45 + 0.55 * hash(k, n % 7));
+      ctx.strokeStyle = 'rgba(200,255,170,0.16)'; ctx.lineWidth = Math.max(0.8 * px, 1.2);
+      ctx.beginPath();
+      for (let i = 0; i < Math.min(n, stop); i++) {
+        const p = pts[i], q = pts[Math.min(n - 1, i + 1)], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy) || 1;
+        const x = p.x - dy / l * W(i) * off, y = p.y + dx / l * W(i) * off;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // spatter: a few droplets flung off the stroke
+    for (let i = 2; i < n; i += 3) {
+      if (hash(i, pts[i].ph) > T.spatter) continue;
+      const p = pts[i], s = (hash(pts[i].ph, i) - 0.5) * 2;
+      ctx.fillStyle = `rgba(${rgb},${(0.5 * A(i)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(p.x + s * W(i) * 1.4, p.y - Math.abs(s) * W(i) * 0.6, Math.max(1.5 * px, W(i) * 0.18), 0, TAU); ctx.fill();
+    }
   }
   ctx.restore();
+}
+
+// ================================================================ radioactive fish (around the dump sites)
+function manageRadFish(game, minD) {
+  const w = game.whale, T = CONFIG.toxic, def = CONFIG.fauna.find(d => d.radioactive), R = game.activeRadius();
+  game.radSites = game.radSites || new Set();
+  for (const z of game.world.toxic || []) {
+    if (Math.abs(z.x - w.x) > R || game.radSites.has(z.id)) continue;
+    game.radSites.add(z.id);
+    const fy = game.world.floorAt(z.x), n = randInt(T.fish[0], T.fish[1]);
+    for (let i = 0; i < n; i++) {
+      const fx = z.x + rand(-1, 1) * T.roam * 0.6, f = new Fauna(def, fx, fy - rand(80, T.roam * 0.7));
+      f.site = { x: z.x, y: fy }; f.wx = f.x; f.wy = f.y; game.fauna.push(f);
+    }
+  }
+  for (const id of game.radSites) if (Math.abs(id - w.x) > game.despawnRadius() + 400) game.radSites.delete(id);
+}
+
+// They swim in loose loops around their site, through the glowing plumes, and dart away when you come close.
+function radFishUpdate(f, dt, game) {
+  const T = CONFIG.toxic, S = f.site, w = game.whale, d = f.def;
+  f.wt = (f.wt || 0) - dt;
+  if (w.alive && dist(f.x, f.y, w.x, w.y) < 160 + 110 * w.size) {
+    f.steer(f.x + (f.x - w.x), f.y + (f.y - w.y), d.speed * 2.2, dt, 4);
+  } else {
+    if (f.wt <= 0 || dist(f.x, f.y, f.wx, f.wy) < 20) {
+      f.wx = S.x + rand(-1, 1) * T.roam; f.wy = Math.min(game.world.floorAt(f.wx) - 50, S.y - rand(40, T.roam * 0.8)); f.wt = rand(3, 7);
+    }
+    f.steer(f.wx, f.wy, d.speed, dt, 1.6);
+  }
+  f.avoidTerrain(dt, game, 60);
+  f.integrate(dt, game, f.bodyRadius());
 }
