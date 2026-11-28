@@ -36,6 +36,15 @@ class Quests {
 
   make() {
     const g = this.game, w = g.whale, Q = CONFIG.quests;
+    // the very first quest of a new game: catch the first squid (one tier above the starting diet - a small fight)
+    if (!this.firstDone && !g.cosmic) {
+      this.firstDone = true;
+      const sq = CONFIG.species.find(sp => w.isSquid(sp) && !w.diet.has(sp.id) && !sp.final);
+      if (sq && w.tierGap(sq) <= 2) {
+        const gap = w.tierGap(sq), n = gap > 0 ? 2 : 4;
+        return { type: 'eatSpecies', sp: sq, need: n, text: `Eat ${n} ${sq.name}${gap > 0 ? ' (a fight!)' : ''}`, have: 0, id: this.nextId++, reward: this.pickReward() };
+      }
+    }
     const species = g.realmSpecies().filter(sp => !sp.final && w.tierGap(sp) >= -2 && w.tierGap(sp) <= 2);
     const used = new Set(this.list.map(q => q.type + ':' + (q.sp ? q.sp.id : q.tier || '')));
     const options = [];
@@ -94,6 +103,9 @@ class Quests {
       this.spawnT = this.list.length < 2 ? 0 : Q.newQuestDelay;
     }
   }
+
+  // a fight won without eating (killing a predator)
+  onFightWon() { for (const q of this.list) if (q.type === 'struggle') q.have++; }
 
   onEat(sp, wasStruggle) {
     for (const q of this.list) {

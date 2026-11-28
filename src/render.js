@@ -104,7 +104,8 @@ function drawGame(game) {
   const ctx = game.ctx, W = game.cw, H = game.ch, t = game.time, z = game.cam.z;
   const VW = W / z, VH = H / z, px = 1 / z; // view size in world units; px = one screen pixel
   M3D_VIEW.px = px;
-  const cx = game.cam.x, cy = game.cam.y;
+  const sh = game.shake || 0; // a violent bite shakes the view (screen px)
+  const cx = game.cam.x + (sh ? rand(-sh, sh) * px : 0), cy = game.cam.y + (sh ? rand(-sh, sh) * px : 0);
   const x0 = cx, y0 = cy, x1 = cx + VW, y1 = cy + VH;
   const inView = (s, m = 0) => s.x1 > x0 - m && s.x0 < x1 + m && s.y1 > y0 - m && s.y0 < y1 + m;
 
@@ -157,6 +158,7 @@ function drawGame(game) {
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, p, t, { color: p.sp.color })) continue;
     ctx.fillStyle = p.sp.color; tracePoly(ctx, p.poly); ctx.fill();
   }
+  drawReefFish(ctx, game, inView); // behind the coral, so they can hide in it
   drawDecor(ctx, game.world.decor, x0, x1, t);
   drawFaunaBodies(ctx, game, inView);
   for (const o of game.orcas) {
@@ -198,6 +200,7 @@ function drawGame(game) {
   if (!blink) drawWhaleModel(ctx, w, 'fill', px);
 
   drawGore(ctx, game, px);
+  if (!game.cosmic) drawDrift(ctx, game, px); // torn-off seagrass floating in the upper water
 
   // Marine snow: slow sinking specks, lit only where there is light (the darkness covers them deeper down)
   const sn = game.cosmic ? 1e9 : 110;
@@ -216,7 +219,9 @@ function drawGame(game) {
   if (game.cosmic) { ctx.fillStyle = `rgba(2,0,12,${CONFIG.cosmic.darkness})`; ctx.fillRect(x0, y0, VW, VH); }
   else {
     if (Math.abs(DAYLIGHT.k - game.grad.darkK) > 0.01) { game.grad.dark = buildDark(ctx); game.grad.darkK = DAYLIGHT.k; }
-    ctx.fillStyle = game.grad.dark; ctx.fillRect(x0, wy, VW, y1 - wy);
+    const lights = collectLights(game, x0, x1, y0, y1);
+    if (!lights.length) { ctx.fillStyle = game.grad.dark; ctx.fillRect(x0, wy, VW, y1 - wy); }
+    else drawLitDarkness(ctx, game, lights, x0, wy, VW, y1 - wy, W, H, z, cx, cy);
   }
 
   // Faint self-outline so the player can find themself in the dark
@@ -257,6 +262,7 @@ function drawGame(game) {
     }
   }
 
+  drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
   drawSonar(ctx, game, px);
@@ -291,6 +297,34 @@ function drawGame(game) {
   }
   drawHUD(ctx, game);
   updateCursor(game);
+}
+
+// The darkness with light sources cut out of it (anglerfish lures): drawn on an offscreen canvas, holes punched with
+// destination-out, then laid over the world. The lit world drawing shows through the holes.
+function drawLitDarkness(ctx, game, lights, x, y, w, h, W, H, z, cx, cy) {
+  let oc = game.darkCanvas;
+  if (!oc) { oc = game.darkCanvas = document.createElement('canvas'); game.darkCtx = oc.getContext('2d'); }
+  if (oc.width !== W || oc.height !== H) { oc.width = W; oc.height = H; }
+  const o = game.darkCtx;
+  if (!game.darkOffGrad || Math.abs(game.darkOffK - DAYLIGHT.k) > 0.01) { game.darkOffGrad = buildDark(o); game.darkOffK = DAYLIGHT.k; }
+  o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, W, H);
+  o.setTransform(z, 0, 0, z, -cx * z, -cy * z);
+  o.globalCompositeOperation = 'source-over';
+  o.fillStyle = game.darkOffGrad; o.fillRect(x, y, w, h);
+  o.globalCompositeOperation = 'destination-out';
+  for (const L of lights) {
+    const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+    g.addColorStop(0, `rgba(0,0,0,${(0.92 * L.a).toFixed(3)})`); g.addColorStop(0.45, `rgba(0,0,0,${(0.55 * L.a).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, TAU); o.fill();
+  }
+  o.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(oc, 0, 0); ctx.restore();
+  // the light itself: a faint green-white haze around each lure
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const L of lights) glowDot(ctx, L.x, L.y, L.r * 0.9, [150, 255, 200], 0.2 * L.a);
+  ctx.restore();
+  drawLitCreatures(ctx, game, lights); // whatever swims in the light is lit by it
 }
 
 // ---------------------------------------------------------------- paint sense (the cosmic realm's sonar)
@@ -394,8 +428,12 @@ function drawGore(ctx, game, px) {
       const wob = 1 + 0.12 * Math.sin(game.time * 1.3 + L.ph);
       const x = b.x + L.ox * R, y = b.y + L.oy * R, r = R * L.s * wob;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(105,6,14,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(90,4,12,${(a * 0.8).toFixed(3)})`);
-      g.addColorStop(1, 'rgba(70,2,8,0)');
+      if (b.ink) { // squid ink: a dense blue-black cloud
+        g.addColorStop(0, `rgba(8,10,22,${(a * 1.4).toFixed(3)})`); g.addColorStop(0.6, `rgba(10,12,26,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(10,12,26,0)');
+      } else {
+        g.addColorStop(0, `rgba(105,6,14,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(90,4,12,${(a * 0.8).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(70,2,8,0)');
+      }
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
     }
   }
@@ -754,6 +792,7 @@ function drawSonar(ctx, game, px) {
     const dr = S.driftMax > 0 ? Math.min(t - e.t, S.driftMax) : 0; // echoes are still images (driftMax 0)
     const ox = (e.vx || 0) * dr, oy = (e.vy || 0) * dr;
     if (ox || oy) { ctx.save(); ctx.translate(ox, oy); }
+    if (e.kind === 'cable') { drawCableEcho(ctx, e, a, c, px); if (ox || oy) ctx.restore(); continue; }
     if (e.line) {
       ctx.strokeStyle = `rgba(${rgb},${(a * 0.25).toFixed(3)})`; ctx.lineWidth = 7 * px;
       ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
@@ -766,6 +805,34 @@ function drawSonar(ctx, game, px) {
     if (ox || oy) ctx.restore();
   }
   ctx.restore();
+}
+
+// Cable echoes look volatile, as if current runs through them: the line jitters and flickers every frame, with a
+// white-hot core now and then and small sparks forking off (CONFIG.sonar.cableFx).
+function drawCableEcho(ctx, e, a, c, px) {
+  const F = CONFIG.sonar.cableFx, fl = 1 - F.flicker * Math.random() * Math.random();
+  a *= fl;
+  const rgb = `${c[0]},${c[1]},${c[2]}`, J = F.jitter * px;
+  if (!e.line) {
+    ctx.fillStyle = `rgba(${rgb},${a.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(e.x1 + rand(-J, J), e.y1 + rand(-J, J), 2.5 * px, 0, TAU); ctx.fill();
+    return;
+  }
+  const dx = e.x2 - e.x1, dy = e.y2 - e.y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = F.segments;
+  const pts = [];
+  for (let k = 0; k <= n; k++) { const f = k / n, j = rand(-1, 1) * J * (k === 0 || k === n ? 0.4 : 1); pts.push([e.x1 + dx * f + nx * j, e.y1 + dy * f + ny * j]); }
+  const path = () => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
+  ctx.strokeStyle = `rgba(${rgb},${(a * 0.3).toFixed(3)})`; ctx.lineWidth = rand(6, 11) * px; path(); ctx.stroke();
+  ctx.strokeStyle = `rgba(${rgb},${a.toFixed(3)})`; ctx.lineWidth = 2 * px; path(); ctx.stroke();
+  if (Math.random() < 0.3) { ctx.strokeStyle = `rgba(255,245,255,${(a * 0.8).toFixed(3)})`; ctx.lineWidth = 1 * px; path(); ctx.stroke(); }
+  if (Math.random() < F.sparkChance) { // a spark forks off
+    const f = Math.random(), sx = e.x1 + dx * f, sy = e.y1 + dy * f, side = Math.random() < 0.5 ? 1 : -1;
+    ctx.strokeStyle = `rgba(255,235,255,${Math.min(1, a * 1.5).toFixed(3)})`; ctx.lineWidth = 1.2 * px;
+    ctx.beginPath(); ctx.moveTo(sx, sy);
+    let x = sx, y = sy;
+    for (let k = 0; k < 3; k++) { x += (nx * side + rand(-0.8, 0.8) * dx / l) * F.sparkLen * px / 3; y += (ny * side + rand(-0.8, 0.8) * dy / l) * F.sparkLen * px / 3; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
 }
 
 // HUD style ("Sonar Instrument"): thin cyan lines, Space Mono labels, Space Grotesk text, numbers only where
@@ -898,6 +965,13 @@ function drawHUD(ctx, game) {
       const bw = 360, bx = W / 2 - bw / 2, by = H - 46;
       ctx.fillStyle = HUD.track; ctx.fillRect(bx, by, bw, 4);
       ctx.fillStyle = HUD.food; ctx.fillRect(bx, by, bw * Math.max(0, fp.hp) / fp.maxHp, 4);
+      if (game.grab && game.fight.grip !== undefined) { // how firmly you hold it: when this runs out it breaks loose
+        const gp = game.fight.grip;
+        ctx.fillStyle = HUD.track; ctx.fillRect(bx, by + 10, bw, 3);
+        ctx.fillStyle = gp < 0.3 ? HUD.warn : HUD.cyan; ctx.fillRect(bx + bw * (1 - gp) / 2, by + 10, bw * gp, 3);
+        ctx.textAlign = 'center'; hudFont(ctx, 10, true); ctx.fillStyle = HUD.label;
+        ctx.fillText('GRIP · SHIFT: SHAKE IT', W / 2, by + 24);
+      }
       ctx.textAlign = 'center';
       hudLabel(ctx, `${fp.sp.name.toUpperCase()} · ${game.fight.label.toUpperCase()}`, W / 2, by - 14, HUD.food);
       ctx.textAlign = 'left';

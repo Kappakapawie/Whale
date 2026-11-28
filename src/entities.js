@@ -36,7 +36,7 @@ class Whale {
     this.bonusLevels = {}; // free upgrade levels from quests
     this.scans = {};       // species id (or 'orca') -> number of sonar scans
     this.krakenKnown = new Set(); // revealed kraken scan cells (see kraken.js)
-    this.diet = new Set([CONFIG.species[0].id]); // species you can eat (grows automatically)
+    this.diet = new Set(CONFIG.diet.start || [CONFIG.species[0].id]); // species you can eat (grows automatically)
     this.adapt = {}; this.apex = new Set(); this.zone = null; this.zonePenalty = 0; // depth zones (CONFIG.zones)
     this.stats = null;
     this.recomputeStats();
@@ -79,8 +79,9 @@ class Whale {
   }
 
   // Diet = which species you may eat. Unlocking the next one is an upgrade bought with EP.
-  // a zone's hunters become food once you rule that zone
-  canEat(sp) { return this.diet.has(sp.id) || (!!sp.hunter && this.apex.has(sp.zone)); }
+  // Pure predators (hunters, orcas) are never food - ruling their zone only makes them fear you.
+  canEat(sp) { return !sp.hunter && this.diet.has(sp.id); }
+  rules(sp) { return !!sp.hunter && this.apex.has(sp.zone); } // you rule this predator's zone: it flees from you
   // Tier = position in the food chain. Gap = how many tiers above the top of your diet a species is.
   tierGap(sp) {
     let top = 0;
@@ -91,7 +92,6 @@ class Whale {
   canHunt(sp) { return true; }
   // Fight cost for a species `gap` tiers above the top of your diet (null if it is in your diet).
   struggleFor(sp) {
-    if (sp.hunter && this.canEat(sp)) return null; // you rule their zone: no longer a fight
     const gap = sp.hunter ? sp.fightGap : this.tierGap(sp), S = CONFIG.struggle; // hunters: a fixed-size fight
     if (gap <= 0) return null;
     return { gap, bites: S.baseBites + S.bitesPerTier * gap, damage: S.damageBase * Math.pow(S.damageGrowth, gap - 1),
@@ -324,7 +324,7 @@ class Creature {
     this.planT = (this.planT || 0) - dt;
     if (this.planT <= 0 || this.planVx === undefined) {
       const dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy) || 1;
-      this.planVx = dx / d * speed; this.planVy = dy / d * speed; this.planTurn = turn;
+      this.planVx = dx / d * speed; this.planVy = dy / d * speed; this.planTurn = turn * (this.turnMult || 1); // gliders turn wide
       const C = CONFIG.creatures;
       this.planT = C.reactionTime * (1 + rand(-C.reactionJitter, C.reactionJitter));
     }
@@ -376,7 +376,7 @@ class Creature {
     }
     if (Math.hypot(this.vx, this.vy) > 4) {
       const ta = Math.atan2(this.vy, this.vx);
-      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * 5));
+      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * (this.turnK || 5))); // turnK: quick turners
     }
     this.updatePoly();
   }
@@ -405,6 +405,8 @@ class Prey extends Creature {
     this.noticed = false; this.noticeT = 0;
     this.mode = 'cruise'; this.modeT = rand(1, 6); this.pauseT = 0; this.anchor = { x, y };
     this.phase = rand(0, TAU);
+    this.regrabT = 0; this.held = false; // grabbing (life.js)
+    setupMove(this); // how it moves (CONFIG.moves)
   }
 
   bodyRadius() { return Math.min(this.length * 0.12, 60); }
@@ -462,13 +464,14 @@ class Prey extends Creature {
 
   update(dt, game) {
     const sp = this.sp, w = game.whale;
-    this.biteT -= dt; this.attackT -= dt; this.restT -= dt;
-    const d = dist(this.x, this.y, w.x, w.y);
+    this.biteT -= dt; this.attackT -= dt; this.restT -= dt; this.regrabT -= dt;
+    const d = dist(this.x, this.y, w.x, w.y), wasFleeing = this.fleeT > 0;
     const edible = w.canEat(sp), huntable = w.canHunt(sp);
     // A huge whale is noticed from far away (pressure wave, noise), so small prey escapes big whales easily.
     const sense = 150 + this.length + CONFIG.growth.preyNoticePerSize * w.size;
     const a = sp.attack;
-    const attacking = a && w.alive && this.restT <= 0 && (!edible || (sp.hp && !sp.hunter)) && d < a.range + this.length;
+    // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
+    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length;
     if (attacking) {
       this.chaseT += dt;
       if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
@@ -484,6 +487,8 @@ class Prey extends Creature {
       if (this.notices(w, dt)) this.fleeT = 1.2; // schooling fish only break formation when the whale is really close
     } else { this.noticed = false; this.noticeT = 0; }
 
+    const fleeing = !attacking && this.fleeT > 0;
+    if (fleeing) this.luredBy = null; // fear beats the anglerfish's light
     if (attacking) { /* already steering */ }
     else if (this.fleeT > 0) {
       this.fleeT -= dt;
@@ -493,7 +498,9 @@ class Prey extends Creature {
         if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
       }
       const fleeSpeed = this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed;
-      this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), fleeSpeed, dt, 3);
+      preyFleeSteer(this, w, fleeSpeed, dt); // darters flash-turn (life.js)
+    } else if (this.luredBy && followLure(this, dt, sp.speed)) {
+      // drawn toward an anglerfish's light
     } else if (this.group) {
       // Stay with the school: hurry back when out of formation, flee together when the school flees.
       const g = this.group, L = CONFIG.fishLife, sp2 = Math.max(1, this.length / 30);
@@ -531,6 +538,7 @@ class Prey extends Creature {
       this.stamina = Math.min(1, this.stamina + ST.recoverPerSec * dt);
       if (this.exhausted && this.stamina >= ST.recoverTo) this.exhausted = false;
     }
+    preyMoveExtras(this, dt, game, fleeing, attacking, fleeing && !wasFleeing); // jets, bursts, lunges, ink
     if (!sp.nearFloor) {
       if (this.y < sp.depthMin) this.vy += 80 * dt;
       if (this.y > sp.depthMax) this.vy -= 80 * dt;
@@ -538,6 +546,7 @@ class Prey extends Creature {
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }
     this.integrate(dt, game, this.bodyRadius());
+    preyPostMove(this, dt);
   }
 
   // Does this creature's front touch the whale?
@@ -638,7 +647,7 @@ class Orca extends Creature {
     this.biteT -= dt; this.sprintT = (this.sprintT || 0) - dt; this.sprintCd = (this.sprintCd || 0) - dt;
     const d = dist(this.x, this.y, w.x, w.y);
     const sight = c.sightRange * lightAt(w.y) + c.closeSense * w.size;
-    const ruled = w.apex.has('shallows'); // you rule the Shallows: the orcas are prey now and keep away
+    const ruled = w.apex.has('shallows'); // you rule the Shallows: the orcas fear you and keep away (never food)
     if (ruled) {
       pod.alertT = 0;
       if (d < sight + 300 * w.size) this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), c.huntSpeed * 0.9, dt, 3);

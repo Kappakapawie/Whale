@@ -151,12 +151,17 @@ const CONFIG = {
       edible:    [110, 255, 140],
       inedible:  [255, 222, 90],
       cable:     [225, 160, 255],
+      flora:     [175, 205, 255], // plants and corals
     },
+    // Cable echoes are volatile: lines jitter (jitter screen px) and flicker as if current runs through them, with
+    // sparks forking off (sparkChance per line per frame, sparkLen screen px).
+    cableFx: { jitter: 5, flicker: 0.75, sparkChance: 0.06, sparkLen: 22, segments: 4 },
   },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
   points: { perDietStep: 1, squidBonus: 1 },   // diet steps to a squid species give squidBonus extra
-  diet: { unlockAfter: 10 },                   // eat this many of your top species to unlock the next one
+  // start: the species you can eat from the first second (the first quest then asks for the first squid)
+  diet: { unlockAfter: 10, start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
 
   // Quests: always some active (at least 5 in the midgame). Rewards are free stat levels or a point.
   quests: {
@@ -171,8 +176,23 @@ const CONFIG = {
   // hurts: bites = baseBites + bitesPerTier x gap, damage per bite = damageBase x damageGrowth^(gap-1) (x max
   // health). Steep on purpose: small gaps are cheap, only really big fish hurt a lot.
   // 1 up ~4% of your health, 2 up ~12%, 3 up ~32%, 4 up ~80%, 5+ up is fatal without upgrades.
-  struggle: { baseBites: 2, bitesPerTier: 2, damageBase: 0.01, damageGrowth: 2,
+  // Bites now also depend on SIZE (see `grab`): bites = baseBites + bitesPerTier x gap + size bites.
+  struggle: { baseBites: 1, bitesPerTier: 1.5, damageBase: 0.01, damageGrowth: 2,
               labels: ['', 'easy fight', 'fair fight', 'hard fight', 'deadly fight', 'suicidal fight'] },
+
+  // Grabbing (Game.updateGrab in life.js). ratio = prey length / your body length. Prey in your diet shorter than
+  // swallowRatio is gulped down in one bite. Anything bigger (or above your diet) is GRABBED: held across your jaw
+  // while you bite it every biteInterval s (Shift = shake it: thrashInterval, burns thrashEnergy/s). Size bites =
+  // ceil(ratio x bitesPerBody). The prey thrashes (yanks you around: jerk x strength, slows you by drag x ratio) and
+  // fights to get loose: escape grows by escapeRate x strength per s (each bite knocks it back by biteKnock). At 1 it
+  // breaks free - bursting away at breakSpeed x its flee speed, wounded (its hp stays down), not grabbable for
+  // regrabTime s - and if strength >= fightBackAt it hits you on the way out (breakDamage x strength x max health).
+  // Prey with an attack also bites you while held (every heldAttackEvery x its cooldown). strength = ratio x
+  // ratioStrength + tier gap x strengthPerTier (capped at maxStrength). Each bite tears a little blood loose.
+  grab: { swallowRatio: 0.16, bitesPerBody: 6, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
+          escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 1.4, strengthPerTier: 0.75, maxStrength: 3,
+          breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
+          jerk: 70, drag: 0.6, shake: 7, shakeDecay: 9, bloodPerBite: 0.45 },
 
   // Dead fish: carcasses of random species drift down and settle on the seabed. You (and scavengers: octopus,
   // toothfish, sleeper sharks, crabs) can eat them regardless of tier - dead animals don't fight back.
@@ -189,6 +209,24 @@ const CONFIG = {
   creatures: { reactionTime: 1.0, reactionJitter: 0.25 },
 
   preyStamina: { endurance: 5, recoverPerSec: 0.08, recoverTo: 0.5, exhaustedSpeed: 0.6 },
+
+  // How each kind of animal moves (species `move`, Prey.moveStyle in life.js), from their natural behaviour:
+  //  darter  (sardine, mackerel): fleeing schools flash-turn - every zig s a sharp new heading up to zigAngle off
+  //  jet     (squids, octopus): swim in pulses - a jet of `impulse` x speed every `period` s, then glide; when startled
+  //          they jet off (x startle) and squirt an ink cloud (inkCooldown s) that echoes on sonar like a decoy
+  //  burst   (tuna, swordfish): fast cruisers; fleeing, they make sudden sprints (impulse) with sharp swerves
+  //  glide   (manta ray): wide, slow banking turns (turnMult < 1)
+  //  stalk   (sleeper shark): slow S-curves while cruising, a short lunge (impulse) when it closes on you
+  //  oarfish: hangs vertically, head up, while resting
+  // turnK: how quickly the body turns to its swim direction (default 5).
+  moves: {
+    darter: { zig: [0.35, 0.8], zigAngle: 1.1, fleeTurn: 7, turnK: 12 },
+    jet:    { period: [1.1, 2.0], impulse: 1.6, startle: 2.6, glide: 0.9, inkCooldown: 9, inkSize: 1.4, turnK: 6 },
+    burst:  { every: [0.8, 1.6], impulse: 1.3, swerve: 0.7, turnK: 9 },
+    glide:  { turnMult: 0.4, turnK: 2.2 },
+    stalk:  { weave: 0.5, weaveSpeed: 0.6, impulse: 1.5, lungeRange: 260, turnK: 4 },
+    oarfish:{ turnK: 3 },
+  },
 
   // The food chain, smallest to largest. Only sardines are on the menu at first. Eating `diet.unlockAfter`
   // of the top species in your diet adds the next one automatically (no buying). `ep` is the score value.
@@ -207,31 +245,31 @@ const CONFIG = {
     // Gameplay over realism for depth: each tier lives a bit deeper than the last and deeper tiers are more
     // plentiful, so going deeper means more and bigger prey (and more darkness, pressure and air risk).
     // The deep tiers reach down into the open ocean (to ~3500 m for the giant squid), so the deep water is never empty.
-    { id: 'sardine',   name: 'Sardine',        shape: 'fish',      length: 8,   color: '#c9d6df', minSize: 1.0,      // 0.2 m
-      mass: 2,   ep: 1,   energy: 3,   depthMin: 20,   depthMax: 300,  count: 3, group: 6, speed: 40, fleeSpeed: 120 },
-    { id: 'mackerel',  name: 'Mackerel',       shape: 'fish',      length: 15,  color: '#7fa6a0', minSize: 1.05,     // 0.4 m
-      mass: 4,   ep: 2,   energy: 6,   depthMin: 60,   depthMax: 700,  count: 3, group: 4, speed: 45, fleeSpeed: 130 },
-    { id: 'squid',     name: 'Squid',          shape: 'squid',     length: 23,  color: '#c7a27c', minSize: 1.15,     // 0.6 m
-      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 35, fleeSpeed: 120 },
+    { id: 'sardine',   name: 'Sardine',        shape: 'fish',      length: 14,  color: '#c9d6df', minSize: 1.0,      // 0.2 m (drawn bigger to read)
+      mass: 2,   ep: 1,   energy: 4,   depthMin: 20,   depthMax: 300,  count: 3, group: 6, speed: 40, fleeSpeed: 120, move: 'darter' },
+    { id: 'mackerel',  name: 'Mackerel',       shape: 'fish',      length: 22,  color: '#7fa6a0', minSize: 1.0,      // 0.4 m (drawn bigger to read)
+      mass: 4,   ep: 2,   energy: 7,   depthMin: 60,   depthMax: 700,  count: 3, group: 4, speed: 45, fleeSpeed: 130, move: 'darter' },
+    { id: 'squid',     name: 'Squid',          shape: 'squid',     length: 30,  color: '#c7a27c', minSize: 1.15,     // 0.6 m
+      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 35, fleeSpeed: 120, move: 'jet' },
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
-      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 5, speed: 20, fleeSpeed: 90, scavenger: true },
+      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 5, speed: 20, fleeSpeed: 90, scavenger: true, move: 'jet' },
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
-      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130 },
+      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet' },
     { id: 'toothfish', name: 'Toothfish',      shape: 'fatfish',   length: 68,  color: '#8a7a55', minSize: 1.6,      // 1.8 m
       mass: 32,  ep: 10,  energy: 40,  depthMin: 1300, depthMax: 4200, count: 5, speed: 25, fleeSpeed: 100, scavenger: true },
     { id: 'tuna',      name: 'Bluefin Tuna',   shape: 'tuna',      length: 76,  color: '#3e5d7a', minSize: 1.75,     // 2 m
-      mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 135 },
+      mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 135, move: 'burst' },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
-      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 5600, count: 4, speed: 55, fleeSpeed: 125 },
+      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 5600, count: 4, speed: 55, fleeSpeed: 125, move: 'burst' },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
-      mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 6200, count: 4, speed: 30, fleeSpeed: 110 },
+      mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 6200, count: 4, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m
-      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 7000, count: 4, speed: 40, fleeSpeed: 95, scavenger: true,
+      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 7000, count: 4, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
       attack: { damage: 15, cooldown: 1.4, range: 350, chaseSpeed: 70, chaseTime: 4, rest: 35 } },
     { id: 'oarfish',   name: 'Oarfish',        shape: 'oarfish',   length: 300, color: '#b9c3cf', minSize: 2.4,      // 8 m
-      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 7800, count: 3, speed: 25, fleeSpeed: 75 },
+      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 7800, count: 3, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
-      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 8800, count: 1, speed: 30, fleeSpeed: 80,
+      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 8800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
       hp: 120, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 55, chaseTime: 10, rest: 15 } },
 
     // --- The cosmic food chain (cosmic: true): only exists after the ascension (CONFIG.ascension), in the
@@ -276,8 +314,9 @@ const CONFIG = {
   // (`top` in world units; the cosmic realm is a fourth). In a zone you are not adapted to, your stats are cut by
   // penalty x (1 - adaptation): slower, weaker bite, more damage taken and air used - and the zone's predators hunt
   // you. Surviving there adapts you slowly (full after `soak` s) and every meal in the zone adapts you (1/meals; fights x fightMult, eating a zone predator x predatorMult). At full
-  // adaptation you RULE the zone: +apexPoints upgrade point, and its predators become your prey (orcas in the Shallows,
-  // Frilled Hunters in the Deep, Abyssal Sharks in the Abyss; the Kraken stops grabbing an Abyss ruler).
+  // adaptation you RULE the zone: +apexPoints upgrade point, and its predators fear you and flee (orcas in the Shallows,
+  // Frilled Hunters in the Deep, Abyssal Sharks in the Abyss; the Kraken stops grabbing an Abyss ruler). Pure
+  // predators are NEVER food: you can fight and kill them, but not eat them.
   zones: {
     list: [
       { id: 'shallows', name: 'the Shallows', top: 0,    meals: 18, soak: 240, penalty: 0.25 },
@@ -285,8 +324,7 @@ const CONFIG = {
       { id: 'abyss',    name: 'the Abyss',    top: 5000, meals: 18, soak: 300, penalty: 0.35 },
     ],
     cosmic: { id: 'cosmos', name: 'the Cosmos', meals: 18, soak: 300, penalty: 0.35 },
-    fightMult: 2, predatorMult: 3, apexPoints: 1,
-    orcaMeal: { energy: 140, mass: 90, ep: 40 }, // eating an orca once you rule the Shallows
+    fightMult: 2, predatorMult: 3, apexPoints: 1, // predatorMult: killing (never eating) a zone predator
   },
 
   // Hunters: predators that come after a developed whale (not part of the food chain). They appear once
@@ -420,8 +458,17 @@ const CONFIG = {
       glow: { c: [80, 170, 255], pts: [[30, 0], [0, -8], [0, 8], [-30, 0]], r: 6, speed: 4 } },
     { id: 'vampire',   name: 'Vampire Squid',  shape: 'squid',   length: 11,   color: '#5a2d3a', depthMin: 2000, depthMax: 4500, count: 3, speed: 12,
       glow: { c: [120, 190, 255], pts: [[-20, 0], [20, 0]], r: 8, speed: 1.5 } },
-    { id: 'angler',    name: 'Anglerfish',     shape: 'angler',  length: 30,   color: '#3a3530', depthMin: 2500, depthMax: 7000, count: 4, speed: 8, lure: true,
+    { id: 'angler',    name: 'Anglerfish',     shape: 'angler',  length: 70,   color: '#3a3530', depthMin: 2200, depthMax: 7000, count: 4, speed: 14, lure: true,
       glow: { c: [180, 255, 210], pts: [[62, -42]], r: 16, speed: 1.2 } },
+    { id: 'hatchet',   name: 'Hatchetfish',    shape: 'fatfish', length: 10,   color: '#b8c4cc', depthMin: 1800, depthMax: 6000, count: 3, group: 7, speed: 22,
+      glow: { c: [140, 200, 255], pts: [[0, 22]], r: 4, speed: 2.5 } },
+    // Reef fish (reef: true): live on coral reefs (CONFIG.reefs), dart about and hide in the coral when you come close.
+    { id: 'clownfish', name: 'Clownfish',      shape: 'fish',    length: 17,   color: '#ff7a1c', stripes: '#fff4ea', depthMin: 0, depthMax: 700, count: 0, speed: 30, reef: true },
+    { id: 'bluetang',  name: 'Blue Tang',      shape: 'fatfish', length: 21,   color: '#2f6fe0', depthMin: 0, depthMax: 700, count: 0, speed: 34, reef: true },
+    { id: 'yellowtang',name: 'Yellow Tang',    shape: 'fatfish', length: 19,   color: '#f4d12a', depthMin: 0, depthMax: 700, count: 0, speed: 32, reef: true },
+    { id: 'butterfly', name: 'Butterflyfish',  shape: 'fatfish', length: 18,   color: '#f6eccb', stripes: '#1c1c1c', depthMin: 0, depthMax: 700, count: 0, speed: 28, reef: true },
+    { id: 'damsel',    name: 'Damselfish',     shape: 'fish',    length: 14,   color: '#55b8ff', depthMin: 0, depthMax: 700, count: 0, speed: 36, reef: true },
+    { id: 'wrasse',    name: 'Wrasse',         shape: 'fish',    length: 22,   color: '#3bd29a', stripes: '#ff5fa8', depthMin: 0, depthMax: 700, count: 0, speed: 32, reef: true },
     // Mythical creatures (mythic: true): rare (at most mythicMax nearby at once, low spawnChance per check), only below ~2400 m (the deepest deep sea and trenches). Not food, they ignore you; mostly seen by their glow and on sonar. At the trench floor they
     // gather around you before the ascension.
     { id: 'serpent',   name: 'Sea Serpent',    shape: 'serpent',   length: 900,  color: '#24414a', depthMin: 6000, depthMax: 11600, count: 1, spawnChance: 0.03, speed: 30, mythic: true,
@@ -437,7 +484,31 @@ const CONFIG = {
     { id: 'crab',      name: 'Deep-sea Crab',  shape: 'crab',    length: 22,   color: '#9a6a3a', depthMin: 0,    depthMax: 7500, count: 6, speed: 8, bottom: true, scavenger: true },
   ],
   // Seabed decorations per chunk (kelp/reefs in the shallows, sponges/corals mid-depth, sea pens/tube worms/whale falls deep).
-  decor: { perChunk: [7, 14] },
+  // Every decoration has a detailed sonar outline (branches, blades, ribs: decorSolids in life.js) and echoes in the
+  // `flora` colour. Shallow floors get seagrass meadows (seagrassChance per chunk, blades per meadow).
+  decor: { perChunk: [7, 14], seagrassChance: 0.55, seagrassBlades: [26, 50] },
+
+  // Coral reefs (life.js): on shallow floors (< maxFloor units) a chunk gets a reef with `chance`: a wide bed of bright
+  // corals (pieces) with reef fish (fish per reef, from the reef: true fauna) that dart about and hide in the coral
+  // when you come within hide + hidePerSize x size.
+  reefs: { chance: 0.5, maxFloor: 640, width: [500, 900], pieces: [16, 26], fish: [14, 22], hide: 160, hidePerSize: 120 },
+
+  // Drifting seagrass (life.js): torn-off clumps floating in the upper water (to maxDepth units), perScreen of them on
+  // screen near the surface; they drift with a slow current and tumble out of your way.
+  drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160 },
+
+  // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
+  // screen at startM, rising to perScreen[1] at fullM and below. They drift and are pushed out of your way when you swim
+  // through them (within pushRadius x your body length, push x your speed), flashing brighter when disturbed.
+  algae: { startM: 1000, fullM: 2000, perScreen: [50, 220], pushRadius: 0.75, push: 1.6, drag: 1.8, glow: [90, 255, 205],
+           flashColor: [170, 255, 235], baseAlpha: 0.35, flash: 0.9, flashDecay: 1.4, size: 2.2 },
+
+  // Anglerfish (fauna `lure`, life.js): hovers with its lure lit. The lure is a real light: it lights up the water
+  // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)
+  // within lureRange are drawn in toward the light; when one is within strikeRange of its mouth, it lunges
+  // (strikeSpeed for strikeTime s) and swallows it, then digests for `digest` s.
+  angler: { lightRadius: 260, lureRange: 650, preyRatio: 0.7, strikeRange: 70, strikeSpeed: 330, strikeTime: 0.45,
+            digest: 14, lureSpeed: 0.8, checkEvery: 1 },
 
   // Seafloor cables: lie on the seabed in some chunks. Touching one shocks you (uses the hurt cooldown).
   cables: { chancePerChunk: 0.3, lift: 6, damage: 12, knockback: 220 },

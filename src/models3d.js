@@ -152,6 +152,7 @@ function drawCreature3D(ctx, c, t, opts = {}) {
   const H = opts.holo; // hologram: [r,g,b] echo colour, drawn as a translucent glowing mesh
   const base = hexRgb(opts.color || '#888888'), belly = hexRgb(M.belly || opts.belly || mixHex(opts.color || '#888888', '#ffffff', 0.45));
   const RING = onScreen < MC.lowPx ? MC.lowRing : MC.ring, items = [];
+  const stripes = opts.stripes && !H ? hexRgb(opts.stripes) : null;
   const flap = M.wave === 'flap' ? Math.sin(v.phase * 0.8) * (M.flapAmp || 0.4) * (1 + v.amp) : 0;
   const pulse = M.wave === 'pulse' ? 1 + 0.12 * Math.sin(v.phase * 1.4) : 1;
   // body rings
@@ -170,7 +171,7 @@ function drawCreature3D(ctx, c, t, opts = {}) {
       const n = triNormal(a.p, b.p, d.p);
       if (n[2] > 0.02) continue; // back face: the viewer looks along +z, so faces pointing +z are hidden
       const lit = 0.38 + 0.62 * Math.max(0, n[0] * M3D_LIGHT[0] + n[1] * M3D_LIGHT[1] + n[2] * M3D_LIGHT[2]);
-      const col = (a.lower && d.lower) ? belly : base;
+      const col = stripes && (i === 1 || i === 3) ? stripes : (a.lower && d.lower) ? belly : base; // reef fish bands
       items.push({ z: (a.p[2] + b.p[2] + cc.p[2] + d.p[2]) / 4, pts: [a.p, b.p, cc.p, d.p], lit, fill: shadeColor(col, lit * (M.shell && !a.lower ? 0.9 : 1)) });
     }
   }

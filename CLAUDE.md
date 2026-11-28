@@ -23,7 +23,8 @@ echoes are the only way to see.
 **The core loop: be weak, grow strong, go deeper, be weak again.** The ocean has three depth zones - the Shallows,
 the Deep and the Abyss (the cosmic realm is a fourth). You arrive in each one unadapted and outclassed: slower, a
 weaker bite, more damage taken, and that zone's predators hunt you. Surviving and eating there adapts you; at full
-adaptation you RULE the zone and its predators become your prey. Then the next zone down makes you weak again.
+adaptation you RULE the zone and its predators fear you and flee (pure predators are never food). Then the next zone
+down makes you weak again.
 
 **Second act - the cosmic realm.** Mythical creatures live in the deepest water. At the floor of a rare trench
 (~4500 m, far below the normal ocean - the deepest point) they gather around you and you ascend - one-way - into a godly state where the
@@ -100,15 +101,16 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Shallows (0-600 m), the Deep (600-2000 m), the Abyss (2000 m+), and the Cosmos after the ascension. In a zone you
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
   applied in `recomputeStats` via `zonePenalty`). Adaptation grows by surviving there (full after `soak` s) and by
-  meals there (1/`meals` each; fights x`fightMult`, eating a zone predator x`predatorMult`). At 1 you rule it:
-  +`apexPoints`, and its predators become prey - orcas flee you and can be eaten (`zones.orcaMeal`), Frilled Hunters
-  (Deep) and Abyssal Sharks (Abyss) become edible (`Whale.canEat`), the Kraken stops grabbing an Abyss ruler. The HUD
+  meals there (1/`meals` each; fights x`fightMult`, killing a zone predator x`predatorMult`). At 1 you rule it:
+  +`apexPoints`, and its predators fear you - orcas flee you, Frilled Hunters
+  (Deep) and Abyssal Sharks (Abyss) flee (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
+  (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run: Shallows ruled ~5 min, Deep ~15 min, Giant Squid unlocked ~28 min.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
-  your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`); once
-  you rule their zone they flee and are simply food.
+  your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
+  kill one (`Game.finishPrey`: adaptation, no meal); once you rule their zone they flee from you. Never edible.
 - **The ascension** (`Game.updateAscension`, `CONFIG.ascension`): rare `trench` segments (~4500 m, no ridges; none for a new
   whale, ~1 per 70,000-110,000 units late) are the deepest point: a steep shaft only a full-grown whale with
   Pressure Tolerance upgrades can reach the bottom of (`world.depth` 12500 covers it). Within
@@ -141,7 +143,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   whale feels huge and deliberate. Never make growth increase speed. Prey notices a big whale from further away
   (`growth.preyNoticePerSize`), so small fast fish escape big whales easily — you outgrow them.
 - **First catch bonus.** The first time you eat a species you get `growth.firstCatchBonus` (5x) its score.
-- **The diet grows by eating, not by buying.** Only sardines at first. Eat `diet.unlockAfter` (10) of the top
+- **The diet grows by eating, not by buying.** Sardines and mackerel at first (`diet.start`); the very first quest
+  asks for the first squid (a small fight, `Quests.make`). Eat `diet.unlockAfter` (10) of the top
   species in your diet and the next one is added automatically (`Whale.checkDiet`). The player can NOT buy diet.
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
 - **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
@@ -199,15 +202,47 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **There is always something to hunt.** `Game.updateMealDirector`: if no edible prey worth >= `minWorth` has
   been within `huntRange` x size for `graceTime` (20 s), a random unlocked species (not necessarily the best) is
   spawned out of sight but inside sonar beam reach. Sparse is fine; empty is not.
-- **Struggle-eating - any tier.** Anything above your diet can be attacked (`whale.struggleFor(sp)`):
-  bites = baseBites + bitesPerTier x gap, each bite costs damageBase x damageGrowth^(gap-1) of max health (steep:
+- **Struggle-eating - any tier.** Anything above your diet can be attacked (`whale.struggleFor(sp)`): it adds
+  round(baseBites + bitesPerTier x gap) bites, each costing damageBase x damageGrowth^(gap-1) of max health (steep:
   small gaps are cheap, only really big fish hurt). 1 up ~4%, 2 up ~12%, 3 up ~32%, 4 up ~80%, 5+ up is fatal
   without health/skin/jaws upgrades. Quests only ask for fights up to 2 tiers up.
+- **Grabbing - eating is a fight** (`src/life.js`: `grabNeed`/`startGrab`/`updateGrab`/`biteGrabbed`/`breakFree`,
+  `CONFIG.grab`). Bites depend on SIZE: ratio = prey length / your body length. Prey in your diet under
+  `swallowRatio` is gulped whole; anything bigger, or above your diet, is GRABBED and held crosswise in your jaw while
+  you bite it every `biteInterval` (Shift = shake it: faster bites, costs energy). Size bites = ceil(ratio x
+  `bitesPerBody`). Held prey thrashes - yanks you around, slows you, shakes the view - and its escape meter (the GRIP
+  bar under the fight bar) fills by strength (ratio + tier gap); each bite knocks it back. When it breaks free it
+  bursts away wounded (hp stays down, `regrabTime` before you can seize it again) and strong animals lash out at you.
+  Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
+  Only one animal in your jaws at a time.
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
   so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
 - **Dead fish** (`Carcass` in fauna.js, `CONFIG.carcass`). Carcasses of random species (up to 3 tiers above your
   diet) sink belly-up and rest on the seabed. You can eat any of them (energy + some growth, no diet progress);
   scavengers (octopus, toothfish, sleeper shark, crabs) smell them and eat them too. They rot after `life` s.
+- **How animals move** (`CONFIG.moves`, species `move`, `setupMove`/`preyFleeSteer`/`preyMoveExtras` in life.js),
+  from their natural behaviour: sardines and mackerel (`darter`) flash-turn in zigzags when they flee; squids and the
+  octopus (`jet`) swim in jet pulses and glides and, when startled, jet off and squirt ink (a dark cloud that echoes on
+  sonar in their colour - a decoy); tuna and swordfish (`burst`) make sudden sprints with sharp swerves; the manta
+  (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
+  vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
+- **Glowing algae** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down bioluminescent specks fill the water,
+  denser and brighter toward 2000 m. They live around the camera only (atmosphere), drift, are pushed out of your way
+  as you swim (harder the faster you go) and flash brighter when disturbed. Drawn after the darkness.
+- **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
+- **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
+  seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
+  fish (clownfish, tangs, butterflyfish, damselfish, wrasse - `reef: true` fauna, `manageReefFish`/`reefFishUpdate`)
+  that dart about and hide down in the coral when you come close. Ambient, not food.
+- **Plants echo in detail** (`decorSolids`): every decoration has a detailed sonar outline (kelp stalk + leaves, coral
+  branches, fan edges, sponge bumps, seagrass blades, whale-fall ribs) of kind `flora`, which echoes pale blue
+  (`sonar.colors.flora`) - not a creature colour.
+- **Cable echoes are volatile** (`drawCableEcho`, `sonar.cableFx`): their echo lines jitter and flicker every frame
+  with a white-hot core now and then and sparks forking off, as if current runs through them.
+- **Anglerfish** (fauna `lure`, `anglerUpdate`, `CONFIG.angler`): swims slowly, and its lure is a real light - it is cut
+  out of the darkness (`collectLights`/`drawLitDarkness`) and creatures inside it are drawn lit (`drawLitCreatures`).
+  Smaller fish and squid (incl. food-chain prey and hatchetfish) within `lureRange` are drawn toward the lure; one that
+  reaches its mouth is struck with a fast lunge and swallowed, then it digests for a while. Fear of you breaks the lure.
 - **Creature colors: only green and yellow.** Echoes, holograms and indicators for creatures are green if the
   species is in your diet and yellow otherwise (`Game.echoClass`). Terrain is cyan. Never make creatures red.
 - **Learned creatures off-screen.** When a 100%-scanned creature is pinged outside the screen, an edge arrow with a
@@ -278,6 +313,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/sonar.js` | Click emission, ray casting, face extraction, echo lifetime |
 | `src/fauna.js` | Ambient + mythical fauna (ring orbit for the ascension), coast swimmers, beach scenery, seabed decor, glow pass |
 | `src/quests.js` | Quest generation, tracking, rewards, quest panel |
+| `src/life.js` | Grabbing/fighting prey, movement styles + ink, glowing algae, drifting seagrass, coral reefs + reef fish, seagrass meadows, detailed plant sonar outlines, anglerfish lure light |
 | `src/models3d.js` | 3D creature models (`MODELS3D`), per-creature 3D orientation/animation, mesh renderer, LOD |
 | `src/subs.js` | Submarines (patrol, hunt while wanted) and their homing torpedoes |
 | `src/kraken.js` | The Kraken: behaviour, scan cells, partial-reveal hologram |
@@ -340,7 +376,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   shots are deliberately soft, muffled thumps; harpoon shots get quieter the further away the ship is.
 - Air drains underwater, refills at the surface (spout effect). Out of air → health drains.
 - Energy drains over time (faster when bigger). Eating refills it. Out of energy → health drains.
-- **Food chain** (`CONFIG.species`): sardine, mackerel, squid, octopus, grouper, tuna, manta ray, swordfish,
+- **Food chain** (`CONFIG.species`, sardine and mackerel edible from the start): sardine, mackerel, squid, octopus, grouper, tuna, manta ray, swordfish,
   humboldt squid, sleeper shark, oarfish, giant squid. You can only eat a species once `size >= minSize`; edible prey
   flees, inedible prey ignores you. Sleeper sharks attack you while you're too small for them. The giant squid has
   hp, needs several bites (`stats.bite`) and fights back; eating it wins the game (you can keep swimming after).

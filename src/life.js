@@ -1,0 +1,653 @@
+// Ocean life systems:
+//   - grabbing: bigger prey is seized and held across the jaw, bitten, thrashes, breaks loose and fights back
+//   - how animals move (CONFIG.moves): flash-turning schools, jetting squid (with ink), bursting tuna, gliding mantas...
+//   - glowing algae (from ~1000 m), drifting seagrass (near the surface)
+//   - coral reefs full of reef fish, seagrass meadows, detailed sonar outlines for plants and corals
+//   - anglerfish that light up the water with their lure, draw smaller animals in and strike
+// Numbers live in CONFIG.grab / moves / algae / drift / reefs / angler / decor.
+
+// ================================================================ grabbing
+// What eating this prey takes: { bites, ratio, strength, struggle } (bites <= 1 = gulped down whole).
+function grabNeed(game, p) {
+  const w = game.whale, sp = p.sp, G = CONFIG.grab, S = CONFIG.struggle;
+  const ratio = p.length / (190 * w.bodyScale());
+  const struggle = w.struggleFor(sp); // null when it's in your diet
+  const gap = struggle ? struggle.gap : 0;
+  const sizeBites = sp.hp ? 0 : (ratio < G.swallowRatio && !struggle ? 1 : Math.max(struggle ? 1 : 2, Math.ceil(ratio * G.bitesPerBody)));
+  const bites = sizeBites + (struggle ? Math.round(S.baseBites + S.bitesPerTier * gap) : 0);
+  const strength = Math.min(G.maxStrength, ratio * G.ratioStrength + gap * G.strengthPerTier);
+  return { bites, ratio, strength, struggle };
+}
+
+// Seize prey that touches your mouth (called from Game.updateEating). Returns true if it was grabbed.
+function startGrab(game, p, need) {
+  const w = game.whale, sp = p.sp;
+  if (p.maxHp === undefined) { // wounds stay: a prey that broke loose keeps its lost hp
+    p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite;
+    p.hp = p.maxHp;
+  }
+  p.held = true; p.fleeT = 0;
+  game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
+                ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
+  const label = need.struggle ? need.struggle.label : sp.hp ? 'fight' : need.strength > 0.6 ? 'it fights back' : 'grabbed';
+  game.fight = { prey: p, t: 1, label };
+  if (need.struggle && !p.announced) { game.say(`You seize a ${sp.name} — a ${need.struggle.label}!`, 2.5, '#ffd166'); p.announced = true; }
+  game.sfx.chomp();
+  return true;
+}
+
+function releaseGrab(game) {
+  const g = game.grab;
+  if (g && g.prey) g.prey.held = false;
+  game.grab = null;
+}
+
+// Held prey: pinned across the jaw, thrashing; you bite it until it dies - or it breaks loose.
+function updateGrab(game, dt) {
+  const g = game.grab;
+  if (!g) return;
+  const w = game.whale, p = g.prey, G = CONFIG.grab, sp = p.sp;
+  if (p.dead || !w.alive || game.state !== 'playing') { releaseGrab(game); return; }
+  g.t += dt;
+  // pin it across the front of the jaw, wriggling
+  const mx = w.mouthSeg[0], my = w.mouthSeg[1];
+  const wig = Math.sin(g.t * (10 + 6 * g.strength)) * (0.35 + 0.25 * g.strength);
+  p.x = lerp(p.x, mx, Math.min(1, dt * 14)); p.y = lerp(p.y, my, Math.min(1, dt * 14));
+  p.angle = wrapAngle(w.angle + g.side * Math.PI / 2 + wig);
+  p.vx = w.vx + Math.cos(p.angle) * 40 * g.strength; p.vy = w.vy + Math.sin(p.angle) * 40 * g.strength; // (drives its swim animation)
+  p.updatePoly();
+  // it thrashes: yanks you around and slows you down
+  g.jerkT -= dt;
+  if (g.jerkT <= 0) {
+    g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
+    const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
+    w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
+    game.shake = Math.max(game.shake || 0, G.shake * Math.min(1, g.strength * 0.6));
+  }
+  const k = Math.exp(-G.drag * Math.min(1.5, g.ratio) * dt);
+  w.vx *= k; w.vy *= k;
+  // prey that has an attack keeps biting while you hold it
+  if (sp.attack) {
+    g.atkT -= dt;
+    if (g.atkT <= 0) {
+      g.atkT = sp.attack.cooldown * G.heldAttackEvery;
+      w.damage(sp.attack.damage * 0.6, `Killed by a ${sp.name.toLowerCase()} in your jaws.`, game);
+    }
+  }
+  // it fights to get loose
+  g.escape += dt * G.escapeRate * g.strength * rand(0.4, 1.6) * (p.exhausted ? 0.6 : 1);
+  // your bites (Shift: shake it - faster bites, burns energy)
+  const thrash = game.input.sprint && w.energy > w.stats.maxEnergy * 0.1;
+  if (thrash) w.energy -= G.thrashEnergy * w.size * dt;
+  g.biteT -= dt;
+  if (g.biteT <= 0) {
+    g.biteT = thrash ? G.thrashInterval : G.biteInterval;
+    if (biteGrabbed(game, g)) return; // it died
+  }
+  game.fight = { prey: p, t: 1, label: game.fight ? game.fight.label : 'grabbed', grip: 1 - clamp(g.escape, 0, 1) };
+  if (g.escape >= 1) breakFree(game, g);
+}
+
+// One bite on the held prey. Returns true when it is dead (eaten, or a predator killed).
+function biteGrabbed(game, g) {
+  const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
+  p.hp -= w.stats.bite;
+  g.escape = Math.max(0, g.escape - G.biteKnock);
+  game.sfx.chomp();
+  game.shake = Math.max(game.shake || 0, G.shake * (0.5 + 0.3 * Math.min(2, g.ratio * 2)));
+  game.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
+  game.spawnGore(p.x + rand(-1, 1) * p.radius * 0.3, p.y + rand(-1, 1) * p.radius * 0.3, p.radius * G.bloodPerBite,
+                 game.echoClass(p.solid), w.vx * 0.5 + rand(-30, 30), w.vy * 0.5 + rand(-30, 30), true);
+  if (g.struggle) {
+    const hurt = g.struggle.damage * w.stats.maxHealth * w.stats.damageTaken;
+    w.damage(hurt, `Died fighting a ${sp.name.toLowerCase()}.`, game, true);
+    game.flash = Math.max(game.flash, 0.5); game.sfx.hurt();
+    game.popup(w.head.x, w.head.y - 40 * w.size, `-${Math.round(hurt)} health`, '#ffb0b0');
+  }
+  if (p.hp > 0 || !w.alive) { if (p.hp > 0) game.localEcho(p); return !w.alive; }
+  releaseGrab(game);
+  game.finishPrey(p, !!g.struggle);
+  return true;
+}
+
+function breakFree(game, g) {
+  const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
+  releaseGrab(game);
+  p.regrabT = G.regrabTime; p.fleeT = 2.5; p.planT = 0;
+  p.stamina = Math.max(p.stamina, 0.7); p.exhausted = false;
+  const a = w.angle + g.side * Math.PI / 2 + rand(-0.5, 0.5), v = (sp.fleeSpeed || 60) * G.breakSpeed;
+  p.vx = w.vx + Math.cos(a) * v; p.vy = w.vy + Math.sin(a) * v; p.angle = a; p.updatePoly();
+  game.spawnGore(p.x, p.y, p.radius * 0.6, game.echoClass(p.solid), p.vx * 0.2, p.vy * 0.2, true);
+  game.localEcho(p);
+  game.popup(p.x, p.y - p.radius - 20, 'BROKE FREE!', '#ffd166');
+  game.shake = Math.max(game.shake || 0, G.shake * 1.2);
+  if (g.strength >= G.fightBackAt) { // a strong animal lashes out as it tears loose
+    w.damage(G.breakDamage * g.strength * w.stats.maxHealth, `Mauled by a ${sp.name.toLowerCase()} tearing loose.`, game);
+    game.popup(w.head.x, w.head.y - 50 * w.size, 'IT LASHES OUT', '#ffb0b0');
+  }
+  game.fight = { prey: p, t: 2.5, label: 'broke free' };
+}
+
+// ================================================================ how animals move
+function setupMove(p) {
+  const M = p.sp.move && CONFIG.moves[p.sp.move];
+  p.move = M || null;
+  if (!M) return;
+  p.turnK = M.turnK; p.turnMult = M.turnMult || 1;
+  p.jetT = rand(0, 1.5); p.zigT = 0; p.zigA = 0; p.burstT = 0; p.inkT = 0; p.lungeT = 0;
+}
+
+// Fleeing steering: darters flash-turn, the rest swim straight away.
+function preyFleeSteer(p, w, speed, dt) {
+  const M = p.move, away = Math.atan2(p.y - w.y, p.x - w.x);
+  if (p.sp.move === 'darter') {
+    p.zigT -= dt;
+    if (p.zigT <= 0) { p.zigT = rand(M.zig[0], M.zig[1]); p.zigA = rand(-1, 1) * M.zigAngle; p.planT = 0; }
+    const a = away + p.zigA;
+    p.steer(p.x + Math.cos(a) * 300, p.y + Math.sin(a) * 300, speed, dt, M.fleeTurn);
+    return;
+  }
+  p.steer(p.x + (p.x - w.x), p.y + (p.y - w.y), speed, dt, 3);
+}
+
+// Extra motion on top of the steering: jets, bursts, lunges, the oarfish's vertical hover.
+function preyMoveExtras(p, dt, game, fleeing, attacking, startled) {
+  const M = p.move, sp = p.sp;
+  if (!M) return;
+  const hx = Math.cos(p.angle), hy = Math.sin(p.angle);
+  switch (sp.move) {
+    case 'jet': { // pulses: a jet, then a glide; startled = jet off and squirt ink
+      p.jetT -= dt; p.inkT -= dt;
+      if (startled && p.inkT <= 0) {
+        p.inkT = M.inkCooldown; game.spawnInk(p.x, p.y, Math.max(14, p.length * M.inkSize * 0.5), game.echoClass(p.solid), p.vx, p.vy);
+        const v = sp.speed * M.startle; p.vx += Math.cos(p.angle) * v; p.vy += Math.sin(p.angle) * v; p.jetT = rand(0.5, 0.9);
+      }
+      if (p.jetT <= 0) {
+        p.jetT = rand(M.period[0], M.period[1]) * (fleeing ? 0.5 : 1);
+        const v = sp.speed * M.impulse * (fleeing ? 1.4 : 1);
+        const dx = p.planVx ?? p.vx, dy = p.planVy ?? p.vy, l = Math.hypot(dx, dy) || 1; // jet along where it wants to go
+        p.vx += dx / l * v; p.vy += dy / l * v;
+      } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between jets slows it
+      break; }
+    case 'burst': // fleeing tuna/swordfish: sudden sprints with sharp swerves
+      if (!fleeing) break;
+      p.burstT -= dt;
+      if (p.burstT <= 0) {
+        p.burstT = rand(M.every[0], M.every[1]);
+        const a = p.angle + rand(-M.swerve, M.swerve), v = sp.fleeSpeed * (M.impulse - 1);
+        p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v; p.planT = 0;
+      }
+      break;
+    case 'stalk': { // slow S-curves while cruising; a lunge when it closes in
+      if (!fleeing && !attacking) {
+        const s = Math.sin(game.time * M.weaveSpeed + p.phase) * M.weave * sp.speed;
+        p.vx += -hy * s * dt; p.vy += hx * s * dt;
+      }
+      p.lungeT -= dt;
+      const w = game.whale;
+      if (attacking && p.lungeT <= 0 && dist(p.x, p.y, w.x, w.y) < M.lungeRange + p.length * 0.5) {
+        p.lungeT = 3; const a = Math.atan2(w.y - p.y, w.x - p.x), v = sp.attack.chaseSpeed * (M.impulse - 1);
+        p.vx += Math.cos(a) * v; p.vy += Math.sin(a) * v;
+      }
+      break; }
+  }
+}
+
+// After integrate: the oarfish hangs vertically, head up, while it rests.
+function preyPostMove(p, dt) {
+  if (p.sp.move === 'oarfish' && p.mode === 'rest' && p.fleeT <= 0 && !p.group) {
+    p.angle = wrapAngle(p.angle + angleDiff(p.angle, -Math.PI / 2 + 0.08) * Math.min(1, dt * 0.8));
+    p.updatePoly();
+  }
+}
+
+// ================================================================ lured by an anglerfish
+function lureActive(a) { return a && !a.dead && a.digestT <= 0 && a.lurePt; }
+// steer a creature toward the angler's lure; returns true while it is being lured
+function followLure(c, dt, speed) {
+  const a = c.luredBy;
+  if (!lureActive(a) || dist(c.x, c.y, a.lurePt[0], a.lurePt[1]) > CONFIG.angler.lureRange * 1.6) { c.luredBy = null; return false; }
+  const j = Math.sin((c.phase || 0) + a.t * 2) * 20;
+  c.steer(a.lurePt[0] + j, a.lurePt[1] + j * 0.5, speed * CONFIG.angler.lureSpeed, dt, 1.6);
+  return true;
+}
+
+// The anglerfish: hovers with its light, draws small animals in, strikes. Returns true if it handled movement.
+function anglerUpdate(f, dt, game) {
+  const A = CONFIG.angler;
+  f.t = (f.t || 0) + dt; f.digestT = (f.digestT || 0) - dt; f.checkT = (f.checkT || 0) - dt;
+  f.lurePt = transformShape([[62, -42]], f.x, f.y, f.angle, f.scale)[0];
+  const mouth = transformShape([[50, 6]], f.x, f.y, f.angle, f.scale)[0];
+  if (f.strike) { // the lunge
+    const s = f.strike, tg = s.target;
+    s.t -= dt;
+    if (!tg || tg.dead || tg.held || s.t <= 0) f.strike = null;
+    else {
+      const a = Math.atan2(tg.y - mouth[1], tg.x - mouth[0]);
+      f.vx = Math.cos(a) * A.strikeSpeed; f.vy = Math.sin(a) * A.strikeSpeed;
+      if (dist(mouth[0], mouth[1], tg.x, tg.y) < (tg.radius || tg.length * 0.3) + 14 * f.scale) {
+        tg.dead = true; tg.luredBy = null; f.strike = null; f.digestT = A.digest;
+        game.spawnGore(tg.x, tg.y, Math.max(6, (tg.length || 10) * 0.25), 'inedible', f.vx * 0.2, f.vy * 0.2, true);
+      }
+    }
+    f.integrate(dt, game, f.bodyRadius());
+    return true;
+  }
+  if (f.checkT <= 0 && f.digestT <= 0) { // who can see the light?
+    f.checkT = A.checkEvery;
+    const maxLen = f.length * A.preyRatio, R = A.lureRange, L = f.lurePt;
+    const near = c => !c.dead && !c.luredBy && c.length < maxLen && dist(c.x, c.y, L[0], L[1]) < R;
+    for (const c of game.fauna) if (c !== f && !c.def.lure && !c.def.mythic && !c.def.bottom && !c.def.reef && !c.orbit && near(c)) c.luredBy = f;
+    for (const c of game.prey) if (!c.held && !c.sp.final && !c.sp.hunter && near(c)) c.luredBy = f;
+  }
+  if (f.digestT <= 0) { // anything lured close enough to the mouth gets struck
+    const close = c => c.luredBy === f && !c.dead && dist(c.x, c.y, mouth[0], mouth[1]) < A.strikeRange + f.length * 0.2;
+    const tg = game.fauna.find(close) || game.prey.find(close);
+    if (tg) { f.strike = { target: tg, t: A.strikeTime }; return true; }
+  }
+  const luring = game.fauna.some(c => c.luredBy === f) || game.prey.some(c => c.luredBy === f);
+  if (!luring) return false; // nothing coming: swim around
+  f.steer(f.x + Math.cos(f.angle) * 20, f.y + Math.sin(game.time * 0.6 + f.phase) * 10, f.def.speed * 0.15, dt, 0.8); // hold still
+  f.integrate(dt, game, f.bodyRadius());
+  return true;
+}
+
+// Light sources that cut through the darkness (anglerfish lures). [{x, y, r, a}]
+// Creatures inside a light's reach are drawn again over the darkness, tinted by the light and fading with distance.
+function drawLitCreatures(ctx, game, lights) {
+  const t = game.time, list = [...game.fauna, ...game.prey];
+  for (const c of list) {
+    if (c.dead) continue;
+    let best = 0;
+    for (const L of lights) { const d = dist(c.x, c.y, L.x, L.y); if (d < L.r) best = Math.max(best, (1 - d / L.r) * L.a); }
+    if (best < 0.05) continue;
+    const col = mixHex(c.def ? c.def.color : c.sp.color, '#c8ffe4', 0.35);
+    if (!(CONFIG.models3d.enabled && drawCreature3D(ctx, c, t, { color: col, alpha: Math.min(1, best * 1.4) }))) {
+      ctx.globalAlpha = Math.min(1, best * 1.4); ctx.fillStyle = col; tracePoly(ctx, c.poly); ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
+}
+
+function collectLights(game, x0, x1, y0, y1) {
+  const out = [], A = CONFIG.angler;
+  if (game.cosmic) return out;
+  for (const f of game.fauna) {
+    if (!f.def.lure || !f.lurePt) continue;
+    const [lx, ly] = f.v3 && CONFIG.models3d.enabled ? project3d(f, f.def.glow.pts, game.time)[0] : f.lurePt;
+    const r = A.lightRadius * Math.max(0.8, f.scale / 0.7);
+    if (lx < x0 - r || lx > x1 + r || ly < y0 - r || ly > y1 + r) continue;
+    const pulse = 0.8 + 0.2 * Math.sin(game.time * f.def.glow.speed + f.phase);
+    out.push({ x: lx, y: ly, r: r * (f.digestT > 0 ? 0.7 : 1), a: pulse * (f.digestT > 0 ? 0.6 : 1) });
+  }
+  return out;
+}
+
+// ================================================================ glowing algae (deep) + drifting seagrass (shallow)
+// Both live in the camera view only (a field of specks around you), not in the world: they are pure atmosphere,
+// but they react to you - pushed aside as you swim through them.
+function viewRect(game) {
+  const z = game.cam.z;
+  return { x0: game.cam.x, y0: game.cam.y, x1: game.cam.x + game.cw / z, y1: game.cam.y + game.ch / z };
+}
+function whaleAxis(w) { // the whale's body as a segment (tail -> head)
+  const z = w.bodyScale(), c = Math.cos(w.angle), s = Math.sin(w.angle);
+  return [w.x - c * 85 * z, w.y - s * 85 * z, w.x + c * 88 * z, w.y + s * 88 * z];
+}
+function pushAway(o, w, ax, R, strength, dt) {
+  const c = closestOnSeg(o.x, o.y, ax[0], ax[1], ax[2], ax[3]), dx = o.x - c[0], dy = o.y - c[1], d = Math.hypot(dx, dy);
+  if (d >= R || d < 0.01) return 0;
+  const f = 1 - d / R;
+  o.vx += dx / d * f * strength * dt; o.vy += dy / d * f * strength * dt;
+  return f;
+}
+
+function updateAlgae(game, dt) {
+  const A = CONFIG.algae, w = game.whale, V = viewRect(game), mpu = CONFIG.metersPerUnit;
+  if (game.cosmic) { game.algae = []; return; }
+  const list = game.algae || (game.algae = []);
+  const midM = (V.y0 + V.y1) / 2 * mpu, k = clamp((midM - A.startM) / (A.fullM - A.startM), 0, 1);
+  const want = V.y1 * mpu < A.startM ? 0 : Math.round(lerp(A.perScreen[0], A.perScreen[1], k));
+  const mX = (V.x1 - V.x0) * 0.15, mY = (V.y1 - V.y0) * 0.15;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const a = list[i];
+    if (a.x < V.x0 - mX || a.x > V.x1 + mX || a.y < V.y0 - mY || a.y > V.y1 + mY) list.splice(i, 1);
+  }
+  while (list.length > want) list.pop();
+  for (let n = 0; list.length < want && n < 40; n++) {
+    const y = rand(Math.max(V.y0, A.startM / mpu - 200), V.y1);
+    if (y > game.world.floorAt(V.x0) + 500 && y > game.world.floorAt(V.x1) + 500) break;
+    list.push({ x: rand(V.x0, V.x1), y, vx: 0, vy: 0, ph: rand(0, TAU), flash: 0, age: 0, s: rand(0.6, 1.4) });
+  }
+  const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale(), drag = Math.exp(-A.drag * dt);
+  for (const a of list) {
+    a.age += dt;
+    if (w.alive) {
+      const f = pushAway(a, w, ax, R, A.push * sp + 25, dt);
+      if (f > 0) a.flash = Math.min(1, a.flash + f * dt * 6 * (0.3 + sp / 80)); // disturbed: they light up
+    }
+    a.vx = a.vx * drag + Math.sin(game.time * 0.3 + a.ph) * 3 * dt;
+    a.vy = a.vy * drag + Math.cos(game.time * 0.25 + a.ph * 1.3) * 2 * dt;
+    a.x += a.vx * dt; a.y += a.vy * dt;
+    a.flash = Math.max(0, a.flash - A.flashDecay * dt);
+  }
+}
+
+function drawAlgae(ctx, game, px) {
+  const A = CONFIG.algae, list = game.algae;
+  if (!list || !list.length) return;
+  const mpu = CONFIG.metersPerUnit, t = game.time;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const a of list) {
+    const dM = a.y * mpu, gate = clamp((dM - A.startM) / 250, 0, 1) * Math.min(1, a.age * 1.5);
+    if (gate <= 0) continue;
+    const deep = clamp((dM - A.startM) / (A.fullM - A.startM), 0, 1);
+    const tw = 0.6 + 0.4 * Math.sin(t * 1.7 + a.ph * 3);
+    const al = gate * (A.baseAlpha * lerp(0.55, 1, deep) * tw + a.flash * A.flash);
+    if (al < 0.02) continue;
+    const c = a.flash > 0.05 ? A.flashColor : A.glow, s = A.size * a.s * (1 + a.flash * 1.5) * px;
+    if (a.flash > 0.2) glowDot(ctx, a.x, a.y, Math.max(8 * px, s * 5), c, al * 0.35);
+    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al).toFixed(3)})`;
+    if (s < 2.5 * px) ctx.fillRect(a.x - s / 2, a.y - s / 2, s, s);
+    else { ctx.beginPath(); ctx.arc(a.x, a.y, s / 2, 0, TAU); ctx.fill(); }
+  }
+  ctx.restore();
+}
+
+function updateDrift(game, dt) {
+  const C = CONFIG.drift, w = game.whale, V = viewRect(game);
+  if (game.cosmic) { game.drift = []; return; }
+  const list = game.drift || (game.drift = []);
+  const shallow = clamp(1 - Math.max(0, V.y0) / C.maxDepth, 0, 1);
+  const want = V.y0 > C.maxDepth ? 0 : Math.round(C.perScreen * shallow * (V.x1 - V.x0) / Math.max(1, game.cw / game.cam.z) * game.cam.z * Math.min(1.4, 1 / game.cam.z));
+  const mX = (V.x1 - V.x0) * 0.2;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const d = list[i];
+    if (d.x < V.x0 - mX || d.x > V.x1 + mX || d.y > C.maxDepth + 200 || d.y < V.y0 - 400 || d.y > V.y1 + 400) list.splice(i, 1);
+  }
+  while (list.length > want) list.pop();
+  for (let n = 0; list.length < want && n < 10; n++) {
+    const y = rand(Math.max(8, V.y0), Math.min(C.maxDepth, V.y1));
+    if (y >= game.world.floorAt(V.x0) - 30) break;
+    const blades = [];
+    for (let k = randInt(3, 7); k > 0; k--) blades.push({ len: rand(18, 46), a: rand(-0.9, 0.9), bend: rand(-0.6, 0.6), w: rand(1.6, 3) });
+    list.push({ x: rand(V.x0, V.x1), y, vx: 0, vy: 0, rot: rand(0, TAU), spin: rand(-0.3, 0.3), age: 0, blades, ph: rand(0, TAU),
+                col: Math.random() < 0.4 ? '#7b8a3a' : '#5e8a42' });
+  }
+  const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = 0.7 * 190 * w.bodyScale(), drag = Math.exp(-1.2 * dt);
+  const cur = C.current * Math.sin(game.time * 0.03);
+  for (const d of list) {
+    d.age += dt;
+    if (w.alive) { const f = pushAway(d, w, ax, R, C.push * (sp / 60) + 30, dt); if (f > 0) d.spin += (Math.random() - 0.5) * f * 6 * dt * (1 + sp / 60); }
+    d.vx = d.vx * drag + (cur - d.vx) * 0.2 * dt; d.vy = d.vy * drag + (Math.sin(game.time * 0.4 + d.ph) * 4 - d.vy) * 0.3 * dt;
+    d.x += d.vx * dt; d.y = Math.max(6, d.y + d.vy * dt); d.rot += d.spin * dt; d.spin *= Math.exp(-0.5 * dt);
+  }
+}
+
+function drawDrift(ctx, game, px) {
+  const list = game.drift;
+  if (!list || !list.length) return;
+  const t = game.time;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const d of list) {
+    ctx.globalAlpha = Math.min(1, d.age) * 0.9;
+    ctx.strokeStyle = d.col;
+    for (const b of d.blades) {
+      const a = d.rot + b.a, wv = Math.sin(t * 1.4 + d.ph + b.a * 3) * 0.25;
+      const ex = d.x + Math.cos(a) * b.len, ey = d.y + Math.sin(a) * b.len;
+      const cx = d.x + Math.cos(a + b.bend + wv) * b.len * 0.55, cy = d.y + Math.sin(a + b.bend + wv) * b.len * 0.55;
+      ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// ================================================================ detailed sonar outlines for plants and corals
+// A thin polygon around a polyline (both sides), so sonar draws a branch/blade/rib as two close edges.
+function stripPoly(pts, w0, w1 = w0) {
+  const L = [], R = [], n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
+    let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    const w = lerp(w0, w1, i / Math.max(1, n - 1)) / 2;
+    L.push([pts[i][0] + nx * w, pts[i][1] + ny * w]); R.push([pts[i][0] - nx * w, pts[i][1] - ny * w]);
+  }
+  return L.concat(R.reverse());
+}
+function blobPts(cx, cy, rx, ry, n, rng, jag = 0.25, upper = false) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = upper ? Math.PI + i / (n - 1) * Math.PI : i / n * TAU, r = 1 + (rng() - 0.5) * 2 * jag;
+    out.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
+  }
+  return out;
+}
+function branchLine(x, y, a, len, segs, rng, curl = 0.25) {
+  const pts = [[x, y]];
+  for (let k = 1; k <= segs; k++) { a += (rng() - 0.5) * curl; x += Math.cos(a) * len / segs; y += Math.sin(a) * len / segs; pts.push([x, y]); }
+  return pts;
+}
+
+// Build the sonar solids (and the shape data the drawing uses) for a decoration. kind 'flora' echoes in its own colour.
+function decorSolids(d, rng) {
+  const { x, y, h, w } = d, polys = [];
+  switch (d.type) {
+    case 'kelp': {
+      const stalk = []; for (let k = 0; k <= 8; k++) stalk.push([x + Math.sin(d.seed + k * 0.5) * k * 2.5, y - h * k / 8]);
+      polys.push(stripPoly(stalk, 5, 2.5));
+      for (let k = 2; k <= 7; k++) { const p = stalk[k], s = k % 2 ? 1 : -1; polys.push(blobPts(p[0] + 10 * s, p[1], 12, 4, 6, rng, 0.1)); }
+      break; }
+    case 'reef': case 'lophelia': {
+      d.branches = [];
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + (i / 5 - 0.5) * 1.6, len = h * (0.6 + 0.4 * rng());
+        const b = branchLine(x, y, a, len, 4, rng, 0.35); d.branches.push(b); polys.push(stripPoly(b, 4, 2));
+        const m = b[2], fork = branchLine(m[0], m[1], a + (rng() < 0.5 ? -0.6 : 0.6), len * 0.45, 3, rng, 0.3);
+        d.branches.push(fork); polys.push(stripPoly(fork, 2.5, 1.5));
+      }
+      break; }
+    case 'seafan': {
+      const fan = [[x, y]];
+      for (let i = 0; i <= 14; i++) { const a = -Math.PI / 2 - 0.8 + i / 14 * 1.6, r = h * (0.78 + 0.22 * rng()); fan.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); }
+      polys.push(fan);
+      break; }
+    case 'anemone':
+      polys.push(blobPts(x, y - 4, 8, 6, 8, rng, 0.15));
+      for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + (i - 2.5) * 0.3; polys.push(stripPoly([[x, y - 8], [x + Math.cos(a) * h, y - 8 + Math.sin(a) * h]], 2, 1)); }
+      break;
+    case 'sponge': case 'glassponge': {
+      const L = [], R = [], n = 7;
+      for (let k = 0; k <= n; k++) { const f = k / n, bw = w * lerp(0.4, 0.6, f) * (1 + (rng() - 0.5) * (d.type === 'sponge' ? 0.35 : 0.12));
+        L.push([x - bw, y - h * f]); R.push([x + bw, y - h * f]); }
+      polys.push(L.concat(R.reverse()));
+      if (d.type === 'glassponge') for (let k = 1; k < 4; k++) { const f = k / 4, bw = w * lerp(0.4, 0.6, f); polys.push(stripPoly([[x - bw, y - h * f], [x + bw, y - h * f]], 2)); }
+      else polys.push(blobPts(x, y - h, w * 0.6, 5, 8, rng, 0.1)); // the open rim
+      break; }
+    case 'seapen': {
+      polys.push(stripPoly([[x, y], [x, y - h]], 3, 2));
+      const F = []; for (let k = 0; k <= 8; k++) { const f = k / 8, yy = y - h * (0.35 + 0.6 * f); F.push([x - (k % 2 ? 9 : 5) * Math.sin(f * Math.PI), yy]); }
+      for (let k = 8; k >= 0; k--) { const f = k / 8, yy = y - h * (0.35 + 0.6 * f); F.push([x + (k % 2 ? 9 : 5) * Math.sin(f * Math.PI), yy]); }
+      polys.push(F);
+      break; }
+    case 'tubeworms':
+      for (let i = 0; i < 7; i++) { const tx = x + (i - 3) * 5, th = h * (0.5 + 0.5 * hash(d.seed, i)); polys.push(stripPoly([[tx, y], [tx + (rng() - 0.5) * 4, y - th]], 3.4, 3)); }
+      break;
+    case 'whalefall': {
+      polys.push(stripPoly([[x - w, y - 10], [x, y - 13], [x + w, y - 14]], 6, 4)); // spine
+      for (let i = 0; i < 14; i++) { const rx = x - w * 0.8 + i * w * 0.12; polys.push(stripPoly([[rx, y - 12], [rx + 9, y - 40], [rx + 4, y - 70 + i * 2]], 4, 2)); }
+      polys.push(blobPts(x + w + 30, y - 18, 40, 16, 12, rng, 0.12)); // skull
+      break; }
+    case 'seagrass':
+      d.blades = [];
+      for (let i = 0; i < d.n; i++) {
+        const bx = x + (rng() - 0.5) * w * 2, by = d.floorAt(bx) + 3, bh = h * (0.5 + 0.6 * rng()), lean = (rng() - 0.5) * 0.5;
+        const pts = [[bx, by], [bx + lean * bh * 0.4, by - bh * 0.5], [bx + lean * bh, by - bh]];
+        d.blades.push({ pts, ph: rng() * TAU, wdt: 2 + rng() * 1.5 });
+        if (i % 2 === 0) polys.push(stripPoly(pts, 3, 1.2)); // every other blade echoes (keeps sonar cheap)
+      }
+      break;
+    case 'coral': coralSolids(d, rng, polys); break;
+  }
+  return polys.map(p => makeSolid('flora', p, null));
+}
+
+// Coral reef pieces: brain (bumpy dome), staghorn (branching), table (a plate on a stalk), pillar (columns),
+// tube coral (a cluster of open tubes), fan (a lacy fan), sponge (barrel).
+const CORAL_COLORS = ['#ff6f61', '#ff9f43', '#f8d14a', '#c56cf0', '#ff7eb6', '#4bcffa', '#7bed9f', '#e15f41', '#fd79a8', '#a29bfe'];
+function coralSolids(d, rng, polys) {
+  const { x, y, h, w } = d;
+  switch (d.kind) {
+    case 'brain': d.pts = blobPts(x, y, w, h, 16, rng, 0.08, true); d.pts.push([x + w, y], [x - w, y]); polys.push(d.pts); break;
+    case 'staghorn': case 'fan':
+      d.branches = [];
+      for (let i = 0; i < (d.kind === 'fan' ? 9 : 7); i++) {
+        const a = -Math.PI / 2 + (i / (d.kind === 'fan' ? 8 : 6) - 0.5) * (d.kind === 'fan' ? 1.7 : 2.0), b = branchLine(x, y, a, h * (0.55 + 0.45 * rng()), 4, rng, 0.4);
+        d.branches.push(b); polys.push(stripPoly(b, d.kind === 'fan' ? 2.5 : 5, d.kind === 'fan' ? 1.2 : 3));
+        if (d.kind === 'staghorn' && rng() < 0.7) { const m = b[2], f = branchLine(m[0], m[1], a + (rng() < 0.5 ? -0.7 : 0.7), h * 0.35, 2, rng, 0.3); d.branches.push(f); polys.push(stripPoly(f, 3.5, 2)); }
+      }
+      break;
+    case 'table': {
+      const top = y - h; d.pts = [[x - 4, y], [x - 4, top + 4], [x - w, top + 2], [x - w * 0.9, top - 4], [x + w * 0.9, top - 4], [x + w, top + 2], [x + 4, top + 4], [x + 4, y]];
+      polys.push(d.pts); break; }
+    case 'pillar':
+      d.cols = [];
+      for (let i = 0; i < 4; i++) { const cx = x + (i - 1.5) * w * 0.45, ch = h * (0.5 + 0.5 * rng()); d.cols.push([cx, ch]);
+        polys.push([[cx - w * 0.18, y], [cx - w * 0.15, y - ch], [cx, y - ch - w * 0.12], [cx + w * 0.15, y - ch], [cx + w * 0.18, y]]); }
+      break;
+    case 'tube':
+      d.cols = [];
+      for (let i = 0; i < 6; i++) { const cx = x + (i - 2.5) * w * 0.3, ch = h * (0.45 + 0.55 * rng()), a = (i - 2.5) * 0.12; d.cols.push([cx, ch, a]);
+        polys.push(stripPoly([[cx, y], [cx + Math.sin(a) * ch, y - ch]], 7, 8)); }
+      break;
+    case 'barrel': {
+      const L = [], R = [];
+      for (let k = 0; k <= 6; k++) { const f = k / 6, bw = w * (0.55 + 0.25 * Math.sin(f * Math.PI)); L.push([x - bw, y - h * f]); R.push([x + bw, y - h * f]); }
+      d.pts = L.concat(R.reverse()); polys.push(d.pts); break; }
+  }
+}
+
+// Seagrass meadows and coral reefs for a chunk (called from buildDecor). Reefs are returned in out.reefs.
+function buildShallowLife(world, x0, cw, rng, out) {
+  const D = CONFIG.decor, RF = CONFIG.reefs;
+  out.reefs = [];
+  const cx = x0 + cw * (0.2 + 0.6 * rng()), floor = world.floorAt(cx);
+  if (floor < RF.maxFloor && floor > 120 && rng() < RF.chance) {
+    const width = RF.width[0] + rng() * (RF.width[1] - RF.width[0]), reef = { id: Math.round(cx), x: cx, y: floor, w: width, h: 0 };
+    const n = RF.pieces[0] + Math.floor(rng() * (RF.pieces[1] - RF.pieces[0] + 1));
+    const kinds = ['brain', 'staghorn', 'table', 'pillar', 'tube', 'fan', 'barrel', 'staghorn', 'brain'];
+    for (let i = 0; i < n; i++) {
+      const px = cx + (rng() - 0.5) * width, py = world.floorAt(px) + 3, kind = kinds[Math.floor(rng() * kinds.length)];
+      const size = 0.6 + rng() * 0.8;
+      const dims = { brain: [26, 18], staghorn: [50, 30], table: [45, 34], pillar: [60, 30], tube: [36, 22], fan: [60, 30], barrel: [40, 18] }[kind];
+      let ch = dims[0] * size, cwid = dims[1] * size;
+      if (ch > py - 40) continue; // never poke out of the water
+      const d = { type: 'coral', kind, x: px, y: py, h: ch, w: cwid, seed: rng() * 1000, col: CORAL_COLORS[Math.floor(rng() * CORAL_COLORS.length)],
+                  col2: CORAL_COLORS[Math.floor(rng() * CORAL_COLORS.length)] };
+      d.solids = decorSolids(d, rng);
+      reef.h = Math.max(reef.h, ch);
+      out.push(d);
+    }
+    out.reefs.push(reef);
+  }
+  // seagrass meadows on shallow sand
+  const gx = x0 + cw * rng(), gf = world.floorAt(gx);
+  if (gf < 700 && gf > 60 && rng() < D.seagrassChance) {
+    const d = { type: 'seagrass', x: gx, y: gf + 3, h: Math.min(60, gf - 30) * (0.6 + 0.4 * rng()), w: 120 + rng() * 220, seed: rng() * 1000,
+                n: D.seagrassBlades[0] + Math.floor(rng() * (D.seagrassBlades[1] - D.seagrassBlades[0])), floorAt: bx => world.floorAt(bx) };
+    if (d.h > 12) { d.solids = decorSolids(d, rng); delete d.floorAt; out.push(d); }
+  }
+}
+
+// Coral pieces and seagrass (drawn with the other decorations; lit world drawing).
+function drawCoral(ctx, d, t) {
+  const { x, y, h, w } = d;
+  ctx.fillStyle = d.col; ctx.strokeStyle = d.col;
+  switch (d.kind) {
+    case 'brain': case 'table': case 'barrel':
+      tracePoly(ctx, d.pts); ctx.fill();
+      ctx.strokeStyle = shadeHex(d.col, 0.7); ctx.lineWidth = 1.5; // grooves / rim
+      if (d.kind === 'brain') for (let k = 1; k < 4; k++) { ctx.beginPath(); ctx.ellipse(x, y, w * k / 4.2, h * k / 4.2, 0, Math.PI, TAU); ctx.stroke(); }
+      if (d.kind === 'barrel') { ctx.fillStyle = shadeHex(d.col, 0.45); ctx.beginPath(); ctx.ellipse(x, y - h, w * 0.6, 4, 0, 0, TAU); ctx.fill(); }
+      break;
+    case 'staghorn': case 'fan':
+      ctx.lineCap = 'round';
+      for (const b of d.branches) {
+        ctx.lineWidth = d.kind === 'fan' ? 1.8 : 4; ctx.beginPath();
+        b.forEach((p, i) => { const sw = d.kind === 'fan' ? Math.sin(t * 0.9 + d.seed + i) * i * 0.6 : 0; i ? ctx.lineTo(p[0] + sw, p[1]) : ctx.moveTo(p[0], p[1]); });
+        ctx.stroke();
+        if (d.kind === 'staghorn') { const e = b[b.length - 1]; ctx.fillStyle = d.col2; ctx.beginPath(); ctx.arc(e[0], e[1], 2.6, 0, TAU); ctx.fill(); }
+      }
+      break;
+    case 'pillar':
+      for (const [cx, ch] of d.cols) { ctx.beginPath(); ctx.moveTo(cx - w * 0.18, y); ctx.lineTo(cx - w * 0.15, y - ch); ctx.lineTo(cx, y - ch - w * 0.12); ctx.lineTo(cx + w * 0.15, y - ch); ctx.lineTo(cx + w * 0.18, y); ctx.fill(); }
+      break;
+    case 'tube':
+      for (const [cx, ch, a] of d.cols) {
+        const tx = cx + Math.sin(a) * ch, ty = y - ch;
+        ctx.lineWidth = 7; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(cx, y); ctx.lineTo(tx, ty); ctx.stroke();
+        ctx.fillStyle = d.col2; // the polyps at the mouth wave
+        for (let k = 0; k < 5; k++) { const pa = -Math.PI / 2 + (k - 2) * 0.45 + Math.sin(t * 2 + d.seed + k) * 0.2;
+          ctx.beginPath(); ctx.arc(tx + Math.cos(pa) * 6, ty + Math.sin(pa) * 6, 1.6, 0, TAU); ctx.fill(); }
+      }
+      break;
+  }
+}
+function drawSeagrass(ctx, d, t) {
+  ctx.strokeStyle = '#4f8a3a'; ctx.lineCap = 'round';
+  for (const b of d.blades) {
+    const [a, m, e] = b.pts, sw = Math.sin(t * 1.1 + b.ph + a[0] * 0.01) * (e[1] - a[1]) * -0.18;
+    ctx.lineWidth = b.wdt; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo(m[0] + sw * 0.4, m[1], e[0] + sw, e[1]); ctx.stroke();
+  }
+}
+function shadeHex(h, k) { const c = hexRgb(h); return `rgb(${(c[0] * k) | 0},${(c[1] * k) | 0},${(c[2] * k) | 0})`; }
+
+// ================================================================ reef fish
+// Kept per reef: when a reef is near and out of sight its fish are spawned around it; they dart about and hide.
+function manageReefFish(game, minD) {
+  const w = game.whale, RF = CONFIG.reefs, R = game.activeRadius();
+  const defs = CONFIG.fauna.filter(d => d.reef);
+  for (const reef of game.world.reefs || []) {
+    if (Math.abs(reef.x - w.x) > R) continue;
+    if (game.reefFish && game.reefFish.has(reef.id)) continue;
+    if (dist(reef.x, reef.y, w.x, w.y) < minD * 0.6 && game.reefSeen) continue; // fill reefs out of sight (except at the start)
+    if (!game.reefFish) game.reefFish = new Set();
+    game.reefFish.add(reef.id);
+    const n = RF.fish[0] + randInt(0, RF.fish[1] - RF.fish[0]);
+    for (let i = 0; i < n; i++) {
+      const def = defs[i % defs.length === 0 ? 0 : randInt(0, defs.length - 1)];
+      const fx = reef.x + rand(-0.45, 0.45) * reef.w, fy = game.world.floorAt(fx) - rand(20, reef.h + 60);
+      const f = new Fauna(def, fx, fy); f.reef = reef; f.dartT = 0;
+      game.fauna.push(f);
+    }
+  }
+  game.reefSeen = true;
+  // forget reefs that are gone (their fish despawn with distance)
+  if (game.reefFish) for (const id of game.reefFish) if (Math.abs(id - w.x) > game.despawnRadius() + 400) game.reefFish.delete(id);
+}
+
+function reefFishUpdate(f, dt, game) {
+  const R = f.reef, w = game.whale, C = CONFIG.reefs, d = f.def;
+  f.turnK = 11; f.dartT -= dt;
+  const near = w.alive && dist(f.x, f.y, w.x, w.y) < C.hide + C.hidePerSize * w.size + 190 * w.bodyScale() * 0.5;
+  if (near) { // dive into the coral
+    if (!f.hiding) { f.hiding = true; f.wx = clamp(f.x + rand(-40, 40), R.x - R.w / 2, R.x + R.w / 2); f.wy = game.world.floorAt(f.wx) - 6 - f.bodyRadius(); f.planT = 0; }
+    f.steer(f.wx, f.wy, d.speed * 2.4, dt, 7);
+  } else {
+    f.hiding = false;
+    if (f.dartT <= 0 || dist(f.x, f.y, f.wx, f.wy) < 8) {
+      f.dartT = rand(0.4, 2.4);
+      f.wx = R.x + rand(-0.48, 0.48) * R.w;
+      f.wy = game.world.floorAt(f.wx) - rand(14, R.h + 70);
+      f.planT = 0; f.dartSpeed = d.speed * rand(0.5, 1.5);
+    }
+    f.steer(f.wx, f.wy, f.dartSpeed || d.speed, dt, 4.5);
+  }
+  f.integrate(dt, game, f.bodyRadius() * 0.6);
+}
+
+function drawReefFish(ctx, game, inView) {
+  for (const f of game.fauna) {
+    if (!f.def.reef || !inView(f.solid, 20)) continue;
+    if (CONFIG.models3d.enabled && drawCreature3D(ctx, f, game.time, { color: f.def.color, stripes: f.def.stripes })) continue;
+    ctx.fillStyle = f.def.color; tracePoly(ctx, f.poly); ctx.fill();
+  }
+}

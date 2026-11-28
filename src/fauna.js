@@ -53,6 +53,8 @@ class Fauna extends Creature {
       this.updatePoly();
       return;
     }
+    if (d.reef) { reefFishUpdate(this, dt, game); return; } // coral reef fish (life.js)
+    if (d.lure && anglerUpdate(this, dt, game)) return;     // anglerfish: luring / striking (life.js)
     if (d.bottom) { // crawl along the seabed, stop and go
       this.pauseT -= dt;
       if (this.pauseT <= 0) { this.pauseT = rand(1, 4); if (Math.random() < 0.3) this.dir *= -1; this.crawl = Math.random() < 0.6; }
@@ -71,6 +73,8 @@ class Fauna extends Creature {
     const dd = dist(this.x, this.y, w.x, w.y);
     if (d.shy && w.alive && dd < 200 + 160 * w.size) {
       this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), d.speed * 1.8, dt, 3);
+    } else if (this.luredBy && followLure(this, dt, d.speed * 1.5)) {
+      // drawn toward an anglerfish's light
     } else if (this.leader && !this.leader.dead) {
       this.steer(this.leader.x + this.ox, this.leader.y + this.oy, d.speed * 1.3, dt, 2);
     } else {
@@ -186,12 +190,11 @@ function buildDecor(world, x0, cw, rng) {
                 glassponge: 60 + rng() * 60, whalefall: 120 }[type] * (type === 'kelp' ? Math.min(1, (y - 25) / 480) : 1);
     if (type !== 'seastar' && type !== 'cucumber' && h > y - 30) continue; // never poke out of the water
     const d = { type, x, y, h, seed: rng() * 1000, w: h * (type === 'kelp' ? 0.08 : type === 'whalefall' ? 4 : 0.6) };
-    // simple polygon so sonar can pick it up (tiny things are skipped)
-    if (!['seastar', 'cucumber', 'anemone'].includes(type)) {
-      d.solid = makeSolid('terrain', [[x - d.w, y], [x - d.w * 0.4, y - h], [x + d.w * 0.4, y - h], [x + d.w, y]]);
-    }
+    // a detailed outline so sonar draws its branches, blades and ribs (life.js; tiny things are skipped)
+    d.solids = ['seastar', 'cucumber'].includes(type) ? [] : decorSolids(d, rng);
     out.push(d);
   }
+  buildShallowLife(world, x0, cw, rng, out); // coral reefs (with reef fish) and seagrass meadows
   return out;
 }
 
@@ -208,7 +211,17 @@ function drawDecor(ctx, list, x0, x1, t) {
         for (let k = 2; k <= 9; k += 2) { const lx = x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5, ly = y - h * k / 10;
           ctx.beginPath(); ctx.ellipse(lx + 10, ly, 12, 4, 0.5, 0, TAU); ctx.fill(); }
         break; }
-      case 'reef': case 'lophelia': case 'seafan': {
+      case 'coral': drawCoral(ctx, d, t); break;
+      case 'seagrass': drawSeagrass(ctx, d, t); break;
+      case 'reef': case 'lophelia': {
+        const col = d.type === 'lophelia' ? '#d8d2c4' : ['#e08a6a', '#d0a040', '#a070c0'][Math.floor(d.seed) % 3];
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+        for (const b of d.branches) {
+          ctx.lineWidth = 3; ctx.beginPath(); b.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+          const e = b[b.length - 1]; ctx.beginPath(); ctx.arc(e[0], e[1], 2.6, 0, TAU); ctx.fill();
+        }
+        break; }
+      case 'seafan': {
         const col = d.type === 'lophelia' ? '#d8d2c4' : d.type === 'seafan' ? '#c07ab0' : ['#e08a6a', '#d0a040', '#a070c0'][Math.floor(seed) % 3];
         ctx.strokeStyle = col; ctx.lineWidth = d.type === 'seafan' ? 1.5 : 3;
         const branches = d.type === 'seafan' ? 9 : 6;
@@ -300,7 +313,7 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
 
 function drawFaunaBodies(ctx, game, inView) {
   for (const f of game.fauna) {
-    if (!inView(f.solid, 40)) continue;
+    if (f.def.reef || !inView(f.solid, 40)) continue; // reef fish are drawn behind the coral (drawReefFish)
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, f, game.time, { color: f.def.color, alpha: f.def.drift ? 0.6 : 1 })) continue;
     ctx.fillStyle = f.def.color; ctx.globalAlpha = f.def.drift ? 0.6 : 1;
     tracePoly(ctx, f.poly); ctx.fill(); ctx.globalAlpha = 1;
