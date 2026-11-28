@@ -174,6 +174,15 @@ class Game {
     this.say('You have ascended. The deep opens into the stars.', 6, '#d8c8ff');
   }
 
+  // You can only evolve at the surface (anywhere in the cosmic realm, which has none).
+  canEvolve() { const w = this.whale; return w.alive && (this.cosmic || w.y < w.stats.breathDepth * 2.2); }
+  openEvolve() {
+    if (this.canEvolve()) { this.state = 'upgrades'; return; }
+    this.say('Surface to evolve - the EVOLVE button appears when you are up for air.', 3, '#bfe3ff');
+  }
+  // Orcas grow bolder over the game: 0 at the start .. 1 late (CONFIG.orca.aggression).
+  orcaAggression() { const G = CONFIG.orca.aggression; return clamp(this.progress() * G.progressShare + Math.min(1, this.time / G.timeRamp) * (1 - G.progressShare), 0, 1); }
+
   say(text, secs = 4, color = '#e8f4ff') { this.message = { text, t: secs, color }; }
 
   // Keeps a steady number of each species/pods/ships around the whale. Anything that drifts past
@@ -668,7 +677,7 @@ class Game {
       if (e.code === 'KeyC' && this.state === 'won') this.state = 'playing';
       if (e.code === 'KeyU' || e.code === 'Tab') {
         e.preventDefault();
-        if (this.state === 'playing') this.state = 'upgrades';
+        if (this.state === 'playing') this.openEvolve();
         else if (this.state === 'upgrades') this.state = 'playing';
       }
       if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -697,6 +706,8 @@ class Game {
       if (this.state === 'upgrades') { this.clickMenu(e.clientX, e.clientY); return; }
       if (this.state === 'paused') { if (e.button === 0) this.clickSoundMenu(e.clientX, e.clientY); return; }
       if (this.state !== 'playing') return;
+      const er = this.evolveRect; // the EVOLVE button (only shown at the surface)
+      if (e.button === 0 && er && this.canEvolve() && e.clientX >= er.x && e.clientX <= er.x + er.w && e.clientY >= er.y && e.clientY <= er.y + er.h) { this.openEvolve(); return; }
       if (e.button === 0) this.input.beamHeld = true;
       if (e.button === 2) this.input.burstHeld = true;
     });

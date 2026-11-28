@@ -182,6 +182,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`orca.depthMax` 1925 units, ~770 m; pods spawn anywhere in that band). From afar they close in fast
   (`approachSpeed`); within `approachDist` x size they hunt at `huntSpeed` (below your swim speed). Only the close
   chase counts toward `maxChase`; then they rest `giveUpCooldown` s and come again. Dive below ~770 m to shake them.
+  They grow **bolder over the game** (`Game.orcaAggression`, `orca.aggression`: game progress + play time): longer
+  chases, shorter rests, more frequent sprints - and once YOU have Sprint Muscles levels they sprint after you while
+  you sprint, faster per level (`sprintPerLevel`).
 - **Orcas surround.** Pods hunt whales of any size by taking slots on a ring around you; once the ring is closed
   (everyone near and spread around you) they rush in (`Pod.updateTactics`). Keep moving and they can't close it.
 - **Seafloor cables** (`CONFIG.cables`, built per chunk in `World.buildChunk`) shock you on contact, throw you off,
@@ -377,7 +380,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 
 - WASD/arrows swim, Shift sprint (burns more air + energy).
 - Left click / Space: narrow long-range sonar beam toward the mouse. Right click / E: short 360° burst.
-- U / Tab: evolve menu (spend upgrade points on stats). Quests are shown top right. F: full food chain panel.
+- U / Tab: evolve menu (spend upgrade points on stats) - **only at the surface** (`Game.canEvolve`): an EVOLVE button
+  shows bottom right while you are up for air and disappears when you dive (anywhere in the cosmic realm). Quests are shown top right. F: full food chain panel.
 - **HUD style "Sonar Instrument"** (`HUD` palette + helpers in render.js, Space Mono / Space Grotesk from Google Fonts in
   `index.html`): thin cyan stat lines without numbers (AIR, HP, FOOD, SIZE) top left; big depth readout + dive limit
   top right with all active quests under it; a depth thread down the right edge (glowing marker = you, warm tick =

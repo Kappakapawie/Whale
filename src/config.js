@@ -415,6 +415,10 @@ const CONFIG = {
     memory: 2.5,      // seconds a pod keeps hunting after losing sight/sound of you
     // far away (> approachDist x size) they close in fast at approachSpeed; near you they hunt at huntSpeed (below your swim)
     approachSpeed: 110, approachDist: 900,
+    // Aggression rises over the game (Game.orcaAggression: progress x progressShare + play time / timeRamp x the rest):
+    // at full aggression they chase lateMaxChase s, rest only lateGiveUp s and sprint every lateSprintCooldown s. When
+    // YOU have Sprint Muscles levels they sprint after you while you sprint, sprintPerLevel faster per level.
+    aggression: { progressShare: 0.6, timeRamp: 1800, lateMaxChase: 80, lateGiveUp: 4, lateSprintCooldown: 2.5, sprintPerLevel: 0.3 },
     huntRange: 4800,  // x size: orcas ALWAYS come for you within this range (they echolocate too) - they are always a threat
     maxChase: 30,     // after this many seconds of chasing, the pod gives up (then rests giveUpCooldown s)
     giveUpCooldown: 12, // seconds the pod then rests before it comes for you again

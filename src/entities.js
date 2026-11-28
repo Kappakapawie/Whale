@@ -618,7 +618,8 @@ class Pod {
   }
   giveUp(game) {
     const c = this.center();
-    this.alertT = 0; this.chaseT = 0; this.tiredT = CONFIG.orca.giveUpCooldown;
+    const G = CONFIG.orca.aggression, k = game.orcaAggression();
+    this.alertT = 0; this.chaseT = 0; this.tiredT = lerp(CONFIG.orca.giveUpCooldown, G.lateGiveUp, k); // rest less as they get bolder
     this.x = c.x; this.y = c.y; this.pick(game);
   }
   center() {
@@ -644,7 +645,7 @@ class Pod {
       const w = game.whale;
       // only the close chase counts toward giving up - the approach from afar doesn't
       if (this.members.some(m => dist(m.x, m.y, w.x, w.y) < CONFIG.orca.approachDist * w.size)) this.chaseT += dt;
-      if (this.chaseT > CONFIG.orca.maxChase || !this.inTerritory(this.tx, this.ty) || !w.alive) { this.giveUp(game); return; }
+      if (this.chaseT > lerp(CONFIG.orca.maxChase, CONFIG.orca.aggression.lateMaxChase, game.orcaAggression()) || !this.inTerritory(this.tx, this.ty) || !w.alive) { this.giveUp(game); return; }
       this.updateTactics(dt, w);
       if (this.alertT <= 0) { const c = this.center(); this.x = c.x; this.y = c.y; this.chaseT = 0; this.pick(game); }
       return;
@@ -683,13 +684,19 @@ class Orca extends Creature {
         tx = w.x + Math.cos(a) * R; ty = w.y + Math.sin(a) * R * 0.7;
         // far from my slot? sprint for a moment to get into a better position
         if (this.sprintCd <= 0 && dist(this.x, this.y, tx, ty) > R * c.sprintIfOffBy) {
-          this.sprintT = c.sprintTime; this.sprintCd = c.sprintCooldown; this.planT = 0;
+          this.sprintT = c.sprintTime; this.sprintCd = lerp(c.sprintCooldown, c.aggression.lateSprintCooldown, game.orcaAggression()); this.planT = 0;
         }
       } else if (sees) { tx = w.x; ty = w.y; }
       else { tx = pod.tx + this.ox * 0.6; ty = pod.ty + this.oy * 0.6; }
+      // you sprint away and have Sprint Muscles: they sprint after you
+      const sprintLv = w.totalLevel('sprint');
+      if (sees && sprintLv > 0 && w.sprinting && this.sprintCd <= 0 && d < c.approachDist * w.size) {
+        this.sprintT = c.sprintTime; this.sprintCd = lerp(c.sprintCooldown, c.aggression.lateSprintCooldown, game.orcaAggression()); this.planT = 0;
+      }
+      const sprintMult = c.sprintMult * (1 + c.aggression.sprintPerLevel * sprintLv);
       ty = clamp(ty, c.depthMin, c.depthMax);
       const far = d > c.approachDist * w.size; // closing in from afar is fast; near you they hunt below your swim speed
-      this.steer(tx, ty, far ? c.approachSpeed : c.huntSpeed * (this.sprintT > 0 ? c.sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
+      this.steer(tx, ty, far ? c.approachSpeed : c.huntSpeed * (this.sprintT > 0 ? sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
     } else {
       this.steer(pod.x + this.ox, pod.y + this.oy, c.patrolSpeed, dt, 1.2);
     }

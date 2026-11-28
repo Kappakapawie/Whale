@@ -984,10 +984,20 @@ function drawHUD(ctx, game) {
     if (game.showChain) drawFoodChain(ctx, game);
     else drawHunting(ctx, game);
 
-    // --- bottom right: upgrade points (only when you have some)
+    // --- bottom right: the EVOLVE button - only at the surface (you can only evolve up there); points shown below
+    game.evolveRect = null;
+    if (game.canEvolve()) {
+      const bw = 190, bh = 40, bx = W - 54 - bw, by = H - 84, can = canAffordAny(w);
+      const hover = game.input.mx > bx && game.input.mx < bx + bw && game.input.my > by && game.input.my < by + bh;
+      ctx.fillStyle = hover ? 'rgba(127,227,240,0.28)' : 'rgba(2,14,26,0.75)'; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
+      ctx.strokeStyle = can && blinkOn ? HUD.food : HUD.cyan; ctx.lineWidth = 1.5; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 6); ctx.stroke();
+      ctx.textAlign = 'center'; hudFont(ctx, 15, false, true); ctx.fillStyle = can ? HUD.food : HUD.ink;
+      ctx.fillText('EVOLVE  [U]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
+      game.evolveRect = { x: bx, y: by, w: bw, h: bh };
+    }
     if (w.points > 0) {
       ctx.textAlign = 'right';
-      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'} · U`;
+      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'}${game.canEvolve() ? '' : ' · SURFACE TO EVOLVE'}`;
       hudLabel(ctx, txt, W - 54, H - 30, canAffordAny(w) && blinkOn ? HUD.cyan : HUD.text);
       ctx.textAlign = 'left';
     }
