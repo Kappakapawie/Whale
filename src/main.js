@@ -1207,6 +1207,7 @@ class Game {
     for (const u of U) w.levels[u.id] = 0;
     while (left > 0) for (const u of U) if (left > 0 && w.levels[u.id] < u.max) { w.levels[u.id]++; left--; }
     for (const u of U) if (u.requires) w.levels[u.id] = Math.min(w.levels[u.id], w.levels[u.requires]); // Echo Focus caps them
+    for (const u of U) if (u.requiresFull) w.levels[u.id] = Math.min(w.levels[u.id], w.upgradeCap(u)); // Echo Lock needs Focus + Memory maxed
     w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * CONFIG.diet.unlockAfter, 0);
     // kraken: reveal a matching share of its scan cells (complete at stage 5)
     const K = CONFIG.kraken, keys = [];

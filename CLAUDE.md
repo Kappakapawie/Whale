@@ -54,7 +54,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   `spreadY`), and it only swims the way it faces. **Tentacle lash** (`updateStrike`): within `strikeRange` it rears its
   two long tentacles back (`windup`, the tips glow - `drawKrakenLash`), shoots them at you (`strikeSpeed`) turning
   toward you only at `strikeTurn` rad/s - so a sharp sideways dodge beats them - then pulls them back; a hit does
-  `strikeDamage` and yanks you in. Its body is split into scan cells (every mantle
+  `strikeDamage` and yanks you in. It only lashes at a whale that HANGS AROUND: within `strikeRange` for
+  `lingerTime` s (10); the reach is short (`strikeReach`) and the windup long, so passing by is safe. Its body is split into scan cells (every mantle
   edge + every arm segment). Each sonar ray that hits a cell reveals it permanently (`whale.krakenKnown`, via the
   sonar `onRayHit` hook). Its hologram draws ONLY the revealed cells, in the pose it had at the click
   (`drawKrakenModel`). Complete at `kraken.completeAt` (80%: arm roots always hide behind other arms) for a
@@ -152,6 +153,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   only see the hole they leave; lines that brush a creature turn green/yellow (diet colour rule). Same cooldowns as
   sonar; each brushed creature counts as one scan per throw. Note: while a throw is still flowing (~2.4 s) the
   bubbles follow the fish - that's the godly sense's power, limited by cooldown and reach.
+- **Little shallow water**: shelves and beaches are rare segment rolls (~11% of the map is shallower than ~280 m for a
+  new whale, ~3% later) - open and deep sea are the rule.
 - **Open water.** The ocean is mostly deep (`abyssDepth` 6500, ~70% deeper than 2000 m) with few rocks and rare,
   tall pillars. Keep it open; don't add clutter without asking.
 - **Growth drives everything — bigger means slower, heavier and more zoomed out.** `whale.size` goes from 1 to
@@ -263,13 +266,14 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Only one animal in your jaws at a time. Feedback scales with the prey's strength (`biteLoudness`): easy prey
   (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
-  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Momentum), Blubber (Healing, Thick Skin), Big
+  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Distance, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
   (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
-  levels than its main skill (`Whale.upgradeCap`/`canBuy`). The Evolve screen (surface only) offers THREE random
+  levels than its main skill (`Whale.upgradeCap`/`canBuy`). Echo Lock also needs Echo Focus AND Echo Memory fully
+  levelled first (`requiresFull`). The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
-- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop
+- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop
   early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
 - **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% speed
   (a MOMENTUM tag shows under the bars).

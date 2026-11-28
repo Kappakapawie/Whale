@@ -21,10 +21,11 @@ const CONFIG = {
   // Beaches are rare.
   segments: {
     types: {
-      beach: { weight: [0.07, 0.002], width: [1600, 2400], depth: [200, 250] }, // ~80-100 m, beach on the horizon
-      shelf: { weight: [0.40, 0.005], width: [2000, 5000], depth: [375, 625] },   // ~150-250 m
-      open:  { weight: [0.35, 0.04], width: [2500, 6000], depth: [1500, 3750] }, // ~600-1500 m
-      deep:  { weight: [0.10, 0.15], width: [3500, 8000], depth: [5500, 6500] }, // ~2200-2600 m
+      // little shallow water: shelves and beaches are the exception, open and deep sea the rule
+      beach: { weight: [0.03, 0.002], width: [1600, 2400], depth: [200, 250] }, // ~80-100 m, beach on the horizon
+      shelf: { weight: [0.12, 0.005], width: [1800, 3500], depth: [375, 625] },   // ~150-250 m
+      open:  { weight: [0.55, 0.04], width: [3000, 7000], depth: [1500, 3750] }, // ~600-1500 m
+      deep:  { weight: [0.30, 0.15], width: [3500, 8000], depth: [5500, 6500] }, // ~2200-2600 m
       // open ocean: the late game. The seabed is ~3800-4000 m down (beyond a full-grown whale's 3000 m without
       // Pressure Tolerance), flat: no ridges, no pillars - you never hit bottom
       pelagic: { weight: [0, 0.75], width: [6000, 14000], depth: [9500, 10000] },
@@ -127,6 +128,7 @@ const CONFIG = {
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
     { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6, requires: 'agility' },
+    { id: 'sprintdist', name: 'Sprint Distance', desc: '+1 s of sprint each time you sprint', stat: 'sprintDuration', add: 1, max: 3, cost: 5, requires: 'agility' },
     { id: 'momentum',   name: 'Momentum',        desc: '+30% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
     { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
@@ -140,7 +142,8 @@ const CONFIG = {
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
-    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6, requires: 'focus' },
+    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6, requires: 'focus',
+      requiresFull: ['focus', 'memory'] }, // only once Echo Focus AND Echo Memory are fully levelled
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus' },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5, requires: 'pressure' },
@@ -488,8 +491,10 @@ const CONFIG = {
     // tips glow) and shoots them at you at strikeSpeed. The tips turn toward you at only strikeTurn rad/s, so a sharp
     // sideways dodge beats them; they reach strikeReach from the body, then pull back (retract s). A hit does
     // strikeDamage and yanks you toward it (strikePull). Every strikeCooldown s at most.
-    strikeRange: 2600, strikeReach: 2900, strikeSpeed: 650, strikeTurn: 0.8, windup: 1.2, retract: 1.4,
-    strikeDamage: 30, strikePull: 260, strikeCooldown: [8, 13],
+    // It only lashes once you have hung around within strikeRange for lingerTime s (that clock drains twice as fast
+    // while you are away) - pass by quickly and it won't.
+    strikeRange: 1500, strikeReach: 1700, strikeSpeed: 430, strikeTurn: 0.45, windup: 2.0, retract: 1.4,
+    strikeDamage: 30, strikePull: 260, strikeCooldown: [10, 16], lingerTime: 10,
     spawnMinDist: 9000, spawnMaxDist: 16000, minDistFromStart: 12000, despawnDist: 30000,
     completeAt: 0.8, rewardPoints: 2, // arm roots hide behind other arms, so 100% is not reachable
   },

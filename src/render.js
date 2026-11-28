@@ -1268,6 +1268,7 @@ function drawUpgradeMenu(ctx, game) {
     const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
     for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
     for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + 16 + (u.max + k) * 16 + 4, y0 + ch - 34, 12, 12); }
+    if (u.requiresFull) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed`, x + 16, y0 + ch - 50); }
     if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`unlocks levels of ${kids.map(k => k.name).join(', ')}`, x + 16, y0 + ch - 50); }
     ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillText(can ? '1 pt' : '—', x + cw - 16, y0 + ch - 28);
     game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
@@ -1280,7 +1281,8 @@ function drawUpgradeMenu(ctx, game) {
     const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
     ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
     const row = (u, yy, indent, bold) => {
-      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc'; ctx.fillText((indent ? '└ ' : '') + u.name, x + 12 + indent, yy);
+      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc';
+      ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
       const lv = w.totalLevel(u.id);
       for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? (bold ? '#ffd166' : '#9fe8ff') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
     };

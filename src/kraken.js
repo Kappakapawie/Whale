@@ -113,7 +113,11 @@ class Kraken {
   updateStrike(dt, game, d) {
     const K = CONFIG.kraken, w = game.whale;
     this.strikeCd -= dt;
+    // it only lashes at a whale that hangs around: the linger clock fills while you are within range
+    const inRange = w.alive && d < K.strikeRange * Math.max(1, w.size * 0.7);
+    this.lingerT = clamp((this.lingerT || 0) + (inRange ? dt : -2 * dt), 0, K.lingerTime * 1.5);
     if (!this.strike) {
+      if (this.lingerT < K.lingerTime) return;
       if (this.strikeCd > 0 || !w.alive || w.apex.has('abyss') || d > K.strikeRange * Math.max(1, w.size * 0.7) || d < K.length * 0.35) return;
       this.strike = { phase: 'wind', t: 0, tips: [] };
       if (!this.warned) { this.warned = true; game.say('Two glowing tentacle tips rear back in the dark - dodge!', 4, '#ffd166'); }
