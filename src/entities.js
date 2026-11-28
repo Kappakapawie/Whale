@@ -186,7 +186,7 @@ class Whale {
     const wantSprint = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
     if (!input.sprint) this.sprintLatch = false;
     if (this.sprintActive) {
-      this.sprintLeft -= dt;
+      if (!(s.sprintUnlimited > 0)) this.sprintLeft -= dt; // Endless Sprint: no time limit
       if (!wantSprint || this.sprintLeft <= 0) {
         const used = clamp(1 - this.sprintLeft / s.sprintDuration, 0, 1);
         this.sprintActive = false; this.sprintLatch = input.sprint;
@@ -344,7 +344,7 @@ class Whale {
   }
 
   damage(amount, reason, game, continuous = false) {
-    if (!this.alive) return;
+    if (!this.alive || !Number.isFinite(amount)) return; // a bad number must never break the health bar
     if (!continuous) {
       if (this.invuln > 0) return;
       this.invuln = this.stats.invulnTime;
@@ -528,7 +528,14 @@ class Prey extends Creature {
     const d = dist(this.x, this.y, w.x, w.y), wasFleeing = this.fleeT > 0;
     const edible = w.canEat(sp), huntable = w.canHunt(sp);
     // A huge whale is noticed from far away (pressure wave, noise), so small prey escapes big whales easily.
-    const sense = 150 + this.length + CONFIG.growth.preyNoticePerSize * w.size;
+    const ST0 = CONFIG.stealth, quiet = ST0.quietNotice + (1 - ST0.quietNotice) * w.stats.sonarLoudnessMult; // Quiet Clicks: get closer unnoticed
+    const sense = (150 + this.length + CONFIG.growth.preyNoticePerSize * w.size) * quiet;
+    // skittish prey (tuna) bolts only so long, then calms down and ignores you for a while
+    const SK = sp.skittish;
+    if (SK) {
+      this.calmT = (this.calmT || 0) - dt;
+      if (this.fleeT > 0) { this.runT = (this.runT || 0) + dt; if (this.runT > SK.run) { this.fleeT = 0; this.runT = 0; this.calmT = SK.calm; this.planT = 0; } }
+    }
     const a = sp.attack;
     // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
     const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length;
@@ -543,7 +550,7 @@ class Prey extends Creature {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
         this.attackT = sp.attack.cooldown;
       }
-    } else if (huntable && w.alive && d < (this.group ? sense * 0.35 : sense)) {
+    } else if (huntable && w.alive && !(this.calmT > 0) && d < (this.group ? sense * 0.35 : sense)) {
       if (this.notices(w, dt)) this.fleeT = 1.2; // schooling fish only break formation when the whale is really close
     } else { this.noticed = false; this.noticeT = 0; }
 
@@ -759,6 +766,7 @@ class Ship {
     this.homeX = x;       // patrols around its home while it has no idea where you are
     this.offset = offset; // fan out from the predicted surfacing point so several ships cover more water
     this.cool = rand(0, CONFIG.ship.harpoonCooldown); this.bob = rand(0, 10); // ships don't all fire in step
+    this.speedK = rand(CONFIG.ship.speedVar[0], CONFIG.ship.speedVar[1]); // each ship its own pace
     this.hp = CONFIG.ship.hp; this.hitT = 0; this.sinking = false; this.sinkT = 0; this.tilt = 0;
     this.solid = makeSolid('human', [], this);
     this.update(0, null);
@@ -778,11 +786,18 @@ class Ship {
     const intel = game && game.whaleIntel;
     if (intel) { // they always go after your last known blow (even before the heat rises)
       // Sail to where the whale is predicted to surface: last known position + heading, plus some error.
-      const age = Math.min(game.time - intel.t, c.maxLeadTime);
-      const tx = intel.x + intel.vx * age * lerp(0.4, 0.95, heat) + intel.err + this.offset * lerp(1, 0.35, heat);
-      const dx = tx - this.x;
+      // each ship has a mind of its own: it re-plans only now and then, with its own guess and sometimes a wrong hunch
+      this.rethinkT = (this.rethinkT || 0) - dt;
+      if (this.rethinkT <= 0 || this.tx === undefined) {
+        this.rethinkT = rand(c.rethink[0], c.rethink[1]);
+        const age = Math.min(game.time - intel.t, c.maxLeadTime);
+        this.tx = intel.x + intel.vx * age * lerp(0.4, 0.95, heat) + intel.err + this.offset * lerp(1, 0.35, heat)
+                + rand(-1, 1) * c.guessError * Math.max(0.2, 1.2 - heat);
+        if (Math.random() < c.hunchChance) this.tx += rand(-1, 1) * c.hunchRange; // a wrong hunch: searches elsewhere
+      }
+      const dx = this.tx - this.x, sp = speed * this.speedK;
       if (Math.abs(dx) > 5) this.dir = dx > 0 ? 1 : -1;
-      this.x += clamp(dx, -speed * dt, speed * dt);
+      this.x += clamp(dx, -sp * dt, sp * dt);
       this.homeX = this.x;
     } else {
       this.x += this.dir * speed * dt;

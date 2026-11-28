@@ -30,9 +30,11 @@ function buildDark(ctx) {
   const D = CONFIG.world.depth, g = ctx.createLinearGradient(0, 0, 0, D), n = 1 - DAYLIGHT.k;
   for (let i = 0; i <= 40; i++) {
     const f = (i / 40) ** 2, y = f * D;
-    const a = Math.min(CONFIG.light.maxDarkness, 1 - lightAt(y));
+    const a = y >= CONFIG.light.blackBelow ? 1 : Math.min(CONFIG.light.maxDarkness, 1 - lightAt(y)); // no light at all down there
     g.addColorStop(f, `rgba(${Math.round(2 * n)},${Math.round(3 + 6 * n)},${Math.round(10 + 22 * n)},${a.toFixed(3)})`);
   }
+  // pitch black exactly from blackBelow down (no gradient stop in between that would let light fade through)
+  g.addColorStop(CONFIG.light.blackBelow / D, `rgba(${Math.round(2 * n)},${Math.round(3 + 6 * n)},${Math.round(10 + 22 * n)},1)`);
   return g;
 }
 
@@ -352,7 +354,7 @@ function drawLitDarkness(ctx, game, lights, x, y, w, h, W, H, z, cx, cy) {
 // or yellow where they brush a creature. The creature itself is never drawn - only the bubble it leaves.
 function drawPaint(ctx, game, px) {
   const P = CONFIG.paint, SC = CONFIG.sonar.colors;
-  const cols = [P.colors[0], P.colors[1], SC.edible, SC.inedible];
+  const cols = [P.colors[0], P.colors[1], SC.edible, SC.inedible, SC.old];
   ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.lineWidth = P.width * px * Math.max(1, Math.sqrt(game.whale.size));
   for (const l of game.paint) {

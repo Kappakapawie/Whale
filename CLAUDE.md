@@ -183,6 +183,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Whalers always come for your blow**: a ship sails to your last known surfacing point (`whaleIntel`) from the
   start, not only once the heat rises, and new ships spawn within ~2-3 km. The manta's sonar outline includes its
   spread wings (its 3D model is tilted toward you).
+- **Whalers have minds of their own** (`ship.rethink`/`guessError`/`speedVar`/`hunchChance`): each ship re-plans
+  only every few seconds, with its own guess error, its own speed and sometimes a wrong hunch, so they spread out
+  and don't trail you perfectly.
 - **Whalers fire out of step**: every ship's harpoon cooldown is jittered (`ship.cooldownJitter`) and starts random.
 - **Whalers escalate and track you.** From `humansAtSize` a heat value rises 0 -> 1 over `ship.heatRampTime`:
   more ships, faster, longer and more frequent harpoons. Ships sail to where they *predict* you will surface,
@@ -201,7 +204,12 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Seafloor cables** (`CONFIG.cables`, built per chunk in `World.buildChunk`) shock you on contact, throw you off,
   and can kill. They echo purple on sonar.
 - **Stealth.** Prey that could notice you rolls `Whale.detectChance()`: always in light; in the dark Quiet Clicks
-  can make you go unnoticed. Sprinting always gets you noticed.
+  can make you go unnoticed. Sprinting always gets you noticed. Quiet Clicks also shrink the distance at which prey
+  notices you at all (`stealth.quietNotice`: ~0.6x at level 3), so you can creep closer.
+- **Tuna are skittish sprinters** (species `skittish`): they flee far faster than you can sprint (`fleeSpeed` 280),
+  so only an ambush catches one - but they only run `skittish.run` s, then calm down and ignore you for
+  `skittish.calm` s, so you stalk them again instead of chasing forever. (An intended exception to "prey flee speeds
+  stay below your sprint".)
 - **Lively fish.** Solitary fish cruise, forage (stop-and-go pecking) and rest; schools cruise, mill and rest
   (`CONFIG.fishLife`).
 - **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
@@ -282,11 +290,14 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   levelled first (`requiresFull`) - quests never offer it before that (and a stale reward turns into a point). The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
-- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop
+- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s;
+  ENDLESS SPRINT - a one-level skill under Agility that needs Sprint Distance maxed - removes the time limit): hold Shift to sprint, let go to stop
   early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
 - **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% / +40% / +50% speed
-  (a MOMENTUM tag shows under the bars).
+  (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
+- **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
+  in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
   so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
 - **Dead fish** (`Carcass` in fauna.js, `CONFIG.carcass`). Carcasses of random species (up to 3 tiers above your
@@ -329,8 +340,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   out of the darkness (`collectLights`/`drawLitDarkness`) and creatures inside it are drawn lit (`drawLitCreatures`).
   Smaller fish and squid (incl. food-chain prey and hatchetfish) within `lureRange` are drawn toward the lure; one that
   reaches its mouth is struck with a fast lunge and swallowed, then it digests for a while. Fear of you breaks the lure.
-- **Creature colors: only green and yellow.** Echoes, holograms and indicators for creatures are green if the
-  species is in your diet and yellow otherwise (`Game.echoClass`). Terrain is cyan. Never make creatures red.
+- **Creature colors: green, grey and yellow.** Echoes, holograms and indicators for creatures are GREEN only for the
+  species you are hunting (your top species), GREY (`sonar.colors.old`) for food you have outgrown plus carcasses,
+  swimmers and stonefish, and YELLOW for everything else (`Game.echoClass`). Terrain is cyan. Never make creatures red.
 - **Learned creatures off-screen.** When a 100%-scanned creature is pinged outside the screen, an edge arrow with a
   small silhouette points to it (`drawLearnedIndicators`), like the propeller indicator.
 - **Fish keep to open water and schools stay together.** Free swimmers look ahead and steer away from terrain
@@ -353,6 +365,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   sprint at the size where they unlock. Check both when tuning speeds.
 - Size also scales sonar wave speed and the spawn/despawn radius. When you add
   something size-dependent, scale it from `whale.size`, not a fixed number.
+- **No natural light below 1000 m** (`light.blackBelow`): the darkness overlay is fully opaque there - only echoes,
+  glows and lights (anglerfish, radioactive glow) show anything.
 - **Darkness is real.** All world drawing happens *before* the darkness overlay. Only sonar echoes, bioluminescent
   specks, the player's faint self-outline and the HUD are drawn after it.
 - Side view: x is horizontal, y increases **downward**, the water surface is y = 0, the sky is y < 0.

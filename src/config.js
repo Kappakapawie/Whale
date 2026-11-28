@@ -58,7 +58,8 @@ const CONFIG = {
   metersPerUnit: 0.4, bodyMetersPerUnit: 0.026,
 
   // light = exp(-y / falloff). Darkness overlay alpha = min(maxDarkness, 1 - light).
-  light: { falloff: 430, maxDarkness: 0.985 },
+  // blackBelow: no natural light at all from here down (1000 m) - the darkness is total, nothing shows through
+  light: { falloff: 430, maxDarkness: 0.985, blackBelow: 2500 },
   // Day/night cycle: one full day lasts `length` s, starting at `start` (0 = midnight, 0.25 = sunrise, 0.5 = noon,
   // 0.75 = sunset). nightLight = how much sunlight is left at night (darker water, better stealth, worse orca sight).
   dayNight: { length: 480, start: 0.3, nightLight: 0.35 },
@@ -107,7 +108,7 @@ const CONFIG = {
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
     // Sprint is an attack burst, not a mode: hold Shift to sprint for up to sprintDuration s (let go to stop early); then
     // it recharges for sprintCooldown x (0.4 + 0.6 x the share you used) s.
-    sprintDuration: 3, sprintCooldown: 7,
+    sprintDuration: 3, sprintCooldown: 7, sprintUnlimited: 0, // Endless Sprint (upgrade): no time limit
     momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
@@ -129,6 +130,8 @@ const CONFIG = {
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
     { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6, requires: 'agility' },
     { id: 'sprintdist', name: 'Sprint Distance', desc: '+1 s of sprint each time you sprint', stat: 'sprintDuration', add: 1, max: 3, cost: 5, requires: 'agility' },
+    { id: 'endless',    name: 'Endless Sprint',  desc: 'Sprint as long as you have the energy', stat: 'sprintUnlimited', add: 1, max: 1, cost: 6,
+      requires: 'agility', requiresFull: ['sprintdist'] }, // only once Sprint Distance is fully levelled
     { id: 'momentum',   name: 'Momentum',        desc: '+30% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
     { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
@@ -173,7 +176,8 @@ const CONFIG = {
     // yellow = everything else (prey you haven't unlocked, predators, ships). Terrain stays cyan.
     colors: {
       terrain:   [120, 230, 255],
-      edible:    [110, 255, 140],
+      edible:    [110, 255, 140], // the species you are HUNTING (your top species) - the only green creatures
+      old:       [150, 160, 166], // species you can eat but have outgrown, carcasses, swimmers, stonefish: grey
       inedible:  [255, 222, 90],
       cable:     [225, 160, 255],
       flora:     [175, 205, 255], // plants and corals
@@ -302,13 +306,16 @@ const CONFIG = {
     { id: 'squid',     name: 'Squid',          shape: 'squid',     length: 30,  color: '#c7a27c', minSize: 1.15,     // 0.6 m
       mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 26, fleeSpeed: 58, move: 'jet' },
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
-      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 5, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' },
+      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 9, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' }, // plenty of deep octopuses
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
       mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet' },
     { id: 'toothfish', name: 'Toothfish',      shape: 'fatfish',   length: 68,  color: '#8a7a55', minSize: 1.6,      // 1.8 m
       mass: 32,  ep: 10,  energy: 40,  depthMin: 1300, depthMax: 4200, count: 5, speed: 25, fleeSpeed: 100, scavenger: true },
     { id: 'tuna',      name: 'Bluefin Tuna',   shape: 'tuna',      length: 76,  color: '#3e5d7a', minSize: 1.75,     // 2 m
-      mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 135, move: 'burst' },
+      // tuna: far faster than you can follow - only an ambush catches one. Skittish: it bolts for skittish.run s, then
+      // calms down and ignores you for skittish.calm s, so you can stalk it again instead of chasing forever
+      mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 280, move: 'burst',
+      skittish: { run: 2.5, calm: 6 } },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
       mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 55, fleeSpeed: 125, move: 'burst' },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
@@ -474,8 +481,11 @@ const CONFIG = {
     speed: 50, maxSpeed: 115, patrolRange: 1500,
     heatRampTime: 300, maxShips: 3, fanOut: 500,
     harpoonRange: 650, maxHarpoonRange: 1000, harpoonDepth: 260,
-    harpoonCooldown: 4, minHarpoonCooldown: 1.8, cooldownJitter: 0.35, // each ship fires on its own rhythm (+-35%) harpoonSpeed: 450, harpoonDamage: 28,
+    harpoonCooldown: 4, minHarpoonCooldown: 1.8, cooldownJitter: 0.35, harpoonSpeed: 450, harpoonDamage: 28, // jitter: each ship fires on its own rhythm
     trackError: 1200, minTrackError: 120, maxLeadTime: 40,
+    // every ship has a mind of its own: it re-plans only every rethink s, with its own guess error (guessError x
+    // (1.2 - heat)), its own speed (speedVar) and sometimes a wrong hunch (hunchChance: it searches hunchRange off)
+    rethink: [4, 9], guessError: 900, speedVar: [0.7, 1.1], hunchChance: 0.2, hunchRange: 1800,
     spotDepth: 150, spotRange: 1400, hydrophoneRange: 2500,
     // Long-range lobbed harpoons over the water at a whale at the surface.
     lobRange: 1600, maxLobRange: 3000, lobSpeed: 1250, lobLife: 4.5, surfaceShotDepth: 60, // x whale size
@@ -609,7 +619,9 @@ const CONFIG = {
 
   // Stealth: prey in range rolls whether it notices you (re-rolled every rerollTime s). In light it always does;
   // in the dark the chance drops with Quiet Clicks (stealth = (1 - loudnessMult) x quietToStealth). Sprinting is loud.
-  stealth: { rerollTime: 2, quietToStealth: 1.2 },
+  // quietNotice: Quiet Clicks also shrink how close prey lets you come before it notices you: notice distance x
+  // (quietNotice + (1 - quietNotice) x loudness) - at Quiet Clicks 3 about 0.6x
+  stealth: { rerollTime: 2, quietToStealth: 1.2, quietNotice: 0.4 },
 
   // Fish life: solitary fish switch between cruising, foraging (short stop-and-go pecks around a spot) and
   // resting (hovering, barely moving). Schools switch between cruising, milling (circling a spot) and resting.

@@ -605,8 +605,11 @@ class Game {
     if (solid.kind === 'flora') return 'flora';
     if (solid.kind === 'hazard') return 'hazard';
     const o = solid.owner;
-    if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'edible';
-    return o instanceof Prey && this.whale.canEat(o.sp) ? 'edible' : 'inedible';
+    // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
+    // swimmers and stonefish are grey; everything else is yellow
+    if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
+    if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
+    return o.sp === this.whale.topSpecies() ? 'edible' : 'old';
   }
 
   // Each sonar hit on a creature is one scan of its species. Familiarity (scans / scansForFull) controls
@@ -771,7 +774,9 @@ class Game {
       const sp = g.sp, reach = Math.max(1, sp.length / 60);
       g.t -= dt; g.flee -= dt;
       const wd = dist(g.x, g.y, w.x, w.y);
-      const inRange = w.alive && w.canHunt(sp) && wd < 200 + CONFIG.growth.preyNoticePerSize * w.size;
+      const ST0 = CONFIG.stealth, quiet = ST0.quietNotice + (1 - ST0.quietNotice) * w.stats.sonarLoudnessMult;
+      g.calmT = (g.calmT || 0) - dt; // skittish schools (tuna) calm down after a short run
+      const inRange = w.alive && w.canHunt(sp) && !(g.calmT > 0) && wd < (200 + CONFIG.growth.preyNoticePerSize * w.size) * quiet;
       if (inRange) {
         g.noticeT = (g.noticeT || 0) - dt;
         if (g.noticeT <= 0) { g.noticed = Math.random() < w.detectChance(); g.noticeT = CONFIG.stealth.rerollTime; }
@@ -782,6 +787,7 @@ class Game {
         g.wy = clamp(g.y + (g.y - w.y) / wd * 300, sp.depthMin + 20,
                      Math.max(sp.depthMin + 20, Math.min(sp.depthMax, this.world.floorAt(g.wx) - CONFIG.terrainAvoid.waypointClearance)));
         g.flee = 2; g.t = 4;
+        if (sp.skittish) { g.flee = sp.skittish.run; g.calmT = sp.skittish.run + sp.skittish.calm; }
       }
       // lively schools: cruise / mill (circle a spot) / rest (hang in the water)
       const L = CONFIG.fishLife;
@@ -846,7 +852,7 @@ class Game {
     for (const s of this.swimmers) {
       if (s.dead || !w.canReach(s.x, s.y, s.radius)) continue;
       s.dead = true; this.sfx.chomp();
-      this.spawnGore(s.x, s.y, s.radius, 'edible'); this.gainAdapt('snack');
+      this.spawnGore(s.x, s.y, s.radius, 'old'); this.gainAdapt('snack');
       const SW = CONFIG.swimmers;
       w.energy = Math.min(w.stats.maxEnergy, w.energy + SW.energy); w.score += SW.score; w.eaten++;
       this.popup(s.x, s.y - 30, 'A HUMAN...', '#ffd166');
@@ -857,7 +863,7 @@ class Game {
     for (const f of this.fauna) {
       if (!f.def.venom || f.dead || !w.canReach(f.x, f.y, f.bodyRadius())) continue;
       const P = CONFIG.poison;
-      f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'edible', 0, 0, true);
+      f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'old', 0, 0, true);
       w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
       w.poisonT = P.duration;
       if (f.def.radioactive) { // radioactive fish: poison - and enough of them make you glow
@@ -875,7 +881,7 @@ class Game {
       if (c.dead) continue;
       if (!w.canReach(c.x, c.y, c.radius) && !pointInPoly(h.x, h.y, c.poly)) continue;
       c.dead = true; this.sfx.chomp();
-      this.spawnGore(c.x, c.y, c.radius * 0.7, 'edible'); this.gainAdapt('snack');
+      this.spawnGore(c.x, c.y, c.radius * 0.7, 'old'); this.gainAdapt('snack');
       w.scavenge(c.sp, Math.max(0.1, c.meat));
       this.popup(c.x, c.y - 20, `Scavenged a dead ${c.sp.name}`, '#bfe3c0');
     }
@@ -1038,7 +1044,7 @@ class Game {
         if (vn < 0) { const k = clamp((2 * R - r) / R, 0, 1); l.vx -= nx * vn * k; l.vy -= ny * vn * k; }
         if (r < R) { l.x = p.x + nx * R; l.y = p.y + ny * R; }
         if (r < R * 1.3) {
-          colour = this.echoClass(p.solid) === 'edible' ? 2 : 3;
+          { const k = this.echoClass(p.solid); colour = k === 'edible' ? 2 : k === 'old' ? 4 : 3; }
           if (!l.hit.has(p)) { l.hit.add(p); this.paintScan(p); }
         }
       }
@@ -1165,7 +1171,12 @@ class Game {
     this.updateMealDirector(dt);
     this.updateHumans(dt);
 
-    for (const p of this.particles) { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    // Momentum: a stream of small bubbles behind the tail while you are going fast
+    if (w.momentumK > 0.3 && w.y > 10 && Math.random() < dt * 25 * w.momentumK) {
+      const [tl] = transformShape([[-80, rand(-6, 6)]], w.x, w.y, w.angle, w.bodyScale());
+      this.particles.push({ x: tl[0], y: tl[1], vx: -w.vx * 0.1 + rand(-10, 10), vy: rand(-25, -10), life: rand(0.8, 1.6), max: 1.6, size: rand(1, 2.6) * w.bodyScale(), bubble: true });
+    }
+    for (const p of this.particles) { if (p.bubble) { p.vy -= 10 * dt; p.vx *= Math.exp(-2 * dt); } else p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     this.particles = this.particles.filter(p => p.life > 0);
     for (const p of this.popups) { p.y -= 30 * w.size * dt; p.life -= dt; }
     this.popups = this.popups.filter(p => p.life > 0);
