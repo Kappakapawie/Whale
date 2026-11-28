@@ -87,7 +87,7 @@ const CONFIG = {
 
   whale: {
     accel: 260, maxSpeed: 65, sprintMultiplier: 3.2, drag: 1.1, turnRate: 2, // swim is slow (65); sprint stays at ~208 (65 x 3.2)
-    maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 18, breathDepth: 22,
+    maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 9, breathDepth: 22, // refilling is slow (9/s): Deep Breath matters
     maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 0.55,
     maxEnergy: 100, energyDrain: 0.3,
     sprintEnergyDrain: 4.5, // ~15x normal use: a full bar lasts ~20 s of sprinting. You hunt by sprinting (swimming is slow), but it's not a way to travel.
@@ -101,6 +101,10 @@ const CONFIG = {
     bite: 10,               // damage per bite against prey with hp (giant squid)
     biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
+    // Sprint is an attack burst, not a mode: hold Shift to sprint for up to sprintDuration s (let go to stop early); then
+    // it recharges for sprintCooldown x (0.4 + 0.6 x the share you used) s.
+    sprintDuration: 3, sprintCooldown: 7,
+    momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
   },
@@ -110,31 +114,34 @@ const CONFIG = {
   // `mult` multiplies the stat per level, `add` adds per level. `stat` may be a list.
   // `requires`: this upgrade can never have more levels (bought + quest bonus) than the named upgrade has.
   // Echo Lock and Echo Memory are capped by Echo Focus.
+  // Skill tree: 8 MAIN skills, each with skills nested under it (`requires`): a nested skill can never have more levels
+  // (bought + quest bonus) than its main skill (Whale.upgradeCap / canBuy).
   upgrades: [
     // Few but strong levels (max 3): points are scarce, so every level should be felt.
     { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 3, cost: 5 },
-    { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 3, cost: 6 },
-    { id: 'breath',     name: 'Deep Breath',     desc: '+50% air refill speed', stat: 'oxygenRefill', mult: 1.5, max: 3, cost: 4 },
-    { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8 },
-    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6 },
+    { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 3, cost: 6, requires: 'lungs' },
+    { id: 'breath',     name: 'Deep Breath',     desc: '+60% air refill speed', stat: 'oxygenRefill', mult: 1.6, max: 3, cost: 4, requires: 'lungs' },
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
+    { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
+    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6, requires: 'agility' },
+    { id: 'momentum',   name: 'Momentum',        desc: '+30% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
-    { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5 },
-    { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8 },
+    { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
+    { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8, requires: 'blubber' },
     { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 3, cost: 5 },
-    { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 3, cost: 6 },
+    { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 3, cost: 6, requires: 'stomach' },
     { id: 'jaws',       name: 'Jaws',            desc: '+20% bite damage',      stat: 'bite', mult: 1.2, max: 3, cost: 10 },
-    { id: 'crush',      name: 'Crushing Jaws',   desc: '+12% chance per bite to bite down hard (power bite opening)', stat: 'biteDown', add: 0.12, max: 3, cost: 6 },
-    { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7 },
-    { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5 },
-    { id: 'focus',      name: 'Echo Focus',      desc: '+2 targets per click; caps Lock + Memory', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
+    { id: 'crush',      name: 'Crushing Bite',   desc: '+12% chance per bite to bite down hard (power bite)', stat: 'biteDown', add: 0.12, max: 3, cost: 6, requires: 'jaws' },
     { id: 'rapid',      name: 'Rapid Clicks',    desc: '-15% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.85, max: 3, cost: 6 },
-    { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7 },
+    { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7, requires: 'rapid' },
+    { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
+    { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
+    { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
     { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6, requires: 'focus' },
-    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5 },
-    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
-    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 3, cost: 6 },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus' },
+    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
+    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5, requires: 'pressure' },
+    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 3, cost: 6, requires: 'pressure' },
   ],
 
   sonar: {
@@ -167,6 +174,10 @@ const CONFIG = {
     // sparks forking off (sparkChance per line per frame, sparkLen screen px).
     cableFx: { jitter: 5, flicker: 0.75, sparkChance: 0.06, sparkLen: 22, segments: 4 },
   },
+
+  // Momentum (upgrade, stat `momentum`): after swimming straight (turning less than turnTolerance rad/s, at least
+  // minSpeed of your top speed) for delays[level - 1] s you get +boost speed, easing in over rampTime s.
+  momentum: { boost: 0.3, delays: [5, 3.5, 2, 1.2], turnTolerance: 0.35, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
   points: { perDietStep: 1, squidBonus: 1 },   // diet steps to a squid species give squidBonus extra
@@ -493,8 +504,12 @@ const CONFIG = {
   // spawnChance: chance per population check to spawn one when missing (makes giants rare encounters).
   mythicMax: 1, // mythical creatures near you at the same time (the trench gathering brings its own)
   fauna: [
-    { id: 'bluewhale', name: 'Blue Whale',     shape: 'baleen',  length: 1100, color: '#4f6a86', depthMin: 30,   depthMax: 900,  count: 1, spawnChance: 0.1, speed: 28 },
-    { id: 'humpback',  name: 'Humpback Whale', shape: 'baleen',  length: 600,  color: '#3d4650', depthMin: 20,   depthMax: 800,  count: 1, spawnChance: 0.2, speed: 35 },
+    // breathes: [min, max] s it can stay down; then it swims up, blows at the surface for a few seconds and dives again
+    { id: 'bluewhale', name: 'Blue Whale',     shape: 'baleen',  length: 1100, color: '#4f6a86', depthMin: 30,   depthMax: 1500, count: 1, spawnChance: 0.1, speed: 28, breathes: [50, 110] },
+    { id: 'humpback',  name: 'Humpback Whale', shape: 'baleen',  length: 600,  color: '#3d4650', depthMin: 20,   depthMax: 1000, count: 1, spawnChance: 0.2, speed: 35, breathes: [40, 90] },
+    // Ocean sunfish (Mola): big, tall and flat, does little but float around; now and then it lies on its side basking
+    // near the surface (basks: chance per new waypoint)
+    { id: 'sunfish',   name: 'Ocean Sunfish',  shape: 'sunfish', length: 120,  color: '#a3abb0', depthMin: 15,   depthMax: 1200, count: 1, spawnChance: 0.15, speed: 7, basks: 0.35 },
     { id: 'dolphin',   name: 'Dolphin',        shape: 'dolphin', length: 95,   color: '#8796a6', depthMin: 10,   depthMax: 500,  count: 2, group: 5, speed: 80, shy: true },
     { id: 'turtle',    name: 'Sea Turtle',     shape: 'turtle',  length: 45,   color: '#6b7a4a', depthMin: 10,   depthMax: 400,  count: 2, speed: 20, shy: true },
     { id: 'seal',      name: 'Seal',           shape: 'seal',    length: 70,   color: '#6e6a66', depthMin: 10,   depthMax: 220,  count: 3, speed: 50, shy: true, coastOnly: true },
@@ -620,7 +635,9 @@ const CONFIG = {
   // 3D creature models (models3d.js): ring = segments around each body cross-section; yawRate = how fast an animal
   // turns around (rad/s) - reversing passes through a head-on view; yawWander = how far it drifts toward a
   // three-quarter view so you see it from several angles. enabled false = the old flat polygons.
-  models3d: { enabled: true, waveAmp: 8, ring: 10, yawRate: 2.6, yawWander: 0.45, lowPx: 30, lowRing: 6, minPx: 3 }, // LOD: under lowPx on screen use lowRing segments, under minPx flat
+  // bend: how far the tail swings out when the body bends into a turn (model units at full turn); big animals also
+  // turn slower (turnScale in models3d.js: yaw and heading change at sqrt(90 / length), at least 0.3).
+  models3d: { enabled: true, waveAmp: 8, ring: 10, yawRate: 2.6, yawWander: 0.45, bend: 14, lowPx: 30, lowRing: 6, minPx: 3 }, // LOD: under lowPx on screen use lowRing segments, under minPx flat
 
   // Eating zone: a capsule along the lower jaw, from `front` to `back` (whale-local units, body length ~190,
   // snout tip at x 90), `reach` x size around it. Prey whose body touches it can be bitten.

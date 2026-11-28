@@ -16,13 +16,16 @@ Object.assign(SHAPES, {
           [-50, 6], [-12, 6], [-10, 12], [-6, 18], [0, 24], [14, 22], [26, 14]],
   angler: [[50, 6], [40, -10], [20, -22], [-5, -24], [-25, -16], [-35, -6], [-50, -16], [-46, 2], [-50, 18], [-35, 10],
            [-10, 18], [20, 20], [40, 16], [48, 12]],
+  sunfish: [[50, 0], [44, -16], [30, -30], [-8, -34], [-22, -75], [-32, -32], [-44, -14], [-46, 0], [-44, 14], [-32, 32], [-22, 75],
+            [-8, 34], [30, 30], [44, 16]],
   crab: [[40, 0], [50, -10], [42, -14], [30, -6], [20, -14], [-20, -14], [-30, -6], [-42, -14], [-50, -10], [-40, 0],
          [-30, 8], [-36, 14], [-20, 8], [20, 8], [36, 14], [30, 8]],
   // mythical creatures (and the Star Serpent): long and thin, frilled, horned
   serpent: [[50, 0], [46, -5], [38, -6], [30, -3], [20, -5], [10, -3], [0, -5], [-10, -3], [-20, -5], [-30, -3], [-40, -4],
             [-50, -8], [-46, 0], [-50, 4], [-40, 3], [-30, 3], [-20, 4], [-10, 3], [0, 4], [10, 3], [20, 4], [30, 3], [38, 5], [46, 4]],
-  leviathan: [[50, 2], [44, -10], [34, -14], [30, -22], [24, -15], [10, -18], [4, -28], [-4, -18], [-20, -16], [-24, -24],
-              [-30, -14], [-42, -8], [-50, -18], [-46, 0], [-50, 16], [-40, 6], [-20, 12], [0, 14], [20, 13], [38, 9]],
+  leviathan: [[48, -4], [44, -10], [34, -14], [30, -22], [24, -15], [10, -18], [4, -28], [-4, -18], [-20, -16], [-24, -24],
+              [-30, -14], [-42, -8], [-50, -18], [-46, 0], [-50, 16], [-40, 6], [-20, 12], [0, 14], [18, 16], [48, 24], [58, 24],
+              [62, 20], [42, 8]], // the dropped jaw: mouth corner at [42, 8]
   dragon: [[50, 2], [42, -6], [30, -8], [22, -14], [12, -10], [-10, -9], [-18, -18], [-24, -8], [-40, -5], [-50, -14],
            [-46, 0], [-50, 10], [-38, 4], [-10, 8], [0, 16], [8, 8], [30, 7], [44, 5]],
   swimmer: [[50, 0], [46, -5], [40, -6], [36, -3], [30, -3], [10, -4], [-20, -3], [-50, -2], [-50, 2], [-20, 4],
@@ -72,6 +75,8 @@ class Fauna extends Creature {
       return;
     }
     const dd = dist(this.x, this.y, w.x, w.y);
+    if (d.breathes && this.breathe(dt, game)) return; // whales: up for air now and then
+    if (d.basks && this.bask(dt, game)) return;       // sunfish: lying on its side near the surface
     if (d.shy && w.alive && dd < 200 + 160 * w.size) {
       this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), d.speed * 1.8, dt, 3);
     } else if (this.luredBy && followLure(this, dt, d.speed * 1.5)) {
@@ -95,6 +100,43 @@ class Fauna extends Creature {
     if (d.drift) { this.angle = -Math.PI / 2 + Math.sin(t * 1.3 + this.phase) * 0.15; this.updatePoly(); } // jellies: bell up
   }
 }
+
+// Air-breathing giants (def.breathes): when their air runs out they swim to the surface, blow a few times and dive.
+Fauna.prototype.breathe = function (dt, game) {
+  const d = this.def;
+  if (this.air === undefined) this.air = rand(d.breathes[0], d.breathes[1]) * Math.random();
+  this.air -= dt;
+  if (this.air > 0 && !this.atAir) return false;
+  if (this.y > 25) { // swimming up
+    this.steer(this.x + Math.cos(this.angle) * 400, 10, d.speed * 1.2, dt, 0.8);
+    this.avoidTerrain(dt, game, 120); this.integrate(dt, game, this.bodyRadius());
+    return true;
+  }
+  if (!this.atAir) { this.atAir = rand(5, 9); this.blowT = 0; }
+  this.atAir -= dt; this.blowT -= dt;
+  this.steer(this.x + Math.cos(this.angle) * 300, 14, d.speed * 0.5, dt, 1); // cruise along the surface
+  this.integrate(dt, game, this.bodyRadius());
+  if (this.blowT <= 0) { // the blow: a column of spray
+    this.blowT = rand(2, 3.5);
+    const [b] = transformShape([[34, -10]], this.x, this.y, this.angle, this.scale);
+    for (let i = 0; i < 30; i++) game.particles.push({ x: b[0], y: Math.min(b[1], 0), vx: rand(-40, 40), vy: rand(-320, -160),
+      life: rand(0.7, 1.4), max: 1.4, size: rand(2, 4.5) });
+  }
+  if (this.atAir <= 0) { this.atAir = 0; this.air = rand(d.breathes[0], d.breathes[1]); this.wt = 0; } // dive again
+  return this.atAir > 0;
+};
+
+// The sunfish basks: it rises near the surface and lies on its side for a while, barely moving.
+Fauna.prototype.bask = function (dt, game) {
+  const d = this.def;
+  this.baskT = (this.baskT || 0) - dt;
+  if (this.baskT <= -rand(20, 40) && Math.random() < d.basks * dt) this.baskT = rand(15, 30); // start basking
+  if (this.baskT <= 0) { if (this.v3) this.v3.roll = lerp(this.v3.roll, 0, Math.min(1, dt)); return false; }
+  this.steer(this.x + Math.cos(this.angle) * 40, d.depthMin + 10, d.speed * 0.6, dt, 0.5);
+  this.integrate(dt, game, this.bodyRadius());
+  if (this.v3) this.v3.roll = lerp(this.v3.roll, 1.3, Math.min(1, dt * 0.5)); // tipped over on its side
+  return true;
+};
 
 // ---------------------------------------------------------------- dead fish
 // A carcass of a food-chain species: belly up, slowly sinking, then lying on the seabed until eaten or rotted.

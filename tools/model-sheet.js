@@ -28,7 +28,7 @@ const url=await p.evaluate(()=>{
     for(const n of names){const t=line?line+', '+n:n;if(ctx.measureText(t).width>LW-30){ctx.fillText(line+',',20,ly);ly+=16;line=n;}else line=t;}
     if(line)ctx.fillText(line,20,ly);
     poses.forEach(([n,yaw,roll],i)=>{
-      const c={x:LW+CW*i+CW/2,y:y0+RH/2-2,angle:0,scale:sh==='ray'?0.72:sh==='crab'?1.2:1.45,shapeName:sh,vx:30,vy:0,
+      const c={x:LW+CW*i+CW/2,y:y0+RH/2-2,angle:0,scale:sh==='ray'?0.72:sh==='sunfish'?0.75:sh==='crab'?1.2:1.45,shapeName:sh,vx:30,vy:0,
         v3:{yaw,roll,phase:1.2,amp:0.6,t:0,a:0,seed:1}};
       drawCreature3D(ctx,c,0,{color:users[sh].color,frozen:true});
     });

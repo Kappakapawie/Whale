@@ -959,6 +959,10 @@ function drawHUD(ctx, game) {
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
     const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
+    // sprint: a thin meter under FOOD - cyan while ready/remaining, grey while it recharges
+    const sprintF = w.sprintActive ? w.sprintLeft / s.sprintDuration : w.sprintCd > 0 ? 1 - w.sprintCd / (w.sprintCdMax || 1) : 1;
+    ctx.fillStyle = w.sprintActive || w.sprintCd <= 0 ? HUD.cyan : 'rgba(160,175,185,0.6)'; ctx.fillRect(fx, 84, BW * clamp(sprintF, 0, 1), 2);
+    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boost * 100)}%`, L, game.wanted > 0 ? 198 : 162, HUD.cyan); ctx.globalAlpha = 1; }
     bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);
@@ -1225,77 +1229,65 @@ function drawFoodChain(ctx, game) {
 }
 
 // Evolve menu: spend scarce upgrade points (1 point = 1 level). Quest rewards show as bonus levels.
-// Upgrades that `require` another sit right under it, inside a framed box that says the other one must come first.
-function upgradeMenuLayout() {
-  const U = CONFIG.upgrades, groups = [];
-  for (const u of U) if (!u.requires) groups.push([u, ...U.filter(c => c.requires === u.id)]);
-  const total = U.length + groups.filter(g => g.length > 1).length, perCol = Math.ceil(total / 2); // a box takes one extra row (its caption)
-  const cols = [[], []];
-  let c = 0, used = 0;
-  for (const g of groups) {
-    const rows = g.length + (g.length > 1 ? 1 : 0);
-    if (c === 0 && used + rows > perCol + 1) { c = 1; used = 0; }
-    cols[c].push(g); used += rows;
+// Evolve: three random choices from the skills you can level now (game.evolveChoices, rerolled after each pick), and
+// the skill tree below them - 8 main skills, each with its nested skills (which can't pass the main skill's level).
+function evolveChoices(game) {
+  const w = game.whale;
+  if (!game.evolveChoices || game.evolveChoices.some(id => !w.canBuy(CONFIG.upgrades.find(u => u.id === id)))) {
+    const open = CONFIG.upgrades.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
+    game.evolveChoices = open.slice(0, 3).map(u => u.id);
   }
-  return { cols, rows: Math.max(...cols.map(col => col.reduce((a, g) => a + g.length + (g.length > 1 ? 1 : 0), 0))) };
+  return game.evolveChoices.map(id => CONFIG.upgrades.find(u => u.id === id));
 }
 
 function drawUpgradeMenu(ctx, game) {
-  const w = game.whale, W = game.cw, H = game.ch, { cols, rows } = upgradeMenuLayout();
-  ctx.fillStyle = 'rgba(0,6,16,0.75)'; ctx.fillRect(0, 0, W, H);
-  const colW = Math.min(380, (W - 60) / 2), rowH = Math.min(42, (H - 120) / rows);
-  const pw = 2 * colW + 40, ph = rows * rowH + 100;
-  const px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
-  ctx.fillStyle = 'rgba(8,24,40,0.95)'; ctx.fillRect(px, py, pw, ph);
-  ctx.strokeStyle = 'rgba(120,200,240,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(px, py, pw, ph);
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#bfefff'; ctx.font = 'bold 24px system-ui'; ctx.fillText('EVOLVE', px + 20, py + 28);
-  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 ? '#ffd166' : '#9fe8ff';
-  ctx.fillText(`${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  1 point = 1 level  ·  U / Esc to close`, px + 130, py + 30);
-  ctx.font = '12px system-ui'; ctx.fillStyle = '#8fa6b8';
-  ctx.fillText('Points come from growing your diet (squid steps give an extra point) and some quests. Cyan pips = quest rewards.', px + 20, py + 56);
-
+  const w = game.whale, W = game.cw, H = game.ch, U = CONFIG.upgrades;
+  ctx.fillStyle = 'rgba(0,6,16,0.8)'; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#bfefff'; ctx.font = 'bold 28px system-ui'; ctx.fillText('EVOLVE', W / 2, 46);
+  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 ? '#ffd166' : '#8fa6b8';
+  ctx.fillText(w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - choose one of three  ·  1 / 2 / 3 or click  ·  U / Esc to close`
+                            : 'No upgrade points - grow your diet and finish quests to earn them  ·  U / Esc to close', W / 2, 74);
   game.menuRects = [];
-  const mx = game.input.mx, my = game.input.my;
-  const drawRow = (it, x, y, rw, rh) => {
-    const lv = w.levels[it.id] || 0, bonus = w.bonusLevels[it.id] || 0;
-    const owned = lv >= it.max || (!it.requires && !w.canBuy(it)), locked = !owned && !w.canBuy(it), afford = !owned && !locked && w.points >= 1;
-    const hover = mx > x && mx < x + rw && my > y && my < y + rh;
-    ctx.fillStyle = hover && afford ? 'rgba(80,160,210,0.35)' : 'rgba(255,255,255,0.05)';
-    ctx.fillRect(x, y, rw, rh);
-    for (let k = 0; k < it.max; k++) {
-      ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)';
-      ctx.fillRect(x + rw - 150 + k * 14, y + 7, 10, 10);
-    }
-    for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + rw - 150 + (it.max + k) * 14 + 4, y + 7, 10, 10); }
-    ctx.fillStyle = afford ? '#e8f4ff' : owned ? '#8fd18f' : '#6f8294';
-    ctx.font = 'bold 14px system-ui'; ctx.fillText(it.name, x + 10, y + 12);
-    ctx.font = '12px system-ui'; ctx.fillStyle = afford ? '#a9c8dc' : '#5f7080';
-    ctx.fillText(it.desc, x + 10, y + 27);
-    ctx.textAlign = 'right'; ctx.font = locked ? 'bold 11px system-ui' : 'bold 13px system-ui';
-    ctx.fillStyle = owned ? '#8fd18f' : afford ? '#ffd166' : '#6f8294';
-    ctx.fillText(owned ? 'MAX' : locked ? 'LOCKED' : '1 pt', x + rw - 10, y + 12);
+  const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);
+  const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
+  if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Nothing left to evolve right now.', W / 2, y0 + 60); }
+  choices.forEach((u, i) => {
+    const x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points > 0;
+    const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
+    ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
+    ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
     ctx.textAlign = 'left';
-    game.menuRects.push({ x, y, w: rw, h: rh, upgrade: it });
-  };
-  cols.forEach((col, c) => {
-    let r = 0;
-    const x = px + 20 + c * colW, rw = colW - 10, rh = rowH - 6;
-    for (const g of col) {
-      const y0 = py + 76 + r * rowH;
-      drawRow(g[0], x, y0, rw, rh); r++;
-      if (g.length === 1) continue;
-      // the dependent upgrades: a framed box under their parent, with a caption saying what they need
-      const by = py + 76 + r * rowH - 3, bh = (g.length - 1 + 1) * rowH;
-      ctx.strokeStyle = 'rgba(255,209,102,0.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 14.5, by + 0.5, rw - 15, bh - 2);
-      ctx.fillStyle = 'rgba(255,209,102,0.06)'; ctx.fillRect(x + 15, by + 1, rw - 16, bh - 3);
-      const parentLv = w.totalLevel(g[0].id);
-      ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#ffd166';
-      ctx.fillText(`↳ NEED ${g[0].name.toUpperCase()} FIRST — each level here needs one more ${g[0].name} level (you have ${parentLv})`, x + 24, by + rowH / 2 - 2);
-      r++;
-      for (const ch of g.slice(1)) { drawRow(ch, x + 24, py + 76 + r * rowH, rw - 30, rh); r++; }
-    }
+    ctx.font = 'bold 12px system-ui'; ctx.fillStyle = parent ? '#9ed9e3' : '#ffd166';
+    ctx.fillText(parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
+    ctx.font = 'bold 20px system-ui'; ctx.fillStyle = can ? '#e8f4ff' : '#6f8294'; ctx.fillText(u.name, x + 16, y0 + 52);
+    ctx.font = '13px system-ui'; ctx.fillStyle = can ? '#a9c8dc' : '#5f7080';
+    let line = '', ly = y0 + 80; // wrap the description
+    for (const word of u.desc.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > cw - 32) { ctx.fillText(line, x + 16, ly); ly += 17; line = word; } else line = t; }
+    if (line) ctx.fillText(line, x + 16, ly);
+    const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
+    for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
+    for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + 16 + (u.max + k) * 16 + 4, y0 + ch - 34, 12, 12); }
+    if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`unlocks levels of ${kids.map(k => k.name).join(', ')}`, x + 16, y0 + ch - 50); }
+    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillText(can ? '1 pt' : '—', x + cw - 16, y0 + ch - 28);
+    game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
+  // the skill tree (overview, not clickable)
+  const mains = U.filter(u => !u.requires), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
+  const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34;
+  ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than its main skill', tx0, ty0 - 14);
+  mains.forEach((m, i) => {
+    const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
+    const row = (u, yy, indent, bold) => {
+      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc'; ctx.fillText((indent ? '└ ' : '') + u.name, x + 12 + indent, yy);
+      const lv = w.totalLevel(u.id);
+      for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? (bold ? '#ffd166' : '#9fe8ff') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
+    };
+    row(m, y + 14, 0, true);
+    kids.forEach((k, j) => row(k, y + 32 + j * 17, 10, false));
+  });
+  ctx.textAlign = 'left';
 }
 
 // Pause screen with the sound menu: a slider per channel (drag or click), a mute toggle and Continue.

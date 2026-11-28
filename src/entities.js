@@ -176,11 +176,27 @@ class Whale {
     const iy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
     const inWater = this.y > 0 || this.cosmic; // in space there is no surface and no gravity
     const moving = ix !== 0 || iy !== 0;
-    this.sprinting = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
+    // Sprint is a burst with a cooldown: hold Shift for up to sprintDuration s, let go to stop early; then it recharges.
+    this.sprintCd = Math.max(0, (this.sprintCd || 0) - dt);
+    const wantSprint = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
+    if (!input.sprint) this.sprintLatch = false;
+    if (this.sprintActive) {
+      this.sprintLeft -= dt;
+      if (!wantSprint || this.sprintLeft <= 0) {
+        const used = clamp(1 - this.sprintLeft / s.sprintDuration, 0, 1);
+        this.sprintActive = false; this.sprintLatch = input.sprint;
+        this.sprintCdMax = this.sprintCd = s.sprintCooldown * (0.4 + 0.6 * used);
+      }
+    } else if (wantSprint && this.sprintCd <= 0 && !this.sprintLatch) { this.sprintActive = true; this.sprintLeft = s.sprintDuration; }
+    this.sprinting = !!this.sprintActive;
     // At the surface (breathing) the whale is slow and heavy: coming up for air is a risk.
     const atSurface = !this.cosmic && inWater && this.y < s.breathDepth * 1.6;
     this.poisonT = Math.max(0, (this.poisonT || 0) - dt); // stonefish venom (CONFIG.poison)
-    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1) * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1);
+    // Momentum (upgrade): swimming straight for a while gives a speed boost
+    const MO = CONFIG.momentum, lv = Math.round(s.momentum || 0);
+    this.momentumK = lv > 0 ? clamp(((this.straightT || 0) - MO.delays[Math.min(lv, MO.delays.length) - 1]) / MO.rampTime, 0, 1) : 0;
+    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1) * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
+               * (1 + MO.boost * this.momentumK);
     this.atSurface = atSurface;
 
     if (inWater) {
@@ -220,6 +236,9 @@ class Whale {
     this.swimAmp = lerp(this.swimAmp || 0, A.ampIdle + A.ampPerSpeed * sf, Math.min(1, dt * 3));
     const turn = angleDiff(this.lastAngle ?? this.angle, this.angle) / Math.max(dt, 1e-3);
     this.lastAngle = this.angle;
+    // swimming straight (Momentum): little turning, decent speed
+    if (moving && Math.abs(turn) < CONFIG.momentum.turnTolerance && sp > s.maxSpeed * CONFIG.momentum.minSpeed) this.straightT = (this.straightT || 0) + dt;
+    else this.straightT = Math.max(0, (this.straightT || 0) - dt * 4);
     this.jawOpen = Math.max(0, (this.jawOpen || 0) - dt * 2);
     this.bend = lerp(this.bend || 0, clamp(turn, -2, 2), Math.min(1, dt * 4));
 
@@ -398,7 +417,7 @@ class Creature {
     }
     if (Math.hypot(this.vx, this.vy) > 4) {
       const ta = Math.atan2(this.vy, this.vx);
-      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * (this.turnK || 5))); // turnK: quick turners
+      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * (this.turnK || 5) * turnScale(this))); // turnK: quick turners; big = slow
     }
     this.updatePoly();
   }

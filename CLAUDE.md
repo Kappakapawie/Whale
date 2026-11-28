@@ -214,7 +214,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   3 stars they track you even underwater. A star always drops every `decayTime` s (eating another swimmer resets
   the timer; a bar under the stars shows it); swimmers stay out of the water while you are wanted. Beaches are
   short (`segments.types.beach.width`).
-- **Ambient life (not food)** (`CONFIG.fauna`, `Fauna` class): blue whales and humpbacks (rare giants), dolphin
+- **Ambient life (not food)** (`CONFIG.fauna`, `Fauna` class): blue whales and humpbacks (rare giants that dive to
+  ~600 / 400 m and come up to blow - `breathes`, `Fauna.breathe`), the ocean sunfish (big and flat, floats about and
+  now and then basks on its side near the surface - `basks`, `Fauna.bask`), dolphin
   pods, turtles, coastal seals, and glowing deep-sea life (anglerfish lures, firefly/vampire squid, comb jellies,
   lanternfish schools), plus seabed crabs. Glow is drawn AFTER the darkness (`drawGlows`), so glowing animals are
   visible in the deep without sonar - they emit their own light. Keep glow sizes readable at every zoom.
@@ -258,6 +260,18 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
   Only one animal in your jaws at a time. Feedback scales with the prey's strength (`biteLoudness`): easy prey
   (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
+- **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
+  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Momentum), Blubber (Healing, Thick Skin), Big
+  Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
+  (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
+  levels than its main skill (`Whale.upgradeCap`/`canBuy`). The Evolve screen (surface only) offers THREE random
+  choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
+  overview of the whole tree.
+- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop
+  early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
+- **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% speed
+  (a MOMENTUM tag shows under the bars).
+- **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
   so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
 - **Dead fish** (`Carcass` in fauna.js, `CONFIG.carcass`). Carcasses of random species (up to 3 tiers above your
@@ -377,6 +391,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, cosmic backdrop, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
+| `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
 | `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |
 | `tools/flow-bot.js` | Balance check: a hunting bot plays N minutes and reports the food-chain flow (Playwright) |
 | `src/main.js` | `Game` class: input, spawning/despawning around the whale, update loop, state machine |
@@ -404,7 +419,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   waving strands for arms/tentacles), sorted back to front. Each keeps a 3D orientation from how it moves
   (`anim3d`): it yaws toward its facing (reversing turns through a head-on view, no flip), drifts between side and
   three-quarter views (`yawWander`), banks into turns and pitches with its path; bodies undulate (fish side to side,
-  whales up and down, rays/turtles flap). Flat animals (manta, turtle) get a `viewRoll` so you see their backs.
+  whales up and down, rays/turtles flap) with the wave running head -> tail. **Big animals turn slowly and bend**:
+  heading and yaw change at `turnScale` (sqrt(90 / length), at least 0.3) and the body curves into a turn with the
+  tail lagging (`models3d.bend`, `v3.bend`). The Leviathan has a dropped jaw full of fangs and a dark red maw. Flat animals (manta, turtle) get a `viewRoll` so you see their backs.
   Carcasses float belly up. Glows follow the 3D pose (`project3d`). Collision, sonar and holograms still use the
   flat `SHAPES`. Tiny on-screen creatures use fewer segments or the flat polygon (LOD). A new shape needs a
   `MODELS3D` entry in the same coordinates as its `SHAPES` entry, else it falls back to flat.

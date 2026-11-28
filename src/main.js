@@ -671,6 +671,10 @@ class Game {
       if (e.code === 'Space') { this.input.beamHeld = true; e.preventDefault(); }
       if (e.code === 'KeyE') this.input.burstHeld = true;
       if (e.code === 'KeyM') this.sfx.toggleMute();
+      if (this.state === 'upgrades' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { // pick one of the three choices
+        const r = this.menuRects[+e.code.slice(5) - 1];
+        if (r && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
+      }
       if (e.code === 'KeyF') this.showChain = !this.showChain; // full food chain panel
       if (e.code === 'Enter' && this.state === 'title') this.state = 'playing';
       if (e.code === 'KeyR' && (this.state === 'dead' || this.state === 'won')) { this.reset(); this.state = 'playing'; }
@@ -742,7 +746,7 @@ class Game {
     for (const r of this.menuRects) {
       if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
       if (r.close) { this.state = 'playing'; return; }
-      if (this.whale.buy(r.upgrade)) this.sfx.chomp();
+      if (this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; } // new choices after each pick
       return;
     }
   }
