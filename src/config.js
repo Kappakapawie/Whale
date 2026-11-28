@@ -503,7 +503,7 @@ const CONFIG = {
       glow: { c: [80, 170, 255], pts: [[30, 0], [0, -8], [0, 8], [-30, 0]], r: 6, speed: 4 } },
     { id: 'vampire',   name: 'Vampire Squid',  shape: 'squid',   length: 11,   color: '#5a2d3a', depthMin: 2000, depthMax: 4500, count: 3, speed: 12,
       glow: { c: [120, 190, 255], pts: [[-20, 0], [20, 0]], r: 8, speed: 1.5 } },
-    { id: 'angler',    name: 'Anglerfish',     shape: 'angler',  length: 70,   color: '#3a3530', depthMin: 2200, depthMax: 7000, count: 4, speed: 14, lure: true,
+    { id: 'angler',    name: 'Anglerfish',     shape: 'angler',  length: 70,   color: '#3a3530', depthMin: 2200, depthMax: 7000, count: 1, spawnChance: 0.12, speed: 14, lure: true, // rare: at most one nearby
       glow: { c: [180, 255, 210], pts: [[62, -42]], r: 16, speed: 1.2 } },
     { id: 'hatchet',   name: 'Hatchetfish',    shape: 'fatfish', length: 10,   color: '#b8c4cc', depthMin: 1800, depthMax: 6000, count: 3, group: 7, speed: 22,
       glow: { c: [140, 200, 255], pts: [[0, 22]], r: 4, speed: 2.5 } },

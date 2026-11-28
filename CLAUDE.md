@@ -292,7 +292,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`sonar.colors.flora`) - not a creature colour.
 - **Cable echoes are volatile** (`drawCableEcho`, `sonar.cableFx`): their echo lines jitter and flicker every frame
   with a white-hot core now and then and sparks forking off, as if current runs through them.
-- **Anglerfish** (fauna `lure`, `anglerUpdate`, `CONFIG.angler`): swims slowly, and its lure is a real light - it is cut
+- **Anglerfish** (fauna `lure`, `anglerUpdate`, `CONFIG.angler`): rare (at most one near you, low `spawnChance`), swims slowly, and its lure is a real light - it is cut
   out of the darkness (`collectLights`/`drawLitDarkness`) and creatures inside it are drawn lit (`drawLitCreatures`).
   Smaller fish and squid (incl. food-chain prey and hatchetfish) within `lureRange` are drawn toward the lure; one that
   reaches its mouth is struck with a fast lunge and swallowed, then it digests for a while. Fear of you breaks the lure.
