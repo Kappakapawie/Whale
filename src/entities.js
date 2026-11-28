@@ -146,8 +146,11 @@ class Whale {
     this.mouthSeg = [mf[0], mf[1], mb[0], mb[1]]; // eating zone: a capsule along the lower jaw (CONFIG.mouth)
   }
 
-  // The body's physical scale: grows slower than size (size^bodyExp), so the fish stay big next to you.
-  bodyScale() { return Math.pow(this.size, CONFIG.growth.bodyExp); }
+  // The body's physical scale: bodyStart at size 1 -> bodyEnd at maxSize (a small calf at first, so you feel the growth).
+  bodyScale() {
+    const G = CONFIG.growth, e = Math.log(G.bodyEnd / G.bodyStart) / Math.log(G.maxSize);
+    return G.bodyStart * Math.pow(this.size, e);
+  }
 
   // Can the whale bite something at (x, y) with body radius r? (capsule along the jaw, see CONFIG.mouth)
   canReach(x, y, r) {

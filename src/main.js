@@ -495,7 +495,7 @@ class Game {
       const x = w.x + side * rand(K.spawnMinDist, K.spawnMaxDist * (1 + tries / 40)); // widen the search if needed
       // only already-decided segments: probing far ahead must not lock in segments at today's progress
       if (Math.abs(x) < K.minDistFromStart || !this.world.isGenerated(x) || this.world.floorAt(x) < K.minFloor) continue;
-      this.kraken = new Kraken(x, this.world.floorAt(x) - K.hover);
+      this.kraken = new Kraken(x, Math.max(K.maxY + 300, this.world.floorAt(x) - K.hover)); // never above 2000 m
       return;
     }
   }
@@ -636,7 +636,8 @@ class Game {
     }
     this.sonar.models.push({
       owner: k, kraken: true, shape: 'krakenBody', kind: 'inedible', f: this.krakenDone ? 1 : f,
-      x: k.x, y: k.y, angle: k.angle, scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
+      x: k.x, y: k.y, angle: k.angle, sx: k.sx, tilt: k.tiltEff, spreadY: k.spreadY(), scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
+      lash: k.strike && k.strike.phase !== 'wind' ? Object.fromEntries(Kraken.strikeArms().map(i => [i, { pts: k.armWorld[i].pts.map(p => p.slice()), half: k.armWorld[i].half.slice() }])) : null,
       t: revealT, life: CONFIG.sonar.echoLife * lifeMult,
     });
   }
@@ -729,7 +730,7 @@ class Game {
   updateCamera(dt, snap = false) {
     const w = this.whale, D = CONFIG.world.depth, sky = CONFIG.world.skyHeight;
     const k = snap ? 1 : Math.min(1, dt * 5);
-    const tz = 1 / (w.size ** CONFIG.growth.zoomExp);
+    const G = CONFIG.growth, tz = G.zoomStart / w.size ** (Math.log(G.zoomStart * G.maxSize) / Math.log(G.maxSize)); // close in on the calf, out to 1/maxSize
     this.cam.z += (tz - this.cam.z) * (snap ? 1 : Math.min(1, dt * 1.5));
     const vw = this.cw / this.cam.z, vh = this.ch / this.cam.z;
     const tx = w.x - vw / 2 + w.vx * 0.4;
@@ -798,12 +799,21 @@ class Game {
       const touching = w.canReach(p.x, p.y, p.radius) || pointInPoly(h.x, h.y, p.poly);
       if (!touching) continue;
       const need = grabNeed(this, p);
-      if (need.bites > 1 || p.sp.hp || need.struggle) {
+      if (need.mode === 'boot') { // far bigger than you: one bite, then it throws you off - only if YOU swam into it
+        const sp = Math.hypot(w.vx, w.vy), toward = ((p.x - w.x) * w.vx + (p.y - w.y) * w.vy) / ((dist(p.x, p.y, w.x, w.y) || 1) * (sp || 1));
+        if (sp > 25 && toward > 0.4) bootOff(this, p, need);
+        continue;
+      }
+      if (need.mode === 'grab') {
         startGrab(this, p, need); this.grab.biteT = CONFIG.grab.biteInterval;
         biteGrabbed(this, this.grab); // the first bite as you seize it
         continue;
       }
-      this.finishPrey(p, false, need.strength); // gulped whole: quiet
+      if (need.struggle) { // you are 3x its size: eaten at once, but a higher tier still costs a little
+        const hurt = need.struggle.damage * w.stats.maxHealth * w.stats.damageTaken;
+        w.damage(hurt, `Died fighting a ${p.sp.name.toLowerCase()}.`, this, true);
+      }
+      this.finishPrey(p, !!need.struggle, need.strength); // gulped whole: quiet
     }
     this.prey = this.prey.filter(p => !p.dead);
     // human swimmers: edible, but every one raises your wanted level
@@ -1071,7 +1081,8 @@ class Game {
     w.update(dt, this, this.input);
     updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);
-    if (this.input.beamHeld) this.fireSonar('beam');
+    if (this.input.beamHeld && !this.grab) this.fireSonar('beam'); // with prey in your jaws, Space / click is a power bite
+    checkMythicBite(this, dt);
     if (this.input.burstHeld) this.fireSonar('burst');
 
     this.updateGroups(dt);

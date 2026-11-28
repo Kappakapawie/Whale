@@ -262,6 +262,12 @@ function drawGame(game) {
     }
   }
 
+  if (game.grab && game.grab.openT > 0) { // the opening: a gold ring pulses around the prey in your jaws
+    const p = game.grab.prey, k = game.grab.openT / CONFIG.grab.openingTime;
+    ctx.strokeStyle = `rgba(255,209,102,${(0.4 + 0.5 * k).toFixed(3)})`; ctx.lineWidth = 3 * px;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.length * 0.45 + 20 * px * (1 - k), 0, TAU); ctx.stroke();
+  }
+  if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
@@ -970,7 +976,12 @@ function drawHUD(ctx, game) {
         ctx.fillStyle = HUD.track; ctx.fillRect(bx, by + 10, bw, 3);
         ctx.fillStyle = gp < 0.3 ? HUD.warn : HUD.cyan; ctx.fillRect(bx + bw * (1 - gp) / 2, by + 10, bw * gp, 3);
         ctx.textAlign = 'center'; hudFont(ctx, 10, true); ctx.fillStyle = HUD.label;
-        ctx.fillText('GRIP · SHIFT: SHAKE IT', W / 2, by + 24);
+        ctx.fillText(game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT', W / 2, by + 24);
+        if (game.fight.open) { // an opening: it tires for a moment
+          const pulse = 0.7 + 0.3 * Math.sin(game.time * 30);
+          ctx.font = `bold 26px ${HUD.sans}`; ctx.fillStyle = `rgba(255,209,102,${pulse.toFixed(3)})`;
+          ctx.fillText('BITE NOW!  [SPACE / CLICK]', W / 2, by - 70);
+        }
       }
       ctx.textAlign = 'center';
       hudLabel(ctx, `${fp.sp.name.toUpperCase()} · ${game.fight.label.toUpperCase()}`, W / 2, by - 14, HUD.food);

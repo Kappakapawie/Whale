@@ -7,16 +7,53 @@
 // Numbers live in CONFIG.grab / moves / algae / drift / reefs / angler / decor.
 
 // ================================================================ grabbing
-// What eating this prey takes: { bites, ratio, strength, struggle } (bites <= 1 = gulped down whole).
+// What eating this prey takes, decided by SIZE: { mode: 'instant' | 'grab' | 'boot', bites, ratio, strength, struggle }.
 function grabNeed(game, p) {
-  const w = game.whale, sp = p.sp, G = CONFIG.grab, S = CONFIG.struggle;
+  const w = game.whale, sp = p.sp, G = CONFIG.grab;
   const ratio = p.length / (190 * w.bodyScale());
-  const struggle = w.struggleFor(sp); // null when it's in your diet
+  const struggle = w.struggleFor(sp); // null when it's in your diet (its tier gap still costs health per bite)
   const gap = struggle ? struggle.gap : 0;
-  const sizeBites = sp.hp ? 0 : (ratio < G.swallowRatio && !struggle ? 1 : Math.max(struggle ? 1 : 2, Math.ceil(ratio * G.bitesPerBody)));
-  const bites = sizeBites + (struggle ? Math.round(S.baseBites + S.bitesPerTier * gap) : 0);
-  const strength = Math.min(G.maxStrength, ratio * G.ratioStrength + gap * G.strengthPerTier);
-  return { bites, ratio, strength, struggle };
+  const strength = Math.min(G.maxStrength, G.ratioStrength * Math.pow(ratio, 1.5) + gap * G.strengthPerTier);
+  const mode = !sp.final && ratio >= G.bootRatio ? 'boot' : ratio <= G.instantRatio && !sp.hp ? 'instant' : 'grab';
+  const bites = mode === 'instant' ? 1 : Math.max(2, Math.ceil(G.bitesPerBody * ratio * ratio));
+  return { mode, bites, ratio, strength, struggle };
+}
+
+// Clearly bigger than you: you get one bite in, then it throws you off and hurts you (more the bigger it is).
+function bootOff(game, p, need) {
+  const w = game.whale, sp = p.sp, G = CONFIG.grab;
+  if (p.maxHp === undefined) { p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite; p.hp = p.maxHp; }
+  p.regrabT = G.regrabTime; p.fleeT = Math.max(p.fleeT, 1);
+  p.hp -= w.stats.bite;
+  game.sfx.chomp(0.8); game.localEcho(p);
+  game.spawnGore(p.x, p.y, p.radius * 0.4, game.echoClass(p.solid), 0, 0, true);
+  if (p.hp <= 0) { game.finishPrey(p, !!need.struggle, need.strength); return; }
+  throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax), need.ratio,
+           `Thrown off by a ${sp.name.toLowerCase()} far bigger than you.`);
+  game.popup(p.x, p.y - p.radius - 20, 'TOO BIG - IT THROWS YOU OFF', '#ffd166');
+}
+// knocked away from (x, y), losing `frac` of max health
+function throwOff(game, x, y, frac, ratio, reason) {
+  const w = game.whale, G = CONFIG.grab, a = Math.atan2(w.y - y, w.x - x), v = G.bootSpeed * Math.sqrt(w.size) * (0.8 + 0.3 * Math.min(3, ratio));
+  w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
+  w.damage(frac * w.stats.maxHealth, reason, game, true);
+  game.flash = Math.max(game.flash, 0.4 + frac); game.sfx.hurt();
+  addShake(game, Math.min(1.5, 0.4 + frac * 2));
+  game.popup(w.head.x, w.head.y - 40 * w.size, `-${Math.round(frac * w.stats.maxHealth)} health`, '#ffb0b0');
+}
+// Biting a mythical creature: it nearly kills you.
+function checkMythicBite(game, dt) {
+  const w = game.whale;
+  game.mythicBiteT = (game.mythicBiteT || 0) - dt;
+  if (!w.alive || game.mythicBiteT > 0 || game.ascend) return;
+  for (const f of game.fauna) {
+    if (!f.def.mythic || f.orbit) continue;
+    if (!pointInPoly(w.head.x, w.head.y, f.poly) && !w.canReach(f.x, f.y, f.bodyRadius())) continue;
+    game.mythicBiteT = 4;
+    throwOff(game, f.x, f.y, CONFIG.grab.mythicBoot, 4, `You bit the ${f.def.name}. It nearly ended you.`);
+    game.say(`You bit the ${f.def.name} - it nearly ends you.`, 4, '#d8c8ff');
+    return;
+  }
 }
 
 // Seize prey that touches your mouth (called from Game.updateEating). Returns true if it was grabbed.
@@ -27,9 +64,12 @@ function startGrab(game, p, need) {
     p.hp = p.maxHp;
   }
   p.held = true; p.fleeT = 0;
+  const G = CONFIG.grab;
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
+                openings: need.strength >= G.openingMinStrength, openT: 0, nextOpen: rand(G.openingEvery[0], G.openingEvery[1]),
+                missT: 0, prevPress: game.input.beamHeld,
                 ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
-  const label = need.struggle ? need.struggle.label : sp.hp ? 'fight' : need.strength > 0.6 ? 'it fights back' : 'grabbed';
+  const label = need.ratio > 0.85 ? 'a real struggle' : need.strength > 1 ? 'it fights back' : need.struggle ? need.struggle.label : 'grabbed';
   game.fight = { prey: p, t: 1, label };
   if (need.struggle && !p.announced) { game.say(`You seize a ${sp.name} — a ${need.struggle.label}!`, 2.5, '#ffd166'); p.announced = true; }
   game.sfx.chomp(biteLoudness(need.strength));
@@ -60,9 +100,20 @@ function updateGrab(game, dt) {
   p.angle = wrapAngle(w.angle + g.side * Math.PI / 2 + wig);
   p.vx = w.vx + Math.cos(p.angle) * 40 * g.strength; p.vy = w.vy + Math.sin(p.angle) * 40 * g.strength; // (drives its swim animation)
   p.updatePoly();
-  // it thrashes: yanks you around and slows you down
+  // openings: now and then it tires for a moment - a power bite (Space / click) lands then
+  const press = game.input.beamHeld && !g.prevPress; g.prevPress = game.input.beamHeld;
+  g.missT -= dt;
+  if (g.openings) {
+    if (g.openT > 0) g.openT -= dt;
+    else if ((g.nextOpen -= dt) <= 0) { g.openT = G.openingTime; g.nextOpen = rand(G.openingEvery[0], G.openingEvery[1]); }
+    if (press && g.missT <= 0) {
+      if (g.openT > 0) { g.openT = 0; if (powerBite(game, g)) return; }
+      else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
+    }
+  }
+  // it thrashes: yanks you around and slows you down (not while it is tired)
   g.jerkT -= dt;
-  if (g.jerkT <= 0) {
+  if (g.jerkT <= 0 && g.openT <= 0) {
     g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
     const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
     w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
@@ -79,7 +130,7 @@ function updateGrab(game, dt) {
     }
   }
   // it fights to get loose
-  g.escape += dt * G.escapeRate * g.strength * rand(0.4, 1.6) * (p.exhausted ? 0.6 : 1);
+  if (g.openT <= 0) g.escape += dt * G.escapeRate * g.strength * rand(0.4, 1.6) * (p.exhausted ? 0.6 : 1);
   // your bites (Shift: shake it - faster bites, burns energy)
   const thrash = game.input.sprint && w.energy > w.stats.maxEnergy * 0.1;
   if (thrash) w.energy -= G.thrashEnergy * w.size * dt;
@@ -88,8 +139,19 @@ function updateGrab(game, dt) {
     g.biteT = thrash ? G.thrashInterval : G.biteInterval;
     if (biteGrabbed(game, g)) return; // it died
   }
-  game.fight = { prey: p, t: 1, label: game.fight ? game.fight.label : 'grabbed', grip: 1 - clamp(g.escape, 0, 1) };
+  game.fight = { prey: p, t: 1, label: game.fight ? game.fight.label : 'grabbed', grip: 1 - clamp(g.escape, 0, 1), open: g.openT > 0 };
   if (g.escape >= 1) breakFree(game, g);
+}
+
+// A power bite in an opening: massive damage, and it loses its grip on escaping.
+function powerBite(game, g) {
+  const w = game.whale, p = g.prey, G = CONFIG.grab;
+  const dmg = w.stats.bite * (G.powerBite - 1);
+  p.hp -= dmg; g.escape = 0;
+  game.popup(p.x, p.y - p.radius - 24, `POWER BITE -${Math.round(dmg)}`, '#ffd166');
+  game.spawnGore(p.x, p.y, p.radius * 0.8, game.echoClass(p.solid), w.vx * 0.4, w.vy * 0.4, true);
+  addShake(game, 1);
+  return biteGrabbed(game, g); // plus a normal bite
 }
 
 // One bite on the held prey. Returns true when it is dead (eaten, or a predator killed).

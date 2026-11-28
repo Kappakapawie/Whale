@@ -64,7 +64,10 @@ const CONFIG = {
   growth: {
     depthPerSize: 1.0,       // max dive depth x (1 + depthPerSize x (size - 1))
     maxSize: 3, massForMax: 6000,   // slow growth: ~size 1.6 by tier 6, ~2.9 by the giant squid
-    bodyExp: 0.6,            // the body you see grows as size^bodyExp (size 3 looks ~1.9x the calf), so fish stay big next to you
+    // The body you see (drawing, collision, mouth) grows from bodyStart x the base model at size 1 to bodyEnd x at
+    // maxSize (Whale.bodyScale) - a small calf at the start, so you feel the growth; fish stay big next to you.
+    bodyStart: 0.6, bodyEnd: 1.9,
+    zoomStart: 1.4,          // camera zoom at size 1 (closer, for the small calf); it eases out to 1/maxSize at full size
     humansAtSize: 1.45,      // whaling ships start hunting once you're about half of max size
     // Bigger = slower and heavier: top speed, acceleration and turning all DROP with size,
     // while the camera zooms out, so the whale feels huge and the ocean feels vast.
@@ -77,7 +80,7 @@ const CONFIG = {
     // never below minNutrition. Forces you to hunt bigger animals.
     nutritionFalloff: 1.0, minNutrition: 0.05,
     firstCatchBonus: 5,      // the first time you eat a species you get this many times its score
-    zoomExp: 1.0,            // camera zoom = 1 / size^zoomExp
+    zoomExp: 1.0,            // (unused: see zoomStart)
     preyNoticePerSize: 260,  // prey notices the whale this much further per size unit
     viewExp: 0.9,            // spawn/despawn radius grows with size^viewExp
   },
@@ -116,7 +119,7 @@ const CONFIG = {
     { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8 },
     { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 3, cost: 5 },
     { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 3, cost: 6 },
-    { id: 'jaws',       name: 'Jaws',            desc: '+50% bite damage',      stat: 'bite', mult: 1.5, max: 3, cost: 10 },
+    { id: 'jaws',       name: 'Jaws',            desc: '+30% bite damage',      stat: 'bite', mult: 1.3, max: 3, cost: 10 },
     { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7 },
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5 },
     { id: 'rapid',      name: 'Rapid Clicks',    desc: '-24% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.76, max: 3, cost: 6 },
@@ -140,7 +143,7 @@ const CONFIG = {
     // full3d: from this familiarity the hologram is the creature's 3D model in the pose it had when the sound hit.
     // mythicMaxF / mythicMinError: mythical creatures never get past a vague, slightly wrong image (no lock, no path).
     driftMax: 0, // 0 = echoes/holograms are still images of where the creature was; only an active Echo Lock follows it
-    model: { minScans: 5, scansForFull: 100, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
+    model: { minScans: 6, scansForFull: 200, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
@@ -189,8 +192,20 @@ const CONFIG = {
   // regrabTime s - and if strength >= fightBackAt it hits you on the way out (breakDamage x strength x max health).
   // Prey with an attack also bites you while held (every heldAttackEvery x its cooldown). strength = ratio x
   // ratioStrength + tier gap x strengthPerTier (capped at maxStrength). Each bite tears a little blood loose.
-  grab: { swallowRatio: 0.16, bitesPerBody: 6, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
-          escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 1.4, strengthPerTier: 0.75, maxStrength: 3,
+  // SIZE decides (ratio = prey length / your body length):
+  //   ratio <= instantRatio (you are 3x its size): eaten instantly
+  //   up to ~0.5: a short grab, it barely struggles; ~1 (your size): a real struggle with power-bite openings
+  //   ratio >= bootRatio (clearly bigger than you; not the final boss): you get one bite in and it throws you off -
+  //   knocked away at bootSpeed and hurt by bootPerRatio x (ratio - 0.8) of max health (bootMin..bootMax).
+  //   Biting a mythical creature costs mythicBoot of your max health - it almost kills you.
+  // Size bites = max(2, ceil(bitesPerBody x ratio^2)). strength = ratioStrength x ratio^1.5 + tier gap x strengthPerTier.
+  // Openings (strength >= openingMinStrength): every openingEvery s the prey tires for openingTime s - press
+  // Space / click then for a power bite (powerBite x your bite, resets its escape). Pressing outside an opening is a
+  // miss: it gains missPenalty escape.
+  grab: { instantRatio: 0.34, bootRatio: 1.5, bootSpeed: 260, bootPerRatio: 0.18, bootMin: 0.05, bootMax: 0.6, mythicBoot: 0.85,
+          openingMinStrength: 1.2, openingEvery: [1.4, 2.6], openingTime: 0.7, powerBite: 4, missPenalty: 0.2,
+          swallowRatio: 0.34, bitesPerBody: 12, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
+          escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
           jerk: 70, drag: 0.6, shake: 3, shakeDecay: 9, bloodPerBite: 0.45,
           // easy prey (strength below easyStrength) makes no screen shake and only a soft gulp; above it, shake and
@@ -263,17 +278,17 @@ const CONFIG = {
     { id: 'tuna',      name: 'Bluefin Tuna',   shape: 'tuna',      length: 76,  color: '#3e5d7a', minSize: 1.75,     // 2 m
       mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 135, move: 'burst' },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
-      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 5600, count: 4, speed: 55, fleeSpeed: 125, move: 'burst' },
+      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 55, fleeSpeed: 125, move: 'burst' },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
-      mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 6200, count: 4, speed: 30, fleeSpeed: 110, move: 'glide' },
+      mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m
-      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 7000, count: 4, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
+      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 9500, count: 5, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
       attack: { damage: 15, cooldown: 1.4, range: 350, chaseSpeed: 70, chaseTime: 4, rest: 35 } },
     { id: 'oarfish',   name: 'Oarfish',        shape: 'oarfish',   length: 300, color: '#b9c3cf', minSize: 2.4,      // 8 m
-      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 7800, count: 3, speed: 25, fleeSpeed: 75, move: 'oarfish' },
+      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 9500, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
-      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 8800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
-      hp: 120, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 55, chaseTime: 10, rest: 15 } },
+      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 9800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
+      hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 55, chaseTime: 10, rest: 15 } },
 
     // --- The cosmic food chain (cosmic: true): only exists after the ascension (CONFIG.ascension), in the
     // "intergalactic soup". Same rules as the ocean: eat 10 of your top species to unlock the next. They glow
@@ -338,7 +353,7 @@ const CONFIG = {
     minProgress: 0, // (hunters now belong to zones: they hunt you in their zone until you rule it)
     list: [
       { id: 'abyssshark', name: 'Abyssal Shark', shape: 'shark', length: 560, color: '#363c44', minSize: 3, hunter: true, fightGap: 2, hp: 200, zone: 'abyss',
-        mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 7200, count: 2, speed: 40, fleeSpeed: 60,
+        mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 9500, count: 2, speed: 40, fleeSpeed: 60,
         attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 62, chaseTime: 8, rest: 25 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
         mass: 120, ep: 70, energy: 150, depthMin: 1700, depthMax: 4800, count: 1, speed: 35, fleeSpeed: 55,
@@ -429,8 +444,17 @@ const CONFIG = {
   // It is revealed part by part: each sonar ray that hits it uncovers that bit of its body for good.
   kraken: {
     length: 2400, arms: 8, armSegments: 10, waveSpeed: 0.6, waveAmp: 0.9,
-    depthMin: 5000, hover: 700, minFloor: 6000, speed: 18, huntSpeed: 30, senseRange: 1600,
+    depthMin: 5600, hover: 700, minFloor: 6600, speed: 18, huntSpeed: 30, senseRange: 1600,
     damage: 18, grabCooldown: 1.0, pull: 160,
+    // It turns like a huge 3D animal: its yaw swings slowly (turnRate rad/s, through a head-on view), and it can only
+    // swim the way it faces. It never rises above maxY (2000 m) - spawn or swim.
+    turnRate: 0.35, maxY: 5000,
+    // Tentacle lash: when you are within strikeRange (x size) it rears its two long tentacles back (windup s, the
+    // tips glow) and shoots them at you at strikeSpeed. The tips turn toward you at only strikeTurn rad/s, so a sharp
+    // sideways dodge beats them; they reach strikeReach from the body, then pull back (retract s). A hit does
+    // strikeDamage and yanks you toward it (strikePull). Every strikeCooldown s at most.
+    strikeRange: 2600, strikeReach: 2900, strikeSpeed: 650, strikeTurn: 0.8, windup: 1.2, retract: 1.4,
+    strikeDamage: 30, strikePull: 260, strikeCooldown: [8, 13],
     spawnMinDist: 9000, spawnMaxDist: 16000, minDistFromStart: 12000, despawnDist: 30000,
     completeAt: 0.8, rewardPoints: 2, // arm roots hide behind other arms, so 100% is not reachable
   },
@@ -465,6 +489,15 @@ const CONFIG = {
       glow: { c: [180, 255, 210], pts: [[62, -42]], r: 16, speed: 1.2 } },
     { id: 'hatchet',   name: 'Hatchetfish',    shape: 'fatfish', length: 10,   color: '#b8c4cc', depthMin: 1800, depthMax: 6000, count: 3, group: 7, speed: 22,
       glow: { c: [140, 200, 255], pts: [[0, 22]], r: 4, speed: 2.5 } },
+    // The deep (~2-4 km): rattails, gulper eels, glowing atolla jellies, dumbo octopuses, giant isopods, sixgill sharks.
+    { id: 'grenadier', name: 'Rattail',        shape: 'fish',    length: 50,   color: '#6d6a66', depthMin: 5000, depthMax: 11000, count: 3, group: 4, speed: 18 },
+    { id: 'gulper',    name: 'Gulper Eel',     shape: 'oarfish', length: 90,   color: '#1c1a20', depthMin: 4500, depthMax: 11000, count: 2, speed: 16,
+      glow: { c: [255, 120, 160], pts: [[-50, 0]], r: 6, speed: 2 } },
+    { id: 'atolla',    name: 'Atolla Jelly',   shape: 'jelly',   length: 40,   color: '#9a2a3a', depthMin: 4000, depthMax: 10500, count: 4, speed: 5, drift: true,
+      glow: { c: [90, 160, 255], pts: [[0, -22], [0, 22], [14, -16], [14, 16]], r: 8, speed: 3.5 } },
+    { id: 'dumbo',     name: 'Dumbo Octopus',  shape: 'octopus', length: 30,   color: '#e0a8a0', depthMin: 6000, depthMax: 11000, count: 2, speed: 9 },
+    { id: 'isopod',    name: 'Giant Isopod',   shape: 'crab',    length: 32,   color: '#b8a690', depthMin: 4500, depthMax: 11500, count: 4, speed: 6, bottom: true, scavenger: true },
+    { id: 'sixgill',   name: 'Sixgill Shark',  shape: 'shark',   length: 190,  color: '#4a4c4c', depthMin: 4500, depthMax: 10000, count: 1, speed: 22, spawnChance: 0.3 },
     // Reef fish (reef: true): live on coral reefs (CONFIG.reefs), dart about and hide in the coral when you come close.
     { id: 'clownfish', name: 'Clownfish',      shape: 'fish',    length: 17,   color: '#ff7a1c', stripes: '#fff4ea', depthMin: 0, depthMax: 700, count: 0, speed: 30, reef: true },
     { id: 'bluetang',  name: 'Blue Tang',      shape: 'fatfish', length: 21,   color: '#2f6fe0', depthMin: 0, depthMax: 700, count: 0, speed: 34, reef: true },

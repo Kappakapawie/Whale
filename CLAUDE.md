@@ -39,7 +39,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Faces hit head-on echo brighter than faces hit at a grazing angle.
 - **Sonar knowledge → 3D hologram.** Every click that hits a creature is one scan of its species (`whale.scans`).
   From `model.minScans` on, a hologram model is drawn over the echo (`drawModels` in render.js): a vague dashed
-  blob at first, then an outline + cross-section ribs, and at `model.scansForFull` (100) an exact shaded 3D body.
+  blob at first, then an outline + cross-section ribs, and at `model.scansForFull` (200) an exact shaded 3D body.
   Low familiarity means wrong size, angle and position (`maxSizeError` etc.). From `model.full3d` (0.6) the hologram
   is the creature's real 3D model (`drawCreature3D` with `holo`, a glowing wireframe mesh) frozen in the 3D pose it
   had when the sound hit (`pose` on the snapshot); echo-locked ones use the live pose. The model is a **snapshot** from when
@@ -49,7 +49,12 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Scan % per species is shown in the food chain panel. Once a species is fully learned its hit lines are no longer
   drawn — only the model (`skipEcho` in `Game.fireSonar`).
 - **The Kraken is revealed piece by piece (different from fish).** `src/kraken.js`. One gigantic monster roams
-  the abyss (~2300 m); it's not food, its arms grab and drag you. Its body is split into scan cells (every mantle
+  the abyss (never above `kraken.maxY`, 2000 m); it's not food, its arms grab and drag you. It turns like a huge 3D
+  animal: a slow yaw (`turnRate`) through a foreshortened head-on view with its arms fanning out (`Kraken.xf`,
+  `spreadY`), and it only swims the way it faces. **Tentacle lash** (`updateStrike`): within `strikeRange` it rears its
+  two long tentacles back (`windup`, the tips glow - `drawKrakenLash`), shoots them at you (`strikeSpeed`) turning
+  toward you only at `strikeTurn` rad/s - so a sharp sideways dodge beats them - then pulls them back; a hit does
+  `strikeDamage` and yanks you in. Its body is split into scan cells (every mantle
   edge + every arm segment). Each sonar ray that hits a cell reveals it permanently (`whale.krakenKnown`, via the
   sonar `onRayHit` hook). Its hologram draws ONLY the revealed cells, in the pose it had at the click
   (`drawKrakenModel`). Complete at `kraken.completeAt` (80%: arm roots always hide behind other arms) for a
@@ -106,7 +111,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (Deep) and Abyssal Sharks (Abyss) flee (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
-  `tools/flow-bot.js` last run: Shallows ruled ~5 min, Deep ~15 min, Giant Squid unlocked ~28 min.
+  `tools/flow-bot.js` last run (no power bites): oarfish unlocked ~27 min.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
@@ -169,6 +174,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   can make you go unnoticed. Sprinting always gets you noticed.
 - **Lively fish.** Solitary fish cruise, forage (stop-and-go pecking) and rest; schools cruise, mill and rest
   (`CONFIG.fishLife`).
+- **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
+  glowing atolla jellies, dumbo octopuses, giant isopods and sixgill sharks live at ~2-4 km.
+- **Learning a species takes long** (`model.scansForFull` 200 clicks).
 - **Deeper = more and bigger prey.** Species depth bands step down with tier (gameplay over realism) and deep tiers
   have higher counts. The deep tiers reach down into the open ocean (the giant squid to ~3500 m), so there is always
   prey below 2000 m. Keep this progression when adding species.
@@ -196,9 +204,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   director, top supply) spawn above your dive limit, and only reachable prey counts as "near" (`Game.reachable`).
   Check the flow with `node tools/flow-bot.js 30` (a hunting bot; runs vary - last runs: manta ray to sleeper shark
   at 30 min, steps 1-6 min).
-- **The whale's body grows slower than its size** (`growth.bodyExp` 0.6, `Whale.bodyScale()`): drawing, collision and
-  the mouth use size^0.6 (full size looks ~1.9x the calf), so the fish stay big next to you; stats, sonar, camera and
-  everything else still use `size`.
+- **The whale starts small and its body grows a lot** (`growth.bodyStart` 0.6 -> `bodyEnd` 1.9, `Whale.bodyScale()`):
+  drawing, collision and the mouth go from a small calf to 3.2x that size, so you feel the growth, while the fish stay
+  big next to you; stats, sonar and everything else still use `size`. The camera starts close (`growth.zoomStart`)
+  and eases out to 1/maxSize.
 - **There is always something to hunt.** `Game.updateMealDirector`: if no edible prey worth >= `minWorth` has
   been within `huntRange` x size for `graceTime` (20 s), a random unlocked species (not necessarily the best) is
   spawned out of sight but inside sonar beam reach. Sparse is fine; empty is not.
@@ -206,11 +215,19 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   round(baseBites + bitesPerTier x gap) bites, each costing damageBase x damageGrowth^(gap-1) of max health (steep:
   small gaps are cheap, only really big fish hurt). 1 up ~4%, 2 up ~12%, 3 up ~32%, 4 up ~80%, 5+ up is fatal
   without health/skin/jaws upgrades. Quests only ask for fights up to 2 tiers up.
-- **Grabbing - eating is a fight** (`src/life.js`: `grabNeed`/`startGrab`/`updateGrab`/`biteGrabbed`/`breakFree`,
-  `CONFIG.grab`). Bites depend on SIZE: ratio = prey length / your body length. Prey in your diet under
-  `swallowRatio` is gulped whole; anything bigger, or above your diet, is GRABBED and held crosswise in your jaw while
-  you bite it every `biteInterval` (Shift = shake it: faster bites, costs energy). Size bites = ceil(ratio x
-  `bitesPerBody`). Held prey thrashes - yanks you around, slows you, shakes the view - and its escape meter (the GRIP
+- **Grabbing - eating is a fight, and SIZE decides** (`src/life.js`: `grabNeed`/`startGrab`/`updateGrab`/`biteGrabbed`/
+  `breakFree`/`bootOff`/`powerBite`, `CONFIG.grab`). ratio = prey length / your body length:
+  - ratio <= `instantRatio` (you are 3x its size): eaten instantly (a higher tier still costs its struggle damage once).
+  - ~0.5: a short grab, it barely struggles. ~1 (your size): a real struggle - and `openings`: every few seconds the
+    prey tires for `openingTime` s (gold ring, "BITE NOW!"); Space / click then is a POWER BITE (`powerBite` x bite,
+    resets its escape). Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
+    click is the power bite, not sonar.
+  - ratio >= `bootRatio` (clearly bigger; not the final boss): when you swim into it you get one bite in and it throws
+    you off (`throwOff`), costing `bootPerRatio` x (ratio - 0.8) of max health. Biting a MYTHICAL creature costs
+    `mythicBoot` (85%) of your max health (`checkMythicBite`) - it almost kills you.
+  Grabbed prey is held crosswise in your jaw while you bite it every `biteInterval` (Shift = shake it: faster bites,
+  costs energy). Size bites = max(2, ceil(`bitesPerBody` x ratio^2)); strength = `ratioStrength` x ratio^1.5 + tier
+  gap x `strengthPerTier`. Held prey thrashes - yanks you around, slows you, shakes the view - and its escape meter (the GRIP
   bar under the fight bar) fills by strength (ratio + tier gap); each bite knocks it back. When it breaks free it
   bursts away wounded (hp stays down, `regrabTime` before you can seize it again) and strong animals lash out at you.
   Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
