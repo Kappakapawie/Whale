@@ -77,6 +77,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
   (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
   your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s.
+  The early prey (sardine, mackerel, squid, octopus) swims and flees SLOWER than you (flee 50-58 vs your 65), so the
+  first catches are easy; from the Humboldt squid on, prey outruns your swim and you hunt with sprints.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
   cooldowns meaningful and the sonar wave visibly travelling. Don't raise speeds without asking.
 - **Never get stuck on terrain.** Collision pushes bodies out of terrain (`World.resolveCircle`) and removes only

@@ -269,13 +269,13 @@ const CONFIG = {
     // plentiful, so going deeper means more and bigger prey (and more darkness, pressure and air risk).
     // The deep tiers reach down into the open ocean (to ~3500 m for the giant squid), so the deep water is never empty.
     { id: 'sardine',   name: 'Sardine',        shape: 'fish',      length: 14,  color: '#c9d6df', minSize: 1.0,      // 0.2 m (drawn bigger to read)
-      mass: 2,   ep: 1,   energy: 4,   depthMin: 20,   depthMax: 300,  count: 3, group: 6, speed: 40, fleeSpeed: 120, move: 'darter' },
+      mass: 2,   ep: 1,   energy: 4,   depthMin: 20,   depthMax: 300,  count: 3, group: 6, speed: 28, fleeSpeed: 52, move: 'darter' }, // early prey: slower than your swim (65)
     { id: 'mackerel',  name: 'Mackerel',       shape: 'fish',      length: 22,  color: '#7fa6a0', minSize: 1.0,      // 0.4 m (drawn bigger to read)
-      mass: 4,   ep: 2,   energy: 7,   depthMin: 60,   depthMax: 700,  count: 3, group: 4, speed: 45, fleeSpeed: 130, move: 'darter' },
+      mass: 4,   ep: 2,   energy: 7,   depthMin: 60,   depthMax: 700,  count: 3, group: 4, speed: 30, fleeSpeed: 56, move: 'darter' },
     { id: 'squid',     name: 'Squid',          shape: 'squid',     length: 30,  color: '#c7a27c', minSize: 1.15,     // 0.6 m
-      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 35, fleeSpeed: 120, move: 'jet' },
+      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 26, fleeSpeed: 58, move: 'jet' },
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
-      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 5, speed: 20, fleeSpeed: 90, scavenger: true, move: 'jet' },
+      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 5, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' },
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
       mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet' },
     { id: 'toothfish', name: 'Toothfish',      shape: 'fatfish',   length: 68,  color: '#8a7a55', minSize: 1.6,      // 1.8 m
