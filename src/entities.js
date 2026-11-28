@@ -199,7 +199,9 @@ class Whale {
     // Momentum (upgrade): swimming straight for a while gives a speed boost
     const MO = CONFIG.momentum, lv = Math.round(s.momentum || 0);
     this.momentumK = lv > 0 ? clamp(((this.straightT || 0) - MO.delays[Math.min(lv, MO.delays.length) - 1]) / MO.rampTime, 0, 1) : 0;
-    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1) * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
+    // the surface only slows you while you stay up there: diving down is never held back
+    const surfaceSlow = atSurface && iy <= 0 ? s.surfaceSpeedMult : 1;
+    const mult = (this.sprinting ? s.sprintMultiplier : 1) * surfaceSlow * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
                * (1 + MO.boost * this.momentumK);
     this.atSurface = atSurface;
 
@@ -755,7 +757,7 @@ class Ship {
     this.x = x; this.y = 0; this.dir = Math.random() < 0.5 ? -1 : 1;
     this.homeX = x;       // patrols around its home while it has no idea where you are
     this.offset = offset; // fan out from the predicted surfacing point so several ships cover more water
-    this.cool = 0; this.bob = rand(0, 10);
+    this.cool = rand(0, CONFIG.ship.harpoonCooldown); this.bob = rand(0, 10); // ships don't all fire in step
     this.hp = CONFIG.ship.hp; this.hitT = 0; this.sinking = false; this.sinkT = 0; this.tilt = 0;
     this.solid = makeSolid('human', [], this);
     this.update(0, null);
@@ -801,7 +803,7 @@ class Ship {
       const tx = w.x + w.vx * t, ty = w.y + w.vy * t;
       game.harpoons.push(new Harpoon(sx, sy, Math.atan2(ty - sy, tx - sx), v));
       game.sfx.harpoon(1 - Math.abs(w.x - this.x) / range);
-      this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat);
+      this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
     } else if (w.alive && this.cool <= 0 && w.y < c.surfaceShotDepth * w.size &&
                Math.abs(w.x - this.x) < lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)) {
       // Long-range lob over the water at a whale breathing at the surface.
@@ -817,7 +819,7 @@ class Ship {
         const h = new Harpoon(sx, sy, ang, v); h.life = c.lobLife;
         game.harpoons.push(h);
         game.sfx.harpoon(1 - Math.abs(w.x - this.x) / (lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)));
-        this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat);
+        this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
       }
     }
   }

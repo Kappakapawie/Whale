@@ -620,13 +620,14 @@ class Game {
     const id = this.speciesKey(owner), mythic = this.isMythic(owner), sub = owner instanceof Submarine;
     const n = (w.scans[id] || 0) + (count ? 1 : 0);
     w.scans[id] = n;
+    if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it (Echo Lock)`, 3, '#9fe8ff');
     if (count && n === M.scansForFull && !mythic && !sub) {
       const name = this.creatureName(owner);
       this.say(`Sonar image complete: ${name}`, 3, '#9fe8ff');
     }
     if (n < M.minScans && !sub) return; // (a submarine always shows its level-1 blob)
     // mythical creatures can never be fully learned: their image stays vague and a bit wrong, however often you ping them
-    const f = sub ? CONFIG.subs.echoLevel : Math.min(mythic ? M.mythicMaxF : 1, n / M.scansForFull);
+    const f = sub ? CONFIG.subs.echoLevel : Math.min(mythic ? M.mythicMaxF : 1, n / M.scansForModel); // image accuracy: fast
     const err = Math.max(1 - f, mythic ? M.mythicMinError : 0); // submarines: always a level-1 echo
     const len = owner.length || 110 * owner.scale;
     this.sonar.models.push({
@@ -639,7 +640,7 @@ class Game {
       vx: owner.vx || 0, vy: owner.vy || 0, // the heading at the hit: the snapshot keeps gliding along it (dead reckoning)
       pose: owner.v3 ? { yaw: owner.v3.yaw, roll: owner.v3.roll, phase: owner.v3.phase, amp: owner.v3.amp } : null, // 3D pose at the hit
       // Fully scanned: the sonar also reveals the path it is committed to for the next second.
-      path: f >= 1 ? owner.predictPath(Math.min(owner.planT, CONFIG.creatures.reactionTime)) : null,
+      path: !mythic && !sub && n >= M.scansForPath ? owner.predictPath(Math.min(owner.planT, CONFIG.creatures.reactionTime)) : null,
     });
   }
 

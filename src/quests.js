@@ -119,6 +119,9 @@ class Quests {
     const g = this.game, w = g.whale;
     this.list = this.list.filter(x => x !== q);
     this.completed++;
+    // a skill reward that isn't allowed any more (e.g. Echo Lock before Focus + Memory are maxed) becomes a point
+    const ru = q.reward.upgrade && CONFIG.upgrades.find(u => u.id === q.reward.upgrade);
+    if (ru && ru.requires && w.totalLevel(ru.id) >= w.upgradeCap(ru)) { q.reward = { points: 1, text: '+1 upgrade point' }; }
     if (q.reward.points) w.points += q.reward.points;
     else { w.bonusLevels[q.reward.upgrade] = (w.bonusLevels[q.reward.upgrade] || 0) + 1; w.recomputeStats(); }
     w.score += 25;

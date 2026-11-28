@@ -175,9 +175,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   midgame. Types: eat N of a species, eat N of tier T or higher, fully scan a species, dive to X m, swim X km,
   win a struggle, breach. Rewards are free stat levels (`whale.bonusLevels`, may exceed max by `bonusOverMax`) or
   an upgrade point. Shown in the top-right panel.
-- **Surfacing is risky.** Near the surface the whale moves at `surfaceSpeedMult` (30%) of its speed, and whalers can
+- **Surfacing is risky.** Near the surface the whale moves at `surfaceSpeedMult` (30%) of its speed (except when you
+  swim DOWN - diving is never held back), and whalers can
   lob harpoons over the water from long range at a surfaced whale (`ship.lobRange`).
 - **Orcas sprint** briefly (`orca.sprintMult`) when far from their ring slot, to get into a better position.
+- **Whalers fire out of step**: every ship's harpoon cooldown is jittered (`ship.cooldownJitter`) and starts random.
 - **Whalers escalate and track you.** From `humansAtSize` a heat value rises 0 -> 1 over `ship.heatRampTime`:
   more ships, faster, longer and more frequent harpoons. Ships sail to where they *predict* you will surface,
   from intel gathered when you spout, are spotted near the surface, or are heard clicking (`Game.reportWhale`,
@@ -200,7 +202,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`CONFIG.fishLife`).
 - **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
   glowing atolla jellies, dumbo octopuses, giant isopods and sixgill sharks live at ~2-4 km.
-- **Learning a species takes long** (`model.scansForFull` 200 clicks).
+- **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
+  (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
+  accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
+  takes `scansForFull` (200).
 - **Depth is a hard limit** (`Creature.keepDepth`, `CONFIG.depthKeep`): no prey or ambient animal is ever above its
   `depthMin` (or below `depthMax`) - not even fleeing, pushed or flung - and big animals (length >= `bigLength`) stay
   within a band (12% of their spawn depth, 120-280 m) of the depth they spawned at. Breathing whales and basking
@@ -270,7 +275,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
   (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). Echo Lock also needs Echo Focus AND Echo Memory fully
-  levelled first (`requiresFull`). The Evolve screen (surface only) offers THREE random
+  levelled first (`requiresFull`) - quests never offer it before that (and a stale reward turns into a point). The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
 - **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop

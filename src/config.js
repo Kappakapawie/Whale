@@ -162,7 +162,10 @@ const CONFIG = {
     // full3d: from this familiarity the hologram is the creature's 3D model in the pose it had when the sound hit.
     // mythicMaxF / mythicMinError: mythical creatures never get past a vague, slightly wrong image (no lock, no path).
     driftMax: 0, // 0 = echoes/holograms are still images of where the creature was; only an active Echo Lock follows it
-    model: { minScans: 6, scansForFull: 200, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
+    // scansForModel: the hologram's ACCURACY (size/angle/position, 3D at full3d of it) is learned by this many clicks;
+    // scansForPath: from here the snapshot also shows the committed path arrow; scansForFull: fully learned - no echo
+    // lines, Echo Lock, off-screen indicator. So there is a long stretch of an accurate but outdated 3D image + arrow.
+    model: { minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
@@ -470,7 +473,7 @@ const CONFIG = {
     speed: 35, maxSpeed: 115, patrolRange: 1500,
     heatRampTime: 300, maxShips: 3, fanOut: 500,
     harpoonRange: 650, maxHarpoonRange: 1000, harpoonDepth: 260,
-    harpoonCooldown: 4, minHarpoonCooldown: 1.8, harpoonSpeed: 450, harpoonDamage: 28,
+    harpoonCooldown: 4, minHarpoonCooldown: 1.8, cooldownJitter: 0.35, // each ship fires on its own rhythm (+-35%) harpoonSpeed: 450, harpoonDamage: 28,
     trackError: 1200, minTrackError: 120, maxLeadTime: 40,
     spotDepth: 150, spotRange: 1400, hydrophoneRange: 2500,
     // Long-range lobbed harpoons over the water at a whale at the surface.
