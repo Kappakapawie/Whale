@@ -69,7 +69,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   reacts instantly, and a sonar hit locks the current plan for that long (`Creature.lockPlan`). For fully scanned
   species (100%), the sonar also reveals that committed path as a dotted arrow from the nose
   (`Creature.predictPath`, `drawPath`). It is still a snapshot from the moment of the click.
-- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +4 per Echo Focus level): the nearest ones
+- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Lock and Echo
+  Memory can never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`): the nearest ones
   get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
   Terrain, plants and the kraken are not limited.
 - **Clicking is loud.** Every click can be heard by orcas within the click's `loudness` radius. Sonar must stay a

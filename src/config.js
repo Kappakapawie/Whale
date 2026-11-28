@@ -108,6 +108,8 @@ const CONFIG = {
   // Upgrades. Each level costs 1 upgrade point (points are scarce - see `points`). Quests also hand out free
   // levels ('bonus levels', up to quests.bonusOverMax beyond max). `cost` is unused now.
   // `mult` multiplies the stat per level, `add` adds per level. `stat` may be a list.
+  // `requires`: this upgrade can never have more levels (bought + quest bonus) than the named upgrade has.
+  // Echo Lock and Echo Memory are capped by Echo Focus.
   upgrades: [
     // Few but strong levels (max 3): points are scarce, so every level should be felt.
     { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 3, cost: 5 },
@@ -125,14 +127,14 @@ const CONFIG = {
     { id: 'crush',      name: 'Crushing Jaws',   desc: '+12% chance per bite to bite down hard (power bite opening)', stat: 'biteDown', add: 0.12, max: 3, cost: 6 },
     { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7 },
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5 },
-    { id: 'focus',      name: 'Echo Focus',      desc: '+4 creatures resolved per click', stat: 'sonarTargets', add: 4, max: 3, cost: 6 },
+    { id: 'focus',      name: 'Echo Focus',      desc: '+2 targets per click; caps Lock + Memory', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
     { id: 'rapid',      name: 'Rapid Clicks',    desc: '-15% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.85, max: 3, cost: 6 },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7 },
-    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a fully learned creature twice: its model follows it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6 },
+    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6, requires: 'focus' },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5 },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
     { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 3, cost: 6 },
-    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4 },
+    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus' },
   ],
 
   sonar: {

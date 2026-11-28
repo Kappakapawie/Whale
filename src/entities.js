@@ -134,9 +134,14 @@ class Whale {
     return unlocked;
   }
 
+  // levels of an upgrade, bought + quest bonus
+  totalLevel(id) { return (this.levels[id] || 0) + (this.bonusLevels[id] || 0); }
+  // how many levels (bought + bonus) an upgrade may have: an upgrade that `requires` another is capped by its level
+  upgradeCap(u) { return u.requires ? Math.min(u.max, this.totalLevel(u.requires)) : u.max; }
+  canBuy(u) { return (this.levels[u.id] || 0) < u.max && this.totalLevel(u.id) < this.upgradeCap(u); }
   buy(u) {
     const lv = this.levels[u.id] || 0;
-    if (lv >= u.max || this.points < 1) return false;
+    if (!this.canBuy(u) || this.points < 1) return false;
     this.points -= 1; this.levels[u.id] = lv + 1;
     this.recomputeStats();
     return true;

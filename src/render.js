@@ -879,7 +879,7 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
 }
 
 function canAffordAny(w) {
-  return w.points > 0 && CONFIG.upgrades.some(u => (w.levels[u.id] || 0) < u.max);
+  return w.points > 0 && CONFIG.upgrades.some(u => w.canBuy(u));
 }
 
 function drawHUD(ctx, game) {
@@ -1158,7 +1158,7 @@ function drawUpgradeMenu(ctx, game) {
     const c = Math.floor(i / rows), r = i % rows;
     const x = px + 20 + c * colW, y = py + 76 + r * rowH, rw = colW - 10, rh = rowH - 6;
     const lv = w.levels[it.id] || 0, bonus = w.bonusLevels[it.id] || 0;
-    const owned = lv >= it.max, afford = !owned && w.points >= 1;
+    const owned = lv >= it.max || (!it.requires && !w.canBuy(it)), locked = !owned && !w.canBuy(it), afford = !owned && !locked && w.points >= 1;
     const hover = mx > x && mx < x + rw && my > y && my < y + rh;
     ctx.fillStyle = hover && afford ? 'rgba(80,160,210,0.35)' : 'rgba(255,255,255,0.05)';
     ctx.fillRect(x, y, rw, rh);
@@ -1173,7 +1173,8 @@ function drawUpgradeMenu(ctx, game) {
     ctx.fillText(it.desc, x + 10, y + 27);
     ctx.textAlign = 'right'; ctx.font = 'bold 13px system-ui';
     ctx.fillStyle = owned ? '#8fd18f' : afford ? '#ffd166' : '#6f8294';
-    ctx.fillText(owned ? 'MAX' : '1 pt', x + rw - 10, y + 12);
+    if (locked) ctx.font = 'bold 11px system-ui';
+    ctx.fillText(owned ? 'MAX' : locked ? `needs Focus ${w.totalLevel(it.id) + 1}` : '1 pt', x + rw - 10, y + 12);
     ctx.textAlign = 'left';
     game.menuRects.push({ x, y, w: rw, h: rh, upgrade: it });
   });

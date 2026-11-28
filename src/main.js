@@ -1173,6 +1173,7 @@ class Game {
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));
     for (const u of U) w.levels[u.id] = 0;
     while (left > 0) for (const u of U) if (left > 0 && w.levels[u.id] < u.max) { w.levels[u.id]++; left--; }
+    for (const u of U) if (u.requires) w.levels[u.id] = Math.min(w.levels[u.id], w.levels[u.requires]); // Echo Focus caps them
     w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * CONFIG.diet.unlockAfter, 0);
     // kraken: reveal a matching share of its scan cells (complete at stage 5)
     const K = CONFIG.kraken, keys = [];
