@@ -32,9 +32,13 @@ function startGrab(game, p, need) {
   const label = need.struggle ? need.struggle.label : sp.hp ? 'fight' : need.strength > 0.6 ? 'it fights back' : 'grabbed';
   game.fight = { prey: p, t: 1, label };
   if (need.struggle && !p.announced) { game.say(`You seize a ${sp.name} — a ${need.struggle.label}!`, 2.5, '#ffd166'); p.announced = true; }
-  game.sfx.chomp();
+  game.sfx.chomp(biteLoudness(need.strength));
   return true;
 }
+
+// how hard a bite on prey of this strength feels: 0 for easy prey (soft gulp, no shake) .. 1 for the strongest
+function biteLoudness(strength) { const E = CONFIG.grab.easyStrength; return clamp((strength - E) / (CONFIG.grab.maxStrength - E), 0, 1); }
+function addShake(game, k) { if (k > 0) game.shake = Math.max(game.shake || 0, CONFIG.grab.shake * k); }
 
 function releaseGrab(game) {
   const g = game.grab;
@@ -62,7 +66,7 @@ function updateGrab(game, dt) {
     g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
     const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
     w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
-    game.shake = Math.max(game.shake || 0, G.shake * Math.min(1, g.strength * 0.6));
+    addShake(game, biteLoudness(g.strength) * 0.6);
   }
   const k = Math.exp(-G.drag * Math.min(1.5, g.ratio) * dt);
   w.vx *= k; w.vy *= k;
@@ -93,8 +97,8 @@ function biteGrabbed(game, g) {
   const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
   p.hp -= w.stats.bite;
   g.escape = Math.max(0, g.escape - G.biteKnock);
-  game.sfx.chomp();
-  game.shake = Math.max(game.shake || 0, G.shake * (0.5 + 0.3 * Math.min(2, g.ratio * 2)));
+  const k = biteLoudness(g.strength);
+  game.sfx.chomp(0.3 + 0.7 * k); addShake(game, k);
   game.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
   game.spawnGore(p.x + rand(-1, 1) * p.radius * 0.3, p.y + rand(-1, 1) * p.radius * 0.3, p.radius * G.bloodPerBite,
                  game.echoClass(p.solid), w.vx * 0.5 + rand(-30, 30), w.vy * 0.5 + rand(-30, 30), true);
@@ -106,7 +110,7 @@ function biteGrabbed(game, g) {
   }
   if (p.hp > 0 || !w.alive) { if (p.hp > 0) game.localEcho(p); return !w.alive; }
   releaseGrab(game);
-  game.finishPrey(p, !!g.struggle);
+  game.finishPrey(p, !!g.struggle, g.strength);
   return true;
 }
 
@@ -120,7 +124,7 @@ function breakFree(game, g) {
   game.spawnGore(p.x, p.y, p.radius * 0.6, game.echoClass(p.solid), p.vx * 0.2, p.vy * 0.2, true);
   game.localEcho(p);
   game.popup(p.x, p.y - p.radius - 20, 'BROKE FREE!', '#ffd166');
-  game.shake = Math.max(game.shake || 0, G.shake * 1.2);
+  addShake(game, 0.4 + 0.6 * biteLoudness(g.strength));
   if (g.strength >= G.fightBackAt) { // a strong animal lashes out as it tears loose
     w.damage(G.breakDamage * g.strength * w.stats.maxHealth, `Mauled by a ${sp.name.toLowerCase()} tearing loose.`, game);
     game.popup(w.head.x, w.head.y - 50 * w.size, 'IT LASHES OUT', '#ffb0b0');

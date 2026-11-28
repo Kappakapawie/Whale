@@ -803,7 +803,7 @@ class Game {
         biteGrabbed(this, this.grab); // the first bite as you seize it
         continue;
       }
-      this.finishPrey(p, false);
+      this.finishPrey(p, false, need.strength); // gulped whole: quiet
     }
     this.prey = this.prey.filter(p => !p.dead);
     // human swimmers: edible, but every one raises your wanted level
@@ -830,11 +830,11 @@ class Game {
   }
 
   // The prey dies in your jaws. Pure predators (hunters) are killed but never eaten.
-  finishPrey(p, struggle) {
-    const w = this.whale, sp = p.sp;
-    p.dead = true; p.held = false; this.sfx.chomp();
+  finishPrey(p, struggle, strength = 0) {
+    const w = this.whale, sp = p.sp, k = biteLoudness(strength); // easy prey: a soft gulp, no shake
+    p.dead = true; p.held = false; this.sfx.chomp(k);
     this.spawnGore(p.x, p.y, p.radius, this.echoClass(p.solid), p.vx, p.vy);
-    this.shake = Math.max(this.shake || 0, CONFIG.grab.shake);
+    addShake(this, k);
     if (sp.hunter) { // a predator: you tear it apart, but it is not food
       this.gainAdapt('predator');
       this.quests.onFightWon();

@@ -71,7 +71,8 @@ class Sfx {
     const f = kind === 'prey' ? 4200 : kind === 'predator' ? 1200 : 2400;
     this.noise(0.02, 0.002, f, 3, 0.15 + 0.5 * strength, delay, 'bandpass', 'sonar');
   }
-  chomp() { this.tone(220, 80, 0.15, 0.35, 'triangle'); }
+  // k: how big the bite is (0 = a soft little gulp of easy prey, 1 = a full chomp)
+  chomp(k = 1) { k = clamp(k, 0, 1); this.tone(lerp(320, 220, k), 80, lerp(0.08, 0.15, k), lerp(0.08, 0.35, k), 'triangle'); }
   // Taking damage: a soft, muffled underwater bump (sine + low rumble), not a harsh buzz.
   hurt() {
     this.tone(130, 62, 0.32, 0.22, 'sine', 0, 'danger', 0.015);

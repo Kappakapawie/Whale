@@ -214,7 +214,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   bar under the fight bar) fills by strength (ratio + tier gap); each bite knocks it back. When it breaks free it
   bursts away wounded (hp stays down, `regrabTime` before you can seize it again) and strong animals lash out at you.
   Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
-  Only one animal in your jaws at a time.
+  Only one animal in your jaws at a time. Feedback scales with the prey's strength (`biteLoudness`): easy prey
+  (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
   so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
 - **Dead fish** (`Carcass` in fauna.js, `CONFIG.carcass`). Carcasses of random species (up to 3 tiers above your

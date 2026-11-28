@@ -192,7 +192,10 @@ const CONFIG = {
   grab: { swallowRatio: 0.16, bitesPerBody: 6, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
           escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 1.4, strengthPerTier: 0.75, maxStrength: 3,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
-          jerk: 70, drag: 0.6, shake: 7, shakeDecay: 9, bloodPerBite: 0.45 },
+          jerk: 70, drag: 0.6, shake: 3, shakeDecay: 9, bloodPerBite: 0.45,
+          // easy prey (strength below easyStrength) makes no screen shake and only a soft gulp; above it, shake and
+          // bite sound grow with the prey's strength
+          easyStrength: 0.5 },
 
   // Dead fish: carcasses of random species drift down and settle on the seabed. You (and scavengers: octopus,
   // toothfish, sleeper sharks, crabs) can eat them regardless of tier - dead animals don't fight back.
