@@ -198,8 +198,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
   glowing atolla jellies, dumbo octopuses, giant isopods and sixgill sharks live at ~2-4 km.
 - **Learning a species takes long** (`model.scansForFull` 200 clicks).
-- **Prey keeps to its depth band** (`Prey.update`): a fish above `depthMin` (or below `depthMax`) is pushed back
-  harder the further out it is and its committed plan is turned back, so deep fish never surface even when fleeing.
+- **Depth is a hard limit** (`Creature.keepDepth`, `CONFIG.depthKeep`): no prey or ambient animal is ever above its
+  `depthMin` (or below `depthMax`) - not even fleeing, pushed or flung - and big animals (length >= `bigLength`) stay
+  within a band (12% of their spawn depth, 120-280 m) of the depth they spawned at. Breathing whales and basking
+  sunfish are exempt (they come up on purpose).
 - **Deeper = more and bigger prey.** Species depth bands step down with tier (gameplay over realism) and deep tiers
   have higher counts. The deep tiers reach down into the open ocean (the giant squid to ~3500 m), so there is always
   prey below 2000 m. Keep this progression when adding species.

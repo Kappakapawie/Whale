@@ -97,6 +97,7 @@ class Fauna extends Creature {
     if (this.y > d.depthMax) this.vy -= 30 * dt;
     this.avoidTerrain(dt, game, clamp(100 + this.length * 0.3, 100, 400));
     this.integrate(dt, game, this.bodyRadius());
+    if (!d.breathes && !d.basks) this.keepDepth(d.depthMin, d.depthMax); // (breathing whales and basking sunfish come up on purpose)
     if (d.drift) { this.angle = -Math.PI / 2 + Math.sin(t * 1.3 + this.phase) * 0.15; this.updatePoly(); } // jellies: bell up
   }
 }

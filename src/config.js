@@ -38,6 +38,9 @@ const CONFIG = {
   },
   population: { pods: 2, ships: 1, checkInterval: 1, groupSpread: 130 }, // groupSpread: how loose schools are
   // Free swimmers keep this much water between themselves and terrain (nearFloor species are exempt).
+  // Depth discipline: nothing ever rises above its depthMin (a hard limit), and big animals (length >= bigLength) keep
+  // within homeBand x their spawn depth (homeBandMin..homeBandMax units) of where they spawned (Creature.keepDepth).
+  depthKeep: { bigLength: 100, homeBand: 0.12, homeBandMin: 300, homeBandMax: 700 }, // band in units (700 = 280 m)
   terrainAvoid: { minMargin: 140, perLength: 0.5, maxMargin: 320, push: 180, waypointClearance: 250 },
   // Meal director: there is always something to hunt. If no edible prey worth >= minWorth has been within
   // huntRange (x size) for graceTime seconds, a random unlocked species (not necessarily the best one) is

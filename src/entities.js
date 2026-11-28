@@ -421,6 +421,18 @@ class Creature {
     }
     this.updatePoly();
   }
+  // Hard depth limits: never above depthMin (or below depthMax), and big animals stay near the depth they spawned at.
+  keepDepth(dMin, dMax) {
+    const K = CONFIG.depthKeep;
+    if (this.homeY === undefined) this.homeY = this.y;
+    let lo = dMin, hi = dMax;
+    if ((this.length || 100 * this.scale) >= K.bigLength) {
+      const band = clamp(this.homeY * K.homeBand, K.homeBandMin, K.homeBandMax);
+      lo = Math.max(lo, this.homeY - band); hi = Math.min(hi, this.homeY + band);
+    }
+    if (this.y < lo) { this.y = lo; if (this.vy < 0) this.vy = 0; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; this.updatePoly(); }
+    else if (this.y > hi && hi > lo) { this.y = hi; if (this.vy > 0) this.vy = 0; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; this.updatePoly(); }
+  }
   updatePoly() {
     this.poly = transformShape(SHAPES[this.shapeName], this.x, this.y, this.angle, this.scale);
     this.solid.poly = this.poly;
@@ -587,6 +599,7 @@ class Prey extends Creature {
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }
     this.integrate(dt, game, this.bodyRadius());
+    if (!sp.nearFloor) this.keepDepth(sp.depthMin, sp.depthMax); // big deep fish never come up
     preyPostMove(this, dt);
   }
 
