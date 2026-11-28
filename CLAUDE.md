@@ -207,8 +207,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Stealth.** Prey that could notice you rolls `Whale.detectChance()`: always in light; in the dark Quiet Clicks
   can make you go unnoticed. Sprinting always gets you noticed. Quiet Clicks also shrink the distance at which prey
   notices you at all (`stealth.quietNotice`: ~0.6x at level 3), so you can creep closer.
-- **Swordfish are the hardest catch** - even faster than tuna (`fleeSpeed` 340), skittish too, and they turn all the
-  time: zigzags while cruising, constant sharp swerves when fleeing (move `sword`).
+- **Swordfish are an ambush catch**: their flee speed follows YOUR sprint (`fleeVsSprint` 0.9 x your current sprint
+  speed, set every frame in `Game.update`), so they always outswim your swim and a sprint only just catches them -
+  ambush one while it cruises slowly (`speed` 28). Skittish, and they turn all the time: zigzags while cruising,
+  sharp swerves when fleeing (move `sword`).
 - **Tuna are skittish sprinters** (species `skittish`): they flee far faster than you can sprint (`fleeSpeed` 280),
   so only an ambush catches one - but they only run `skittish.run` s, then calm down and ignore you for
   `skittish.calm` s, so you stalk them again instead of chasing forever. (An intended exception to "prey flee speeds
@@ -284,11 +286,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   bursts away wounded (hp stays down, `regrabTime` before you can seize it again) and strong animals lash out at you.
   Prey with an attack keeps biting you while held. Each bite tears blood loose and lights the prey up (local echo).
   Only one animal in your jaws at a time.
-  **Real fights (strength >= `grab.thrashMin`) are in slow motion** (`timeScale`, `fightTimeScale` in life.js, eased in
-  `Game.tick`): every `thrashEvery` s the prey yanks toward one of 8 directions (an arrow + a closing arc shows it,
-  `thrashWindow` s). Press the movement key(s) that way to HOLD on; miss it and you let go (`letGo`): it speeds away
-  with a boost (`releaseBoost`, `boostT`) - or, if it is stronger than you (strength >= `turnOnAt`), it turns around,
-  throws you off and attacks you for `turnChase` s (`Prey.ragingT`). Feedback scales with the prey's strength (`biteLoudness`): easy prey
+  **Prey too big to swallow puts up a real fight**: bites = max(`minBites`, ceil(`bitesPerBody` x ratio^`bitesExp`))
+  (a prey half your length takes ~3 s), and every bite you land also costs you `biteHurt` x ratio of max health (from
+  ratio `biteHurtFrom`) - the Crushing Bite power bites are the way to shorten it. (A slow-motion "follow the thrash
+  arrow" mechanic was tried and removed at the user's request - don't bring it back.) Feedback scales with the prey's strength (`biteLoudness`): easy prey
   (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Distance, Momentum), Blubber (Healing, Thick Skin), Big
@@ -307,6 +308,16 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
+- **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
+  you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
+  way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.
+- **Sea mines** (`CONFIG.mines`, `buildMines`/`updateMines`/`drawMine`/`drawMineLights` in life.js, `world.mines`):
+  rare minefields (never near the start) of spiked mines chained to the seabed at different heights. Touching one
+  blows it up for 80% of your max health NO MATTER WHAT (no Thick Skin, ignores invulnerability) and knocks you away.
+  They echo orange (`hazard`) and blink a faint red light in the dark - you really have to avoid them.
+- **Pilot fish** (`CONFIG.pilots`, `updatePilots`/`drawPilots` in life.js): most big animals (length >= `minHost`:
+  manta, sleeper shark, oarfish, giant squid, whales, sunfish...) have a crowd of small striped fish streaming along
+  their flank, following every turn with a little lag. Ambient only - not food, not sonar solids.
 - **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
   in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),

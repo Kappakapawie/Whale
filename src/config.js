@@ -243,22 +243,32 @@ const CONFIG = {
           // the opening is a ring that shrinks to nothing over openingTime: press while it is inside the sweet spot
           // (sweetSpot of its start size) for the full power bite; earlier gives earlyMult of it; at zero it's gone
           sweetSpot: 0.3, earlyMult: 0.4, powerBite: 4, missPenalty: 0.2,
-          swallowRatio: 0.34, bitesPerBody: 12, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
-          escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
+          swallowRatio: 0.34, bitesPerBody: 18, bitesExp: 1.2, minBites: 3, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
+          escapeRate: 0.3, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
           jerk: 70, drag: 0.6, shake: 3, shakeDecay: 9, bloodPerBite: 0.45,
           // easy prey (strength below easyStrength) makes no screen shake and only a soft gulp; above it, shake and
           // bite sound grow with the prey's strength
           easyStrength: 0.5,
-          // THRASHES (real fights only, strength >= thrashMin): time slows down (timeScale, eased in over slowEase s)
-          // and every thrashEvery s the prey yanks toward one of 8 directions (an arrow shows it). Press the movement
-          // key(s) that way within thrashWindow s (game time) to hold on (escape -thrashHoldKnock). Miss it and you
-          // let go: it speeds away (x releaseBoost of its flee speed) - or, if it is stronger than you
-          // (strength >= turnOnAt), it turns around and attacks you (turnDamage x strength of max health, then chases
-          // you for turnChase s).
-          thrashMin: 0.8, timeScale: 0.45, slowEase: 0.35, thrashEvery: [1.1, 2.0], thrashWindow: 0.75, thrashAngle: 0.5,
-          thrashHoldKnock: 0.1, thrashYank: 110, releaseBoost: 2.6, releaseFlee: 4, turnOnAt: 1.3, turnDamage: 0.05,
-          turnChase: 3, turnSpeed: 0.7 },
+          // prey too big to swallow fights harder: bites = max(minBites, ceil(bitesPerBody x ratio^bitesExp)), and each of
+          // your bites ALSO costs you biteHurt x ratio of max health (from ratio biteHurtFrom)
+          biteHurt: 0.018, biteHurtFrom: 0.3 },
+
+  // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
+  // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.
+  lastChance: { cooldown: 120, health: 0.15, invuln: 2.5, speed: 420, threatRange: 1600, air: 0.4, energy: 0.3 },
+
+  // Sea mines (life.js buildMines/updateMines/drawMine): rare minefields (`chance` per chunk, never within
+  // minDistFromStart of the start) of `count` mines tethered to the seabed by chains at `height` above it. Touching
+  // or biting one blows it up: `damage` (80%) of your max health, no matter your upgrades (no Thick Skin, no
+  // invulnerability). They echo orange (hazard) on sonar and blink a faint red light (`blink` s) in the dark.
+  mines: { chance: 0.09, minDistFromStart: 5000, count: [3, 7], spread: 700, height: [120, 900], radius: 22, surfaceGap: 60,
+           damage: 0.8, blast: 160, knock: 380, blink: 2.2, light: 0.55 },
+
+  // Pilot fish (life.js updatePilots/drawPilots): little striped fish that live with big animals (length >= minHost;
+  // not mythical) and swim with them in a loose stream along their flank (`chance` that a host has a crowd of `count`).
+  // Ambient only: not food, not sonar solids.
+  pilots: { minHost: 110, chance: 0.75, count: [5, 12], size: [15, 23], speed: 1.6, side: 0.32, wave: 0.12, colors: ['#9fb8cc', '#c7d4dc', '#7f98a8'] },
 
   // Dead fish: carcasses of random species drift down and settle on the seabed. You (and scavengers: octopus,
   // toothfish, sleeper sharks, crabs) can eat them regardless of tier - dead animals don't fight back.
@@ -289,7 +299,7 @@ const CONFIG = {
     darter: { zig: [0.35, 0.8], zigAngle: 1.1, fleeTurn: 7, turnK: 12 },
     jet:    { period: [1.1, 2.0], impulse: 1.6, startle: 2.6, glide: 0.9, inkCooldown: 9, inkSize: 1.4, turnK: 6 },
     burst:  { every: [0.8, 1.6], impulse: 1.3, swerve: 0.7, turnK: 9 },
-    sword:  { every: [0.25, 0.55], impulse: 1.45, swerve: 1.3, turnK: 14, cruiseZig: [0.8, 1.6], cruiseAngle: 0.9 }, // swordfish: turns all the time
+    sword:  { every: [0.25, 0.55], impulse: 1.12, swerve: 1.3, turnK: 14, cruiseZig: [0.8, 1.6], cruiseAngle: 0.9 }, // swordfish: turns all the time
     glide:  { turnMult: 0.4, turnK: 2.2 },
     stalk:  { weave: 0.5, weaveSpeed: 0.6, impulse: 1.5, lungeRange: 260, turnK: 4 },
     oarfish:{ turnK: 3 },
@@ -330,9 +340,11 @@ const CONFIG = {
       mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 280, move: 'burst',
       skittish: { run: 2.5, calm: 6 } },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
-      // swordfish: even harder than tuna - faster (fleeSpeed 340), skittish too, and it zigzags constantly ('sword' move)
-      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 70, fleeSpeed: 340, move: 'sword',
-      skittish: { run: 2.2, calm: 7 } },
+      // swordfish: always quicker than your SWIM - its flee speed follows YOUR sprint speed (fleeVsSprint x it, set every
+      // frame in Game.update), just slow enough that a sprint can catch it. It cruises slowly, so ambush it then.
+      // Skittish, and it zigzags constantly ('sword' move)
+      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 28, fleeSpeed: 180, fleeVsSprint: 0.9, move: 'sword',
+      skittish: { run: 3, calm: 7 } },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
       mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m

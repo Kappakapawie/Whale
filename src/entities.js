@@ -363,6 +363,7 @@ class Whale {
     }
     this.health -= amount;
     this.lastDamage = reason;
+    if (this.health <= 0 && game && lastChance(game, this)) return; // the first death in a while: booted away from danger instead (life.js)
     if (this.health <= 0) { this.health = 0; this.alive = false; }
   }
 }
@@ -547,23 +548,13 @@ class Prey extends Creature {
     }
     const a = sp.attack;
     // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
-    // a prey you let go of in a fight that is stronger than you turns around and attacks you (life.js letGo)
-    this.ragingT = (this.ragingT || 0) - dt; this.boostT = (this.boostT || 0) - dt;
-    const raging = this.ragingT > 0 && w.alive;
-    const attacking = raging || (a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length);
-    if (attacking && !raging) {
+    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length;
+    if (attacking) {
       this.chaseT += dt;
       if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
 
-    if (raging) {
-      this.steer(w.x, w.y, sp.fleeSpeed * CONFIG.grab.turnSpeed, dt, 4);
-      if (this.attackT <= 0 && this.touches(w)) {
-        w.damage(this.rageDamage || 10, `Killed by a ${sp.name.toLowerCase()} you let go of.`, game);
-        game.flash = Math.max(game.flash, 0.5); game.sfx.hurt();
-        this.attackT = 1.2;
-      }
-    } else if (attacking) {
+    if (attacking) {
       this.steer(w.x, w.y, a.chaseSpeed, dt, 2);
       if (this.attackT <= 0 && this.touches(w)) {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
@@ -583,7 +574,7 @@ class Prey extends Creature {
         this.stamina -= dt / ST.endurance;
         if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
       }
-      const fleeSpeed = (this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed) * (this.boostT > 0 ? CONFIG.grab.releaseBoost : 1); // boost: you let it go
+      const fleeSpeed = (this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed);
       preyFleeSteer(this, w, fleeSpeed, dt); // darters flash-turn (life.js)
     } else if (this.luredBy && followLure(this, dt, sp.speed)) {
       // drawn toward an anglerfish's light

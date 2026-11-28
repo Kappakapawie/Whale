@@ -165,6 +165,7 @@ function drawGame(game) {
   drawReefFish(ctx, game, inView); // behind the coral, so they can hide in it
   drawDecor(ctx, game.world.decor, x0, x1, t);
   drawFaunaBodies(ctx, game, inView);
+  drawPilots(ctx, game, inView); // little fish streaming along the big ones
   for (const o of game.orcas) {
     if (!inView(o.solid, 20)) continue;
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, o, t, { color: '#16181c' })) continue;
@@ -278,23 +279,10 @@ function drawGame(game) {
     ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1 * px, R0 * k), 0, TAU); ctx.stroke();
     ctx.restore();
   }
-  if (game.grab && game.grab.thrash) { // the thrash: an arrow shows where it yanks - follow it with the movement keys
-    const p = game.grab.prey, th = game.grab.thrash, k = clamp(th.t / CONFIG.grab.thrashWindow, 0, 1);
-    const c = Math.cos(th.a), s2 = Math.sin(th.a), r0 = p.length * 0.5 + 40 * px, r1 = r0 + 90 * px;
-    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
-    ctx.strokeStyle = `rgba(255,${(150 + 90 * k) | 0},120,${0.5 + 0.5 * k})`; ctx.lineWidth = 6 * px;
-    ctx.beginPath(); ctx.moveTo(p.x + c * r0, p.y + s2 * r0); ctx.lineTo(p.x + c * r1, p.y + s2 * r1); ctx.stroke();
-    const hx = p.x + c * (r1 + 14 * px), hy = p.y + s2 * (r1 + 14 * px);
-    ctx.fillStyle = ctx.strokeStyle; ctx.beginPath();
-    ctx.moveTo(hx, hy); ctx.lineTo(hx - c * 26 * px - s2 * 16 * px, hy - s2 * 26 * px + c * 16 * px);
-    ctx.lineTo(hx - c * 26 * px + s2 * 16 * px, hy - s2 * 26 * px - c * 16 * px); ctx.fill();
-    ctx.lineWidth = 3 * px; ctx.strokeStyle = 'rgba(255,240,210,0.6)'; // the time left to react
-    ctx.beginPath(); ctx.arc(p.x, p.y, r0 - 12 * px, th.a - Math.PI * k, th.a + Math.PI * k); ctx.stroke();
-    ctx.restore();
-  }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
+  drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
@@ -1070,7 +1058,7 @@ function drawHUD(ctx, game) {
         ctx.fillStyle = HUD.track; ctx.fillRect(bx, by + 10, bw, 3);
         ctx.fillStyle = gp < 0.3 ? HUD.warn : HUD.cyan; ctx.fillRect(bx + bw * (1 - gp) / 2, by + 10, bw * gp, 3);
         ctx.textAlign = 'center'; hudFont(ctx, 10, true); ctx.fillStyle = HUD.label;
-        ctx.fillText((game.grab.fightK ? 'STEER WITH THE THRASH ARROW TO HOLD ON · ' : '') + (game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT'), W / 2, by + 24);
+        ctx.fillText((game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT'), W / 2, by + 24);
         if (game.fight.open) { // an opening: it tires for a moment
           const pulse = 0.7 + 0.3 * Math.sin(game.time * 30);
           ctx.font = `bold 26px ${HUD.sans}`; ctx.fillStyle = `rgba(255,209,102,${pulse.toFixed(3)})`;

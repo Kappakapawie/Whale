@@ -1132,6 +1132,8 @@ class Game {
     const w = this.whale;
     const sizeBefore = w.size;
     const prevY = w.y;
+    // prey whose flee speed follows yours (swordfish: just below your sprint, always above your swim)
+    for (const sp of CONFIG.species) if (sp.fleeVsSprint) sp.fleeSpeed = w.stats.maxSpeed * w.stats.sprintMultiplier * sp.fleeVsSprint;
     w.update(dt, this, this.input);
     updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);
@@ -1155,7 +1157,7 @@ class Game {
     if (this.kraken) this.kraken.update(dt, this);
     for (const f of this.fauna) f.update(dt, this);
     if (this.fauna.some(f => f.dead)) this.fauna = this.fauna.filter(f => !f.dead); // eaten by an anglerfish
-    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt);
+    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);
@@ -1286,7 +1288,7 @@ class Game {
   }
 
   tick(dt) {
-    if (this.state === 'playing') this.update(dt * fightTimeScale(this, dt)); // slow motion while fighting prey in your jaws
+    if (this.state === 'playing') this.update(dt);
     else if (this.state === 'title' || this.state === 'dead' || this.state === 'won') { this.time += dt; this.sonar.update(dt, this.time); }
     drawGame(this);
   }

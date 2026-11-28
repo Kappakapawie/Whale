@@ -154,10 +154,10 @@ class World {
       if (k < c0 - 1 || k > c1 + 1) { this.chunks.delete(k); changed = true; }
     }
     if (changed) {
-      this.solids = []; this.rocks = []; this.cables = []; this.decor = []; this.reefs = []; this.floraSolids = []; this.toxic = [];
+      this.solids = []; this.rocks = []; this.cables = []; this.decor = []; this.reefs = []; this.floraSolids = []; this.toxic = []; this.mines = [];
       for (const ch of this.chunks.values()) {
         this.solids.push(ch.floor, ...ch.rocks); this.rocks.push(...ch.rocks); this.cables.push(...ch.cables); this.decor.push(...ch.decor);
-        this.reefs.push(...(ch.decor.reefs || [])); this.toxic.push(...(ch.decor.toxic || []));
+        this.reefs.push(...(ch.decor.reefs || [])); this.toxic.push(...(ch.decor.toxic || [])); this.mines.push(...(ch.decor.mines || []));
         for (const d of ch.decor) if (d.solids) this.floraSolids.push(...d.solids);
       }
     }

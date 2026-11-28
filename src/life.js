@@ -15,7 +15,7 @@ function grabNeed(game, p) {
   const gap = struggle ? struggle.gap : 0;
   const strength = Math.min(G.maxStrength, G.ratioStrength * Math.pow(ratio, 1.5) + gap * G.strengthPerTier);
   const mode = !sp.final && ratio >= G.bootRatio ? 'boot' : ratio <= G.instantRatio && !sp.hp ? 'instant' : 'grab';
-  const bites = mode === 'instant' ? 1 : Math.max(2, Math.ceil(G.bitesPerBody * ratio * ratio));
+  const bites = mode === 'instant' ? 1 : Math.max(G.minBites, Math.ceil(G.bitesPerBody * Math.pow(ratio, G.bitesExp)));
   return { mode, bites, ratio, strength, struggle };
 }
 
@@ -68,7 +68,6 @@ function startGrab(game, p, need) {
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
                 missT: 0, prevPress: game.input.beamHeld,
-                thrash: null, thrashT: rand(0.6, 1.1), fightK: need.strength >= G.thrashMin, // real fight: thrash prompts + slow motion
                 ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
   const label = need.ratio > 0.85 ? 'a real struggle' : need.strength > 1 ? 'it fights back' : need.struggle ? need.struggle.label : 'grabbed';
   game.fight = { prey: p, t: 1, label };
@@ -111,30 +110,9 @@ function updateGrab(game, dt) {
       else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
     }
   }
-  // a real fight: it THRASHES toward one of 8 directions - follow it with the movement keys or you let go
-  if (g.fightK) {
-    if (!g.thrash) {
-      g.thrashT -= dt;
-      if (g.thrashT <= 0 && g.openT <= 0) {
-        const a = Math.floor(Math.random() * 8) * Math.PI / 4;
-        g.thrash = { a, t: G.thrashWindow };
-        const j = G.thrashYank * Math.sqrt(w.size) * (0.6 + 0.4 * g.strength);
-        w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
-        addShake(game, biteLoudness(g.strength) * 0.7);
-      }
-    } else {
-      g.thrash.t -= dt;
-      const ix = (game.input.right ? 1 : 0) - (game.input.left ? 1 : 0), iy = (game.input.down ? 1 : 0) - (game.input.up ? 1 : 0);
-      if ((ix || iy) && Math.abs(angleDiff(Math.atan2(iy, ix), g.thrash.a)) < G.thrashAngle) { // you went with it: you hold on
-        g.escape = Math.max(0, g.escape - G.thrashHoldKnock);
-        game.popup(p.x, p.y - p.radius - 14, 'HOLD!', '#bfffd0');
-        g.thrash = null; g.thrashT = rand(G.thrashEvery[0], G.thrashEvery[1]) / (0.7 + 0.3 * Math.min(2, g.strength));
-      } else if (g.thrash.t <= 0) { letGo(game, g); return; }
-    }
-  }
   // it thrashes: yanks you around and slows you down (not while it is tired)
   g.jerkT -= dt;
-  if (!g.fightK && g.jerkT <= 0 && g.openT <= 0) {
+  if (g.jerkT <= 0 && g.openT <= 0) {
     g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
     const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
     w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
@@ -188,6 +166,10 @@ function biteGrabbed(game, g) {
   game.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
   game.spawnGore(p.x + rand(-1, 1) * p.radius * 0.3, p.y + rand(-1, 1) * p.radius * 0.3, p.radius * G.bloodPerBite,
                  game.echoClass(p.solid), w.vx * 0.5 + rand(-30, 30), w.vy * 0.5 + rand(-30, 30), true);
+  if (g.ratio > G.biteHurtFrom) { // big prey fights back hard: every bite costs you health too
+    const hurt = G.biteHurt * g.ratio * w.stats.maxHealth * w.stats.damageTaken;
+    w.damage(hurt, `Torn up fighting a ${sp.name.toLowerCase()}.`, game, true);
+  }
   if (g.struggle) {
     const hurt = g.struggle.damage * w.stats.maxHealth * w.stats.damageTaken;
     w.damage(hurt, `Died fighting a ${sp.name.toLowerCase()}.`, game, true);
@@ -198,35 +180,6 @@ function biteGrabbed(game, g) {
   releaseGrab(game);
   game.finishPrey(p, !!g.struggle, g.strength);
   return true;
-}
-
-// You missed a thrash and let go: it speeds away with a boost - or, if it is stronger than you, it turns on you.
-function letGo(game, g) {
-  const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab, a = g.thrash ? g.thrash.a : rand(0, TAU);
-  releaseGrab(game);
-  p.regrabT = G.regrabTime; p.planT = 0;
-  game.localEcho(p);
-  if (g.strength >= G.turnOnAt) {
-    p.ragingT = G.turnChase; p.fleeT = 0; p.attackT = 0.6;
-    p.rageDamage = G.turnDamage * g.strength * w.stats.maxHealth;
-    throwOff(game, p.x, p.y, G.turnDamage * g.strength, g.ratio, `Mauled by a ${sp.name.toLowerCase()} that turned on you.`);
-    game.popup(p.x, p.y - p.radius - 24, 'IT TURNS ON YOU', '#ffb0b0');
-    game.fight = { prey: p, t: 2.5, label: 'it turns on you' };
-    return;
-  }
-  p.fleeT = G.releaseFlee; p.boostT = G.releaseFlee * 0.5; p.stamina = 1; p.exhausted = false;
-  const v = (sp.fleeSpeed || 60) * G.releaseBoost;
-  p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v; p.angle = a; p.updatePoly();
-  game.popup(p.x, p.y - p.radius - 20, 'YOU LET GO', '#ffd166');
-  game.fight = { prey: p, t: 2, label: 'let go' };
-}
-
-// slow motion while you fight something in your jaws (CONFIG.grab.timeScale)
-function fightTimeScale(game, realDt) {
-  const G = CONFIG.grab, want = game.grab && game.grab.fightK && game.state === 'playing' ? G.timeScale : 1;
-  game.timeScale = lerp(game.timeScale || 1, want, Math.min(1, realDt / G.slowEase));
-  if (Math.abs(game.timeScale - want) < 0.01) game.timeScale = want;
-  return game.timeScale;
 }
 
 function breakFree(game, g) {
@@ -1041,4 +994,153 @@ function radFishUpdate(f, dt, game) {
   }
   f.avoidTerrain(dt, game, 60);
   f.integrate(dt, game, f.bodyRadius());
+}
+
+// ================================================================ last chance
+// A blow that would kill you instead boots you away from the danger - once every CONFIG.lastChance.cooldown s.
+function lastChance(game, w) {
+  const L = CONFIG.lastChance, s = w.stats;
+  if (game.time - (w.lastChanceT ?? -1e9) < L.cooldown) return false;
+  w.lastChanceT = game.time;
+  w.health = s.maxHealth * L.health; w.invuln = L.invuln;
+  w.oxygen = Math.max(w.oxygen, s.maxOxygen * L.air); w.energy = Math.max(w.energy, s.maxEnergy * L.energy); w.poisonT = 0;
+  releaseGrab(game);
+  // away from the nearest danger (or back the way you came)
+  const R = L.threatRange * w.size;
+  let tx = null, ty = null, best = R;
+  const consider = (x, y) => { const d = dist(x, y, w.x, w.y); if (d < best) { best = d; tx = x; ty = y; } };
+  for (const o of game.orcas) consider(o.x, o.y);
+  for (const p of game.prey) if (p.sp.attack || p.sp.hunter) consider(p.x, p.y);
+  for (const sb of game.subs) consider(sb.x, sb.y);
+  for (const t of game.torpedoes) consider(t.x, t.y);
+  for (const m of game.world.mines || []) for (const d of m.list) if (!d.dead) consider(d.mx, d.my);
+  if (game.kraken) consider(game.kraken.x, game.kraken.y);
+  let a = tx === null ? Math.atan2(-w.vy, -w.vx) : Math.atan2(w.y - ty, w.x - tx);
+  if (!Number.isFinite(a) || (w.vx === 0 && w.vy === 0 && tx === null)) a = -Math.PI / 2;
+  const v = L.speed * Math.sqrt(w.size);
+  w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
+  game.flash = Math.max(game.flash, 0.6); addShake(game, 0.8);
+  game.say('LAST CHANCE - you tear yourself away from death! (again in 2 min)', 4, '#ffd166');
+  game.popup(w.head.x, w.head.y - 50 * w.size, 'LAST CHANCE', '#ffd166');
+  return true;
+}
+
+// ================================================================ sea mines
+function buildMines(world, x0, cw, rng, out) {
+  const M = CONFIG.mines;
+  out.mines = [];
+  if (world.cosmic || Math.abs(x0) < M.minDistFromStart || rng() >= M.chance) return;
+  const cx = x0 + cw * (0.25 + 0.5 * rng()), field = { x: cx, list: [] };
+  const n = M.count[0] + Math.floor(rng() * (M.count[1] - M.count[0] + 1));
+  for (let i = 0; i < n; i++) {
+    const ax = cx + (rng() - 0.5) * M.spread, ay = world.floorAt(ax);
+    const h = Math.min(M.height[0] + rng() * (M.height[1] - M.height[0]), ay - M.surfaceGap - M.radius);
+    if (h < 40) continue;
+    const d = { type: 'mine', x: ax, y: ay, mx: ax, my: ay - h, h, w: M.radius * 2, seed: rng() * 1000, dead: false };
+    const poly = [];
+    for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, r = M.radius * (k % 2 ? 1 : 1.35); poly.push([d.mx + Math.cos(a) * r, d.my + Math.sin(a) * r]); }
+    d.solids = [makeSolid('hazard', poly)];
+    out.push(d); field.list.push(d);
+  }
+  if (field.list.length) out.mines.push(field);
+}
+
+function drawMine(ctx, d, t) {
+  if (d.dead) return;
+  const M = CONFIG.mines, sway = Math.sin(t * 0.6 + d.seed) * 6, mx = d.mx + sway, my = d.my;
+  ctx.strokeStyle = '#3a3a36'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]); // the chain
+  ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(d.x + sway * 0.5, (d.y + my) / 2, mx, my + M.radius); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#2a2d2e'; ctx.strokeStyle = '#3e4244'; ctx.lineWidth = 4;
+  for (let k = 0; k < 8; k++) { const a = k / 8 * TAU + 0.2; ctx.beginPath(); ctx.moveTo(mx + Math.cos(a) * M.radius * 0.8, my + Math.sin(a) * M.radius * 0.8);
+    ctx.lineTo(mx + Math.cos(a) * M.radius * 1.4, my + Math.sin(a) * M.radius * 1.4); ctx.stroke(); } // horns
+  ctx.beginPath(); ctx.arc(mx, my, M.radius, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.arc(mx - M.radius * 0.3, my - M.radius * 0.3, M.radius * 0.45, 0, TAU); ctx.fill();
+}
+
+// The faint red blink of each mine - drawn after the darkness so it shows in the deep (a warning, not a full picture).
+function drawMineLights(ctx, game, px) {
+  const M = CONFIG.mines, t = game.time;
+  for (const f of game.world.mines || []) for (const d of f.list) {
+    if (d.dead) continue;
+    const ph = ((t + d.seed) % M.blink) / M.blink;
+    if (ph > 0.12) continue;
+    const a = M.light * (1 - ph / 0.12), mx = d.mx + Math.sin(t * 0.6 + d.seed) * 6;
+    const g = ctx.createRadialGradient(mx, d.my - M.radius, 0, mx, d.my - M.radius, 26 * px + 10);
+    g.addColorStop(0, `rgba(255,70,50,${a})`); g.addColorStop(1, 'rgba(255,70,50,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, d.my - M.radius, 26 * px + 10, 0, TAU); ctx.fill();
+  }
+}
+
+function updateMines(game, dt) {
+  const M = CONFIG.mines, w = game.whale;
+  if (game.cosmic || !w.alive) return;
+  const ax = whaleAxis(w), bodyR = 30 * w.bodyScale();
+  for (const f of game.world.mines || []) {
+    if (Math.abs(f.x - w.x) > M.spread + 600 * w.bodyScale()) continue;
+    for (const d of f.list) {
+      if (d.dead) continue;
+      const c = closestOnSeg(d.mx, d.my, ax[0], ax[1], ax[2], ax[3]);
+      if (dist(d.mx, d.my, c[0], c[1]) > M.radius * 1.3 + bodyR) continue;
+      // BOOM
+      d.dead = true; d.solids[0].poly = [];
+      const a = Math.atan2(w.y - d.my, w.x - d.mx), v = M.knock * Math.sqrt(w.size);
+      w.vx += Math.cos(a) * v; w.vy += Math.sin(a) * v;
+      w.damage(M.damage * w.stats.maxHealth, 'Blown apart by a sea mine.', game, true); // no matter your upgrades
+      game.flash = 1; game.shake = Math.max(game.shake || 0, CONFIG.grab.shake * 2.5); game.sfx.hurt(); game.sfx.beat && game.sfx.beat(1);
+      game.spawnGore(d.mx, d.my, M.blast * 0.5, 'hazard', 0, 0, true);
+      game.say('A SEA MINE! It tears into you.', 4, '#ffb0a0');
+      // the blast lights the water around it like a click would
+      game.popup(d.mx, d.my - 40, 'BOOM', '#ffb070');
+    }
+  }
+}
+
+// ================================================================ pilot fish
+// Small fish that keep company with a big animal: each one holds a slot in a stream along the host's flank and
+// chases it with a little lag, so the group trails and wobbles with every turn of the host.
+function updatePilots(game, dt) {
+  const P = CONFIG.pilots;
+  if (game.cosmic) return;
+  for (const h of [...game.prey, ...game.fauna]) {
+    if (h.dead || (h.def && (h.def.mythic || h.def.reef))) continue;
+    const L = h.length || 0;
+    if (L < P.minHost) continue;
+    if (h.pilots === undefined) {
+      h.pilots = Math.random() < P.chance ? [] : null;
+      if (h.pilots) { const n = randInt(P.count[0], P.count[1]);
+        for (let i = 0; i < n; i++) h.pilots.push({ x: h.x + rand(-40, 40), y: h.y + rand(-40, 40), vx: 0, vy: 0, s: rand(-0.45, 0.45),
+          side: Math.random() < 0.7 ? 1 : -1, ph: rand(0, TAU), len: rand(P.size[0], P.size[1]), col: P.colors[i % P.colors.length], a: 0 }); }
+    }
+    if (!h.pilots) continue;
+    const c = Math.cos(h.angle), s = Math.sin(h.angle), nx = -s, ny = c, t = game.time;
+    const hs = Math.hypot(h.vx || 0, h.vy || 0), maxV = Math.max(60, hs * P.speed + 40);
+    for (const f of h.pilots) {
+      const along = f.s * L + Math.sin(t * 0.7 + f.ph) * L * 0.06;
+      const off = f.side * (P.side * L * 0.5 + Math.sin(t * 1.3 + f.ph * 2) * L * P.wave);
+      const tx = h.x + c * along + nx * off, ty = h.y + s * along + ny * off;
+      f.vx += ((tx - f.x) * 3 - f.vx) * Math.min(1, dt * 3); f.vy += ((ty - f.y) * 3 - f.vy) * Math.min(1, dt * 3);
+      const v = Math.hypot(f.vx, f.vy); if (v > maxV) { f.vx *= maxV / v; f.vy *= maxV / v; }
+      f.x += f.vx * dt; f.y = Math.max(12, f.y + f.vy * dt); // never out of the water
+      if (v > 5) f.a = Math.atan2(f.vy, f.vx); else f.a = h.angle;
+    }
+  }
+}
+
+function drawPilots(ctx, game, inView) {
+  const t = game.time;
+  for (const h of [...game.prey, ...game.fauna]) {
+    if (!h.pilots || h.dead) continue;
+    if (h.solid && !inView(h.solid, h.length)) continue;
+    for (const f of h.pilots) {
+      const c = Math.cos(f.a), s = Math.sin(f.a), L = f.len, tail = Math.sin(t * 14 + f.ph) * 0.4;
+      ctx.fillStyle = f.col;
+      ctx.beginPath(); ctx.ellipse(f.x, f.y, L * 0.5, L * 0.17, f.a, 0, TAU); ctx.fill();
+      const tx = f.x - c * L * 0.45, ty = f.y - s * L * 0.45, ta = f.a + Math.PI + tail;
+      ctx.beginPath(); ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + Math.cos(ta - 0.5) * L * 0.3, ty + Math.sin(ta - 0.5) * L * 0.3);
+      ctx.lineTo(tx + Math.cos(ta + 0.5) * L * 0.3, ty + Math.sin(ta + 0.5) * L * 0.3); ctx.fill();
+      ctx.fillStyle = 'rgba(20,30,40,0.7)'; // dark bands
+      for (const k of [-0.15, 0.1]) { ctx.beginPath(); ctx.ellipse(f.x + c * L * k, f.y + s * L * k, L * 0.05, L * 0.16, f.a, 0, TAU); ctx.fill(); }
+    }
+  }
 }
