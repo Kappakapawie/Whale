@@ -66,7 +66,7 @@ function startGrab(game, p, need) {
   p.held = true; p.fleeT = 0;
   const G = CONFIG.grab;
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
-                openings: need.strength >= G.openingMinStrength, openT: 0, nextOpen: rand(G.openingEvery[0], G.openingEvery[1]),
+                openings: need.strength >= G.openingMinStrength, openT: 0,
                 missT: 0, prevPress: game.input.beamHeld,
                 ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
   const label = need.ratio > 0.85 ? 'a real struggle' : need.strength > 1 ? 'it fights back' : need.struggle ? need.struggle.label : 'grabbed';
@@ -104,8 +104,7 @@ function updateGrab(game, dt) {
   const press = game.input.beamHeld && !g.prevPress; g.prevPress = game.input.beamHeld;
   g.missT -= dt;
   if (g.openings) {
-    if (g.openT > 0) g.openT -= dt;
-    else if ((g.nextOpen -= dt) <= 0) { g.openT = G.openingTime; g.nextOpen = rand(G.openingEvery[0], G.openingEvery[1]); }
+    if (g.openT > 0) g.openT -= dt; // openings come from your bites (stats.biteDown chance, see biteGrabbed)
     if (press && g.missT <= 0) {
       if (g.openT > 0) { g.openT = 0; if (powerBite(game, g)) return; }
       else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
@@ -159,6 +158,7 @@ function biteGrabbed(game, g) {
   const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
   p.hp -= w.stats.bite;
   g.escape = Math.max(0, g.escape - G.biteKnock);
+  if (g.openings && g.openT <= 0 && Math.random() < w.stats.biteDown) g.openT = G.openingTime; // your teeth find a hold: bite down hard now
   const k = biteLoudness(g.strength);
   game.sfx.chomp(0.3 + 0.7 * k); addShake(game, k);
   game.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
@@ -367,32 +367,51 @@ function pushAway(o, w, ax, R, strength, dt) {
   return f;
 }
 
+// A haze of glowing plankton filling the view (CONFIG.algae). Each speck has a home spot; anything swimming through
+// (you, fish, orcas, subs) parts the haze and the specks drift slowly back, leaving a wake. The field wraps around the
+// camera so it always surrounds you.
 function updateAlgae(game, dt) {
   const A = CONFIG.algae, w = game.whale, V = viewRect(game), mpu = CONFIG.metersPerUnit;
   if (game.cosmic) { game.algae = []; return; }
   const list = game.algae || (game.algae = []);
   const midM = (V.y0 + V.y1) / 2 * mpu, k = clamp((midM - A.startM) / (A.fullM - A.startM), 0, 1);
   const want = V.y1 * mpu < A.startM ? 0 : Math.round(lerp(A.perScreen[0], A.perScreen[1], k));
-  const mX = (V.x1 - V.x0) * 0.15, mY = (V.y1 - V.y0) * 0.15;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const a = list[i];
-    if (a.x < V.x0 - mX || a.x > V.x1 + mX || a.y < V.y0 - mY || a.y > V.y1 + mY) list.splice(i, 1);
-  }
+  const mX = (V.x1 - V.x0) * 0.12, mY = (V.y1 - V.y0) * 0.12;
+  const bx0 = V.x0 - mX, by0 = V.y0 - mY, bw = V.x1 - V.x0 + 2 * mX, bh = V.y1 - V.y0 + 2 * mY;
   while (list.length > want) list.pop();
-  for (let n = 0; list.length < want && n < 40; n++) {
-    const y = rand(Math.max(V.y0, A.startM / mpu - 200), V.y1);
-    if (y > game.world.floorAt(V.x0) + 500 && y > game.world.floorAt(V.x1) + 500) break;
-    list.push({ x: rand(V.x0, V.x1), y, vx: 0, vy: 0, ph: rand(0, TAU), flash: 0, age: 0, s: rand(0.6, 1.4) });
+  while (list.length < want) {
+    const x = bx0 + Math.random() * bw, y = by0 + Math.random() * bh;
+    list.push({ x, y, hx: x, hy: y, vx: 0, vy: 0, ph: rand(0, TAU), flash: 0, age: 0, s: rand(0.6, 1.5) });
   }
-  const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale(), drag = Math.exp(-A.drag * dt);
+  // what parts the haze: the whale's body, and every creature on screen that is moving
+  const src = [];
+  for (const c of [...game.prey, ...game.fauna, ...game.orcas, ...game.subs]) {
+    if (c.dead || c.x < bx0 || c.x > bx0 + bw || c.y < by0 || c.y > by0 + bh) continue;
+    const sp = Math.hypot(c.vx || 0, c.vy || 0);
+    if (sp < 4) continue;
+    src.push({ x: c.x, y: c.y, r: Math.max(25, (c.length || 100 * c.scale) * 0.6), f: A.fishPush * sp + 15 });
+  }
+  const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale();
+  const wf = A.push * sp + 30, drag = Math.exp(-A.drag * dt), K = A.springBack, t = game.time;
+  const ax0 = Math.min(ax[0], ax[2]) - R, ax1 = Math.max(ax[0], ax[2]) + R, ay0 = Math.min(ax[1], ax[3]) - R, ay1 = Math.max(ax[1], ax[3]) + R;
   for (const a of list) {
     a.age += dt;
-    if (w.alive) {
-      const f = pushAway(a, w, ax, R, A.push * sp + 25, dt);
-      if (f > 0) a.flash = Math.min(1, a.flash + f * dt * 6 * (0.3 + sp / 80)); // disturbed: they light up
+    // wrap around the camera (home and speck move together), so the haze always surrounds you
+    if (a.x < bx0) { a.x += bw; a.hx += bw; } else if (a.x > bx0 + bw) { a.x -= bw; a.hx -= bw; }
+    if (a.y < by0) { a.y += bh; a.hy += bh; } else if (a.y > by0 + bh) { a.y -= bh; a.hy -= bh; }
+    let pushed = 0;
+    if (w.alive && a.x > ax0 && a.x < ax1 && a.y > ay0 && a.y < ay1) pushed = pushAway(a, w, ax, R, wf, dt);
+    for (const c of src) {
+      const dx = a.x - c.x, dy = a.y - c.y;
+      if (dx > c.r || dx < -c.r || dy > c.r || dy < -c.r) continue;
+      const d = Math.hypot(dx, dy);
+      if (d >= c.r || d < 0.01) continue;
+      const f = 1 - d / c.r; a.vx += dx / d * f * c.f * dt; a.vy += dy / d * f * c.f * dt; pushed = Math.max(pushed, f);
     }
-    a.vx = a.vx * drag + Math.sin(game.time * 0.3 + a.ph) * 3 * dt;
-    a.vy = a.vy * drag + Math.cos(game.time * 0.25 + a.ph * 1.3) * 2 * dt;
+    if (pushed > 0) a.flash = Math.min(1, a.flash + pushed * dt * 5);
+    // drift slowly back home (the wake closes again)
+    a.vx = a.vx * drag + (a.hx - a.x) * K * dt; a.vy = a.vy * drag + (a.hy - a.y) * K * dt;
+    a.hx += Math.sin(t * 0.2 + a.ph) * 2 * dt; a.hy += Math.cos(t * 0.17 + a.ph * 1.3) * 1.5 * dt;
     a.x += a.vx * dt; a.y += a.vy * dt;
     a.flash = Math.max(0, a.flash - A.flashDecay * dt);
   }
@@ -401,21 +420,38 @@ function updateAlgae(game, dt) {
 function drawAlgae(ctx, game, px) {
   const A = CONFIG.algae, list = game.algae;
   if (!list || !list.length) return;
-  const mpu = CONFIG.metersPerUnit, t = game.time;
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const mpu = CONFIG.metersPerUnit, t = game.time, NB = 8;
+  // batched: specks are sorted into a few alpha buckets per colour and each bucket is filled as one path
+  const buckets = [[], []]; for (let i = 0; i < NB; i++) { buckets[0].push([]); buckets[1].push([]); }
+  const glows = [];
   for (const a of list) {
-    const dM = a.y * mpu, gate = clamp((dM - A.startM) / 250, 0, 1) * Math.min(1, a.age * 1.5);
+    const dM = a.y * mpu, gate = clamp((dM - A.startM) / 300, 0, 1) * Math.min(1, a.age);
     if (gate <= 0) continue;
     const deep = clamp((dM - A.startM) / (A.fullM - A.startM), 0, 1);
-    const tw = 0.6 + 0.4 * Math.sin(t * 1.7 + a.ph * 3);
-    const al = gate * (A.baseAlpha * lerp(0.55, 1, deep) * tw + a.flash * A.flash);
-    if (al < 0.02) continue;
-    const c = a.flash > 0.05 ? A.flashColor : A.glow, s = A.size * a.s * (1 + a.flash * 1.5) * px;
-    if (a.flash > 0.2) glowDot(ctx, a.x, a.y, Math.max(8 * px, s * 5), c, al * 0.35);
-    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al).toFixed(3)})`;
-    if (s < 2.5 * px) ctx.fillRect(a.x - s / 2, a.y - s / 2, s, s);
-    else { ctx.beginPath(); ctx.arc(a.x, a.y, s / 2, 0, TAU); ctx.fill(); }
+    const tw = 0.65 + 0.35 * Math.sin(t * 1.3 + a.ph * 3);
+    const al = Math.min(1, gate * (A.baseAlpha * lerp(0.5, 1, deep) * tw + a.flash * A.flash));
+    if (al < 0.015) continue;
+    buckets[a.flash > 0.1 ? 1 : 0][Math.min(NB - 1, Math.floor(al * NB))].push(a);
+    if (a.flash > 0.45 && glows.length < 60) glows.push([a, al]);
   }
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let c = 0; c < 2; c++) {
+    const col = c ? A.flashColor : A.glow;
+    for (let i = 0; i < NB; i++) {
+      const B = buckets[c][i];
+      if (!B.length) continue;
+      const al = (i + 0.5) / NB;
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(al * A.bloomAlpha).toFixed(3)})`; // soft bloom: the haze
+      ctx.beginPath();
+      for (const a of B) { const r = A.size * A.bloom * a.s * (1 + a.flash) * px / 2; ctx.moveTo(a.x + r, a.y); ctx.arc(a.x, a.y, r, 0, TAU); }
+      ctx.fill();
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${al.toFixed(3)})`;
+      ctx.beginPath();
+      for (const a of B) { const s = A.size * a.s * (1 + a.flash) * px; ctx.rect(a.x - s / 2, a.y - s / 2, s, s); }
+      ctx.fill();
+    }
+  }
+  for (const [a, al] of glows) glowDot(ctx, a.x, a.y, Math.max(6 * px, A.size * a.s * 5 * px), A.flashColor, al * 0.25);
   ctx.restore();
 }
 

@@ -69,8 +69,14 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   reacts instantly, and a sonar hit locks the current plan for that long (`Creature.lockPlan`). For fully scanned
   species (100%), the sonar also reveals that committed path as a dotted arrow from the nose
   (`Creature.predictPath`, `drawPath`). It is still a snapshot from the moment of the click.
+- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +4 per Echo Focus level): the nearest ones
+  get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
+  Terrain, plants and the kraken are not limited.
 - **Clicking is loud.** Every click can be heard by orcas within the click's `loudness` radius. Sonar must stay a
   trade-off between information and exposure.
+- **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
+  (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
+  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
   cooldowns meaningful and the sonar wave visibly travelling. Don't raise speeds without asking.
 - **Never get stuck on terrain.** Collision pushes bodies out of terrain (`World.resolveCircle`) and removes only
@@ -111,7 +117,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (Deep) and Abyssal Sharks (Abyss) flee (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
-  `tools/flow-bot.js` last run (no power bites): oarfish unlocked ~27 min.
+  `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
@@ -149,7 +155,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`growth.preyNoticePerSize`), so small fast fish escape big whales easily — you outgrow them.
 - **First catch bonus.** The first time you eat a species you get `growth.firstCatchBonus` (5x) its score.
 - **The diet grows by eating, not by buying.** Sardines and mackerel at first (`diet.start`); the very first quest
-  asks for the first squid (a small fight, `Quests.make`). Eat `diet.unlockAfter` (10) of the top
+  asks for the first squid (a small fight, `Quests.make`). Each step needs `Whale.unlockNeed()` of your top species:
+  5, 6, 7, 8, 9 for the first steps (`diet.steps`), then `diet.unlockAfter` (10) of the top
   species in your diet and the next one is added automatically (`Whale.checkDiet`). The player can NOT buy diet.
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
 - **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
@@ -218,8 +225,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Grabbing - eating is a fight, and SIZE decides** (`src/life.js`: `grabNeed`/`startGrab`/`updateGrab`/`biteGrabbed`/
   `breakFree`/`bootOff`/`powerBite`, `CONFIG.grab`). ratio = prey length / your body length:
   - ratio <= `instantRatio` (you are 3x its size): eaten instantly (a higher tier still costs its struggle damage once).
-  - ~0.5: a short grab, it barely struggles. ~1 (your size): a real struggle - and `openings`: every few seconds the
-    prey tires for `openingTime` s (gold ring, "BITE NOW!"); Space / click then is a POWER BITE (`powerBite` x bite,
+  - ~0.5: a short grab, it barely struggles. ~1 (your size): a real struggle - and `openings`: each bite has a
+    `stats.biteDown` chance (15%, +12% per Crushing Jaws level) that your teeth find a hold and the prey sags for
+    `openingTime` s (gold ring, "BITE NOW!"); Space / click then is a POWER BITE (`powerBite` x bite,
     resets its escape). Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
     click is the power bite, not sonar.
   - ratio >= `bootRatio` (clearly bigger; not the final boss): when you swim into it you get one bite in and it throws
@@ -244,9 +252,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   sonar in their colour - a decoy); tuna and swordfish (`burst`) make sudden sprints with sharp swerves; the manta
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
-- **Glowing algae** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down bioluminescent specks fill the water,
-  denser and brighter toward 2000 m. They live around the camera only (atmosphere), drift, are pushed out of your way
-  as you swim (harder the faster you go) and flash brighter when disturbed. Drawn after the darkness.
+- **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
+  (with a soft bloom) fills the view, denser toward 2000 m, and wraps around the camera so it always surrounds you.
+  Each speck has a home spot: you AND every moving creature part the haze, the specks flash when disturbed and drift
+  slowly back (`springBack`), leaving a wake. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef

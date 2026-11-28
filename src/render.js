@@ -1020,7 +1020,7 @@ function drawHUD(ctx, game) {
 
   if (game.state === 'title') overlay(ctx, W, H, 'DEEP ECHO', [
     'You are a young sperm whale. The deep is pitch black — click to see.',
-    `Eat ${CONFIG.diet.unlockAfter} of your top prey to move up the food chain — and finally hunt the Giant Squid.`,
+    `Eat ${CONFIG.diet.steps[0]}-${CONFIG.diet.unlockAfter} of your top prey to move up the food chain — and finally hunt the Giant Squid.`,
     '',
     'WASD / Arrows — swim      Shift — sprint (burns air + energy)',
     'Left click / Space — sonar beam toward mouse      Right click / E — 360° burst',
@@ -1085,12 +1085,12 @@ function drawLearnedIndicators(ctx, game) {
 // Bottom left, compact: what you hunt now and how far to the next species. F opens the full food chain.
 function drawHunting(ctx, game) {
   const w = game.whale, top = w.topSpecies(), next = w.nextSpecies(), H = game.ch, x = 28;
-  const n = Math.min(w.eatenBy[top.id] || 0, CONFIG.diet.unlockAfter);
+  const n = Math.min(w.eatenBy[top.id] || 0, w.unlockNeed());
   hudLabel(ctx, 'HUNTING', x, H - 58);
   hudFont(ctx, 18, false, true); ctx.fillStyle = HUD.green; ctx.fillText(top.name, x, H - 36);
   const tw = ctx.measureText(top.name).width;
   hudFont(ctx, 14); ctx.fillStyle = HUD.text;
-  ctx.fillText(next ? `  ·  ${n} / ${CONFIG.diet.unlockAfter} to ${next.name}` : '  ·  top of the food chain', x + tw, H - 36);
+  ctx.fillText(next ? `  ·  ${n} / ${w.unlockNeed()} to ${next.name}` : '  ·  top of the food chain', x + tw, H - 36);
   hudLabel(ctx, 'F · FOOD CHAIN', x, H - 16, 'rgba(158,217,227,0.6)');
 }
 
@@ -1129,7 +1129,7 @@ function drawFoodChain(ctx, game) {
     }
     let text = edible ? (r < 0.999 ? `worth ${Math.round(r * 100)}%` : n ? `✓ ${n}` : 'new') : lockText;
     if (isTop && w.nextSpecies()) { // progress towards unlocking the next species
-      text = `${Math.min(n, CONFIG.diet.unlockAfter)}/${CONFIG.diet.unlockAfter} → next`; ctx.fillStyle = '#ffd166';
+      text = `${Math.min(n, w.unlockNeed())}/${w.unlockNeed()} → next`; ctx.fillStyle = '#ffd166';
     }
     ctx.fillText(text, x + 290, yy);
     ctx.textAlign = 'left';

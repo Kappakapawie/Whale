@@ -541,6 +541,15 @@ class Game {
       lifeMult: s.echoLifeMult, speedMult: w.size,
     });
     if (!res) return;
+    // Only the nearest stats.sonarTargets creatures are resolved by this click (Echo Focus raises it): the rest give
+    // no echo lines, no hologram and no scan.
+    const near = [...res.hitSolids].filter(([sd]) => sd.owner && this.isCreature(sd.owner)).sort((a, b) => a[1] - b[1]);
+    const keep = new Set(near.slice(0, Math.round(s.sonarTargets)).map(([sd]) => sd.owner));
+    if (near.length > keep.size) {
+      for (const [sd] of near) if (!keep.has(sd.owner)) res.hitSolids.delete(sd);
+      const t0 = this.time;
+      this.sonar.echoes = this.sonar.echoes.filter(e => !(e.owner && this.isCreature(e.owner) && !keep.has(e.owner) && e.t >= t0));
+    }
     this.sfx.click(type === 'beam');
     this.echoGore(res, h.x, h.y);
     let krakenD = null;
@@ -799,11 +808,11 @@ class Game {
       const touching = w.canReach(p.x, p.y, p.radius) || pointInPoly(h.x, h.y, p.poly);
       if (!touching) continue;
       const need = grabNeed(this, p);
-      if (need.mode === 'boot') { // far bigger than you: one bite, then it throws you off - only if YOU swam into it
-        const sp = Math.hypot(w.vx, w.vy), toward = ((p.x - w.x) * w.vx + (p.y - w.y) * w.vy) / ((dist(p.x, p.y, w.x, w.y) || 1) * (sp || 1));
-        if (sp > 25 && toward > 0.4) bootOff(this, p, need);
-        continue;
-      }
+      // big animals and fights above your diet only start when YOU swim into them (an attacker bumping you is no bite)
+      const sp = Math.hypot(w.vx, w.vy), toward = ((p.x - w.x) * w.vx + (p.y - w.y) * w.vy) / ((dist(p.x, p.y, w.x, w.y) || 1) * (sp || 1));
+      const intent = sp > 20 && toward > 0.4;
+      if (need.mode === 'boot') { if (intent) bootOff(this, p, need); continue; } // far bigger than you: one bite, then it throws you off
+      if (need.struggle && need.mode === 'grab' && !intent) continue;
       if (need.mode === 'grab') {
         startGrab(this, p, need); this.grab.biteT = CONFIG.grab.biteInterval;
         biteGrabbed(this, this.grab); // the first bite as you seize it

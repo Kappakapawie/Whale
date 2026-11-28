@@ -71,7 +71,7 @@ const CONFIG = {
     humansAtSize: 1.45,      // whaling ships start hunting once you're about half of max size
     // Bigger = slower and heavier: top speed, acceleration and turning all DROP with size,
     // while the camera zooms out, so the whale feels huge and the ocean feels vast.
-    speedExp: -0.5, accelExp: -0.6, turnExp: -0.6,  // size 3: swim 75 / sprint 120 (size 1: 130 / 208)
+    speedExp: -0.5, accelExp: -0.6, turnExp: -0.6,  // size 3: swim 38 / sprint 120 (size 1: 65 / 208)
     oxygenExp: 1, healthExp: 0.5,
     // A bigger body needs more meat: energy use AND stomach size grow with size^1.5, so small prey
     // (fixed energy values) becomes a snack that barely registers.
@@ -86,11 +86,11 @@ const CONFIG = {
   },
 
   whale: {
-    accel: 260, maxSpeed: 130, sprintMultiplier: 1.6, drag: 1.1, turnRate: 2,
+    accel: 260, maxSpeed: 65, sprintMultiplier: 3.2, drag: 1.1, turnRate: 2, // swim is slow (65); sprint stays at ~208 (65 x 3.2)
     maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 18, breathDepth: 22,
-    maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 1.2,
+    maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 0.55,
     maxEnergy: 100, energyDrain: 0.3,
-    sprintEnergyDrain: 8,   // ~27x normal use: a full bar lasts ~13 s of sprinting. Sprint is a short burst, not a way to travel.
+    sprintEnergyDrain: 4.5, // ~15x normal use: a full bar lasts ~20 s of sprinting. You hunt by sprinting (swimming is slow), but it's not a way to travel.
     maxDepth: 1000,         // metres you can dive before the pressure hurts; x size (size 3 = 3000 m)
     pressureDamage: 6,      // health/s when deeper than maxDepth, growing the deeper you go
     sprintMinEnergy: 1 / 3,
@@ -99,6 +99,8 @@ const CONFIG = {
     surfaceSpeedMult: 0.3,  // near the surface (breathing) you are slow: getting air is a risk // can only sprint while energy is above this fraction of max (so ~9 s of sprint per full bar)
     damageTaken: 1,
     bite: 10,               // damage per bite against prey with hp (giant squid)
+    biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
+    sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
   },
@@ -112,17 +114,19 @@ const CONFIG = {
     { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 3, cost: 6 },
     { id: 'breath',     name: 'Deep Breath',     desc: '+50% air refill speed', stat: 'oxygenRefill', mult: 1.5, max: 3, cost: 4 },
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8 },
-    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+0.24 sprint boost',    stat: 'sprintMultiplier', add: 0.24, max: 3, cost: 6 },
+    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+15% sprint speed',     stat: 'sprintMultiplier', add: 0.48, max: 3, cost: 6 },
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
     { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5 },
     { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8 },
     { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 3, cost: 5 },
     { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 3, cost: 6 },
-    { id: 'jaws',       name: 'Jaws',            desc: '+30% bite damage',      stat: 'bite', mult: 1.3, max: 3, cost: 10 },
+    { id: 'jaws',       name: 'Jaws',            desc: '+20% bite damage',      stat: 'bite', mult: 1.2, max: 3, cost: 10 },
+    { id: 'crush',      name: 'Crushing Jaws',   desc: '+12% chance per bite to bite down hard (power bite opening)', stat: 'biteDown', add: 0.12, max: 3, cost: 6 },
     { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7 },
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5 },
-    { id: 'rapid',      name: 'Rapid Clicks',    desc: '-24% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.76, max: 3, cost: 6 },
+    { id: 'focus',      name: 'Echo Focus',      desc: '+4 creatures resolved per click', stat: 'sonarTargets', add: 4, max: 3, cost: 6 },
+    { id: 'rapid',      name: 'Rapid Clicks',    desc: '-15% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.85, max: 3, cost: 6 },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7 },
     { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a fully learned creature twice: its model follows it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5 },
@@ -133,8 +137,8 @@ const CONFIG = {
 
   sonar: {
     speed: 800, // world units per second at size 1 (scales with size so it looks the same on screen)
-    beam:  { range: 1400, coneDeg: 46,  rays: 150, cooldown: 1.2, loudness: 1700 },
-    burst: { range: 650,  coneDeg: 360, rays: 240, cooldown: 3, loudness: 1100 },
+    beam:  { range: 1400, coneDeg: 46,  rays: 150, cooldown: 1.45, loudness: 1700 },
+    burst: { range: 650,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
     echoLife: 6,        // seconds an echo stays visible
     lockWindow: 4,      // Echo Lock: the second beam hit must come within this many seconds of the first
     // Sonar knowledge: every click that hits a creature counts as one scan of its species. With more scans,
@@ -164,7 +168,8 @@ const CONFIG = {
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
   points: { perDietStep: 1, squidBonus: 1 },   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
-  diet: { unlockAfter: 10, start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
+  // steps: how many of your top species each diet step needs - the first steps are quick (5, 6, ...), then unlockAfter
+  diet: { unlockAfter: 10, steps: [5, 6, 7, 8, 9], start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
 
   // Quests: always some active (at least 5 in the midgame). Rewards are free stat levels or a point.
   quests: {
@@ -203,7 +208,7 @@ const CONFIG = {
   // Space / click then for a power bite (powerBite x your bite, resets its escape). Pressing outside an opening is a
   // miss: it gains missPenalty escape.
   grab: { instantRatio: 0.34, bootRatio: 1.5, bootSpeed: 260, bootPerRatio: 0.18, bootMin: 0.05, bootMax: 0.6, mythicBoot: 0.85,
-          openingMinStrength: 1.2, openingEvery: [1.4, 2.6], openingTime: 0.7, powerBite: 4, missPenalty: 0.2,
+          openingMinStrength: 0.8, openingTime: 0.75, powerBite: 4, missPenalty: 0.2,
           swallowRatio: 0.34, bitesPerBody: 12, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
           escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
@@ -226,7 +231,7 @@ const CONFIG = {
   // reveals that committed path as a dotted arrow (see Game.scanCreature / drawModels).
   creatures: { reactionTime: 1.0, reactionJitter: 0.25 },
 
-  preyStamina: { endurance: 5, recoverPerSec: 0.08, recoverTo: 0.5, exhaustedSpeed: 0.6 },
+  preyStamina: { endurance: 5, recoverPerSec: 0.08, recoverTo: 0.5, exhaustedSpeed: 0.45 }, // tired prey drops below your swim speed
 
   // How each kind of animal moves (species `move`, Prey.moveStyle in life.js), from their natural behaviour:
   //  darter  (sardine, mackerel): fleeing schools flash-turn - every zig s a sharp new heading up to zigAngle off
@@ -283,12 +288,12 @@ const CONFIG = {
       mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m
       mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 9500, count: 5, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
-      attack: { damage: 15, cooldown: 1.4, range: 350, chaseSpeed: 70, chaseTime: 4, rest: 35 } },
+      attack: { damage: 15, cooldown: 1.4, range: 350, chaseSpeed: 34, chaseTime: 4, rest: 35 } },
     { id: 'oarfish',   name: 'Oarfish',        shape: 'oarfish',   length: 300, color: '#b9c3cf', minSize: 2.4,      // 8 m
       mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 9500, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
       mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 9800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
-      hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 55, chaseTime: 10, rest: 15 } },
+      hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 28, chaseTime: 10, rest: 15 } },
 
     // --- The cosmic food chain (cosmic: true): only exists after the ascension (CONFIG.ascension), in the
     // "intergalactic soup". Same rules as the ocean: eat 10 of your top species to unlock the next. They glow
@@ -308,14 +313,14 @@ const CONFIG = {
     { id: 'voidsquid',  name: 'Void Squid',   shape: 'squid',     length: 420, color: '#4a3d8a', minSize: 3, cosmic: true,
       mass: 220, ep: 220, energy: 300, depthMin: 600,  depthMax: 5800, count: 3, speed: 30, fleeSpeed: 85,
       glow: { c: [140, 120, 255], pts: [[30, 0], [-30, -8], [-30, 8]], r: 12, speed: 2.2 },
-      attack: { damage: 14, cooldown: 1.4, range: 500, chaseSpeed: 60, chaseTime: 5, rest: 30 } },
+      attack: { damage: 14, cooldown: 1.4, range: 500, chaseSpeed: 30, chaseTime: 5, rest: 30 } },
     { id: 'starfin',    name: 'Starfin',      shape: 'tuna',      length: 460, color: '#ffd98a', minSize: 3, cosmic: true,
       mass: 280, ep: 280, energy: 360, depthMin: 600,  depthMax: 5800, count: 3, speed: 45, fleeSpeed: 95,
       glow: { c: [255, 215, 140], pts: [[2, -26], [2, 24], [-46, 0]], r: 12, speed: 2.8 } },
     { id: 'starserpent', name: 'Star Serpent', shape: 'serpent',  length: 1100, color: '#6a4cff', minSize: 3, cosmic: true,
       mass: 600, ep: 1000, energy: 800, depthMin: 1500, depthMax: 5000, count: 1, speed: 30, fleeSpeed: 70,
       glow: { c: [170, 140, 255], pts: [[46, -3], [30, 0], [10, 0], [-10, 0], [-30, 0]], r: 14, speed: 1.6 },
-      hp: 260, final: true, attack: { damage: 16, cooldown: 1.0, range: 900, chaseSpeed: 55, chaseTime: 10, rest: 15 } },
+      hp: 260, final: true, attack: { damage: 16, cooldown: 1.0, range: 900, chaseSpeed: 28, chaseTime: 10, rest: 15 } },
   ],
 
   // Submarines (src/subs.js): rare - when none is around, one appears with spawnChance per population check. While
@@ -323,7 +328,7 @@ const CONFIG = {
   // wanted.trackAlwaysAt stars), hold a standoff, and fire homing torpedoes (turn slowly: dodge with a sharp turn;
   // they run out after torpedoLife s). huntSpeed stays below the whale's swim speed. On sonar they always stay a
   // level-1 echo (echoLevel familiarity: a vague dashed blob).
-  subs: { length: 700, depthMin: 750, depthMax: 3750, speed: 30, huntSpeed: 55, spawnChance: 0.008, perStar: 1, maxSubs: 3,
+  subs: { length: 700, depthMin: 750, depthMax: 3750, speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
           senseRange: 2200, standoff: 550, fireRange: 1000, cooldown: 7, minCooldown: 3.5,
           // torpedoes: speed x sqrt(size); they run for long enough to cover fireRange x size x torpedoReach
           torpedoSpeed: 140, torpedoTurn: 0.9, torpedoReach: 1.3, torpedoDamage: 18, echoLevel: 0.15 },
@@ -354,10 +359,10 @@ const CONFIG = {
     list: [
       { id: 'abyssshark', name: 'Abyssal Shark', shape: 'shark', length: 560, color: '#363c44', minSize: 3, hunter: true, fightGap: 2, hp: 200, zone: 'abyss',
         mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 9500, count: 2, speed: 40, fleeSpeed: 60,
-        attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 62, chaseTime: 8, rest: 25 } },
+        attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 31, chaseTime: 8, rest: 25 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
         mass: 120, ep: 70, energy: 150, depthMin: 1700, depthMax: 4800, count: 1, speed: 35, fleeSpeed: 55,
-        attack: { damage: 15, cooldown: 1.0, range: 800, chaseSpeed: 58, chaseTime: 7, rest: 20 } },
+        attack: { damage: 15, cooldown: 1.0, range: 800, chaseSpeed: 29, chaseTime: 7, rest: 20 } },
     ],
   },
 
@@ -398,7 +403,7 @@ const CONFIG = {
 
   orca: {
     podSize: 3, depthMin: 30, depthMax: 1500,
-    patrolSpeed: 45, huntSpeed: 75, // as fast as a full-grown whale: a small whale outswims them, a big one must not get surrounded
+    patrolSpeed: 30, huntSpeed: 37, // as fast as a full-grown whale: a small whale outswims them, a big one must not get surrounded
     sightRange: 650,  // multiplied by light at the whale's depth
     closeSense: 130,  // always noticed inside this distance
     memory: 2.5,      // seconds a pod keeps hunting after losing sight/sound of you
@@ -536,8 +541,10 @@ const CONFIG = {
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
   // screen at startM, rising to perScreen[1] at fullM and below. They drift and are pushed out of your way when you swim
   // through them (within pushRadius x your body length, push x your speed), flashing brighter when disturbed.
-  algae: { startM: 1000, fullM: 2000, perScreen: [50, 220], pushRadius: 0.75, push: 1.6, drag: 1.8, glow: [90, 255, 205],
-           flashColor: [170, 255, 235], baseAlpha: 0.35, flash: 0.9, flashDecay: 1.4, size: 2.2 },
+  // A haze: many faint specks that fill the view; whatever swims through (you and fish) parts them (pushRadius x the
+  // body length) and they slowly drift back to where they were (springBack), leaving a wake. fishPush: fish part it too.
+  algae: { startM: 1000, fullM: 2000, perScreen: [450, 1700], pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
+           fishPush: 1.4, glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.45, flash: 0.7, flashDecay: 1.2, size: 1.8, bloom: 4, bloomAlpha: 0.12 },
 
   // Anglerfish (fauna `lure`, life.js): hovers with its lure lit. The lure is a real light: it lights up the water
   // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)

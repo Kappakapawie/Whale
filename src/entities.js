@@ -112,6 +112,12 @@ class Whale {
     const n = CONFIG.species[CONFIG.species.indexOf(this.topSpecies()) + 1];
     return n && !!n.cosmic === !!this.cosmic ? n : null;
   }
+  // How many of your top species this diet step needs: quick at first (diet.steps), then diet.unlockAfter.
+  unlockNeed() {
+    const D = CONFIG.diet, chain = CONFIG.species.filter(s => !!s.cosmic === !!this.cosmic);
+    const first = this.cosmic ? 0 : D.start.length - 1, step = chain.indexOf(this.topSpecies()) - first;
+    return step >= 0 && step < D.steps.length ? D.steps[step] : D.unlockAfter;
+  }
   isSquid(sp) { return sp.shape === 'squid' || sp.shape === 'giantSquid'; }
 
   // Diet grows by itself: eat diet.unlockAfter of your top species and the next one is added.
@@ -120,7 +126,7 @@ class Whale {
     const unlocked = [];
     for (;;) {
       const top = this.topSpecies(), next = this.nextSpecies();
-      if (!next || (this.eatenBy[top.id] || 0) < CONFIG.diet.unlockAfter) break;
+      if (!next || (this.eatenBy[top.id] || 0) < this.unlockNeed()) break;
       this.diet.add(next.id);
       this.points += CONFIG.points.perDietStep + (this.isSquid(next) ? CONFIG.points.squidBonus : 0);
       unlocked.push(next);
