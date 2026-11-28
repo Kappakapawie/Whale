@@ -106,7 +106,7 @@ function updateGrab(game, dt) {
   if (g.openings) {
     if (g.openT > 0) g.openT -= dt; // openings come from your bites (stats.biteDown chance, see biteGrabbed)
     if (press && g.missT <= 0) {
-      if (g.openT > 0) { g.openT = 0; if (powerBite(game, g)) return; }
+      if (g.openT > 0) { const k = g.openT / G.openingTime; g.openT = 0; if (powerBite(game, g, k <= G.sweetSpot)) return; }
       else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
     }
   }
@@ -143,11 +143,12 @@ function updateGrab(game, dt) {
 }
 
 // A power bite in an opening: massive damage, and it loses its grip on escaping.
-function powerBite(game, g) {
+// perfect: pressed while the shrinking ring was inside the sweet spot (full power); else an early, weaker bite.
+function powerBite(game, g, perfect) {
   const w = game.whale, p = g.prey, G = CONFIG.grab;
-  const dmg = w.stats.bite * (G.powerBite - 1);
-  p.hp -= dmg; g.escape = 0;
-  game.popup(p.x, p.y - p.radius - 24, `POWER BITE -${Math.round(dmg)}`, '#ffd166');
+  const dmg = w.stats.bite * (G.powerBite - 1) * (perfect ? 1 : G.earlyMult);
+  p.hp -= dmg; g.escape = perfect ? 0 : g.escape * 0.5;
+  game.popup(p.x, p.y - p.radius - 24, `${perfect ? 'PERFECT BITE' : 'TOO EARLY'} -${Math.round(dmg)}`, perfect ? '#ffd166' : '#e0c890');
   game.spawnGore(p.x, p.y, p.radius * 0.8, game.echoClass(p.solid), w.vx * 0.4, w.vy * 0.4, true);
   addShake(game, 1);
   return biteGrabbed(game, g); // plus a normal bite

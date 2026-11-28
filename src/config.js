@@ -210,7 +210,10 @@ const CONFIG = {
   // Space / click then for a power bite (powerBite x your bite, resets its escape). Pressing outside an opening is a
   // miss: it gains missPenalty escape.
   grab: { instantRatio: 0.34, bootRatio: 1.5, bootSpeed: 260, bootPerRatio: 0.18, bootMin: 0.05, bootMax: 0.6, mythicBoot: 0.85,
-          openingMinStrength: 0.8, openingTime: 0.75, powerBite: 4, missPenalty: 0.2,
+          openingMinStrength: 0.8, openingTime: 1.3,
+          // the opening is a ring that shrinks to nothing over openingTime: press while it is inside the sweet spot
+          // (sweetSpot of its start size) for the full power bite; earlier gives earlyMult of it; at zero it's gone
+          sweetSpot: 0.3, earlyMult: 0.4, powerBite: 4, missPenalty: 0.2,
           swallowRatio: 0.34, bitesPerBody: 12, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
           escapeRate: 0.34, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
@@ -508,6 +511,9 @@ const CONFIG = {
     { id: 'dumbo',     name: 'Dumbo Octopus',  shape: 'octopus', length: 30,   color: '#e0a8a0', depthMin: 6000, depthMax: 11000, count: 2, speed: 9 },
     { id: 'isopod',    name: 'Giant Isopod',   shape: 'crab',    length: 32,   color: '#b8a690', depthMin: 4500, depthMax: 11500, count: 4, speed: 6, bottom: true, scavenger: true },
     { id: 'sixgill',   name: 'Sixgill Shark',  shape: 'shark',   length: 190,  color: '#4a4c4c', depthMin: 4500, depthMax: 10000, count: 1, speed: 22, spawnChance: 0.3 },
+    // Stonefish (venom: true): camouflaged as a stone on shallow seabeds and reefs, never moves. You can eat it - but
+    // it poisons you (CONFIG.poison).
+    { id: 'stonefish', name: 'Stonefish',      shape: 'fatfish', length: 30,   color: '#6f6252', depthMin: 60, depthMax: 700, count: 3, speed: 0, bottom: true, venom: true },
     // Reef fish (reef: true): live on coral reefs (CONFIG.reefs), dart about and hide in the coral when you come close.
     { id: 'clownfish', name: 'Clownfish',      shape: 'fish',    length: 17,   color: '#ff7a1c', stripes: '#fff4ea', depthMin: 0, depthMax: 700, count: 0, speed: 30, reef: true },
     { id: 'bluetang',  name: 'Blue Tang',      shape: 'fatfish', length: 21,   color: '#2f6fe0', depthMin: 0, depthMax: 700, count: 0, speed: 34, reef: true },
@@ -572,6 +578,10 @@ const CONFIG = {
     forageRadius: 90, forageSpeed: 0.55, foragePause: [0.4, 1.4], restSpeed: 0.1,
     millRadius: 160, millSpin: 0.5, wobble: 18,
   },
+
+  // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
+  // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.
+  poison: { duration: 18, damage: 0.012, speedMult: 0.65, energy: 10, mass: 3 },
 
   // Taking damage: a faint red tint at the screen edges (alpha at full flash; `inner` = clear centre radius share).
   damageFx: { alpha: 0.32, inner: 0.42, decay: 1.6 },

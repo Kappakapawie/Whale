@@ -179,7 +179,8 @@ class Whale {
     this.sprinting = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
     // At the surface (breathing) the whale is slow and heavy: coming up for air is a risk.
     const atSurface = !this.cosmic && inWater && this.y < s.breathDepth * 1.6;
-    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1);
+    this.poisonT = Math.max(0, (this.poisonT || 0) - dt); // stonefish venom (CONFIG.poison)
+    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1) * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1);
     this.atSurface = atSurface;
 
     if (inWater) {
@@ -235,7 +236,8 @@ class Whale {
     if (this.overDepth) this.damage(s.pressureDamage * (1 + (depthM - s.maxDepth) / 200) * dt, 'Crushed by the pressure of the deep.', game, true);
     if (this.oxygen <= 0) { this.oxygen = 0; this.damage(s.suffocateDamage * dt, 'You drowned.', game, true); }
     if (this.energy <= 0) { this.energy = 0; this.damage(s.starveDamage * dt, 'You starved.', game, true); }
-    else if (this.energy > 40 && this.oxygen > 0) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
+    else if (this.energy > 40 && this.oxygen > 0 && !(this.poisonT > 0)) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
+    if (this.poisonT > 0) this.damage(CONFIG.poison.damage * s.maxHealth * dt, 'Killed by stonefish venom.', game, true);
     this.invuln -= dt;
   }
 

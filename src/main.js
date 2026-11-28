@@ -447,7 +447,7 @@ class Game {
       if (def.coastOnly && this.world.coastNear(x).c < 0.6) continue;
       const floor = this.world.floorAt(x);
       let y;
-      if (def.bottom) y = floor - 6;
+      if (def.bottom) { if (floor > def.depthMax || floor < def.depthMin) continue; y = floor - 6; }
       else {
         const hi = Math.min(def.depthMax, floor - 150 - Math.min(def.length * 0.12, 60));
         if (hi <= def.depthMin) continue;
@@ -595,7 +595,7 @@ class Game {
     if (solid.kind === 'cable') return 'cable';
     if (solid.kind === 'flora') return 'flora';
     const o = solid.owner;
-    if (o instanceof Swimmer || o instanceof Carcass) return 'edible';
+    if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'edible';
     return o instanceof Prey && this.whale.canEat(o.sp) ? 'edible' : 'inedible';
   }
 
@@ -836,6 +836,16 @@ class Game {
       this.raiseWanted();
     }
     this.swimmers = this.swimmers.filter(s => !s.dead);
+    // stonefish: edible, but venomous - eating one poisons you (CONFIG.poison)
+    for (const f of this.fauna) {
+      if (!f.def.venom || f.dead || !w.canReach(f.x, f.y, f.bodyRadius())) continue;
+      const P = CONFIG.poison;
+      f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'edible', 0, 0, true);
+      w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
+      w.poisonT = P.duration;
+      this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
+      this.popup(f.x, f.y - 20, 'POISONED', '#c8f06a');
+    }
     // dead fish: anyone can eat them, any tier
     for (const c of this.carcasses) {
       if (c.dead) continue;

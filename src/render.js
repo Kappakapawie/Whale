@@ -262,10 +262,17 @@ function drawGame(game) {
     }
   }
 
-  if (game.grab && game.grab.openT > 0) { // the opening: a gold ring pulses around the prey in your jaws
-    const p = game.grab.prey, k = game.grab.openT / CONFIG.grab.openingTime;
-    ctx.strokeStyle = `rgba(255,209,102,${(0.4 + 0.5 * k).toFixed(3)})`; ctx.lineWidth = 3 * px;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.length * 0.45 + 20 * px * (1 - k), 0, TAU); ctx.stroke();
+  if (game.grab && game.grab.openT > 0) { // the opening: a gold ring shrinks to nothing - bite while it is in the sweet spot
+    const G = CONFIG.grab, p = game.grab.prey, k = game.grab.openT / G.openingTime, R0 = p.length * 0.6 + 90 * px;
+    const inSweet = k <= G.sweetSpot;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.setLineDash([6 * px, 6 * px]); ctx.lineWidth = 2 * px; // the sweet spot
+    ctx.strokeStyle = `rgba(255,240,200,${inSweet ? 0.9 : 0.45})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R0 * G.sweetSpot, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = (inSweet ? 5 : 3) * px; // the shrinking ring
+    ctx.strokeStyle = inSweet ? 'rgba(255,230,120,1)' : 'rgba(255,209,102,0.85)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1 * px, R0 * k), 0, TAU); ctx.stroke();
+    ctx.restore();
   }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
@@ -296,6 +303,11 @@ function drawGame(game) {
     ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
   }
   if (game.ascendFx > 0) { ctx.fillStyle = `rgba(245,240,255,${game.ascendFx.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+  if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
+    const pa = 0.12 + 0.08 * Math.sin(game.time * 4), pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
+    pg.addColorStop(0, 'rgba(120,200,40,0)'); pg.addColorStop(1, `rgba(120,200,40,${pa.toFixed(3)})`);
+    ctx.fillStyle = pg; ctx.fillRect(0, 0, W, H);
+  }
   if (game.flash > 0) { // taking damage: a faint red tint at the screen edges only, the centre stays clear
     const D = CONFIG.damageFx, hg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * D.inner, W / 2, H / 2, Math.max(W, H) * 0.72);
     hg.addColorStop(0, 'rgba(150,20,25,0)'); hg.addColorStop(1, `rgba(150,20,25,${(game.flash * D.alpha).toFixed(3)})`);
@@ -893,7 +905,8 @@ function drawHUD(ctx, game) {
     const BW = 220, L = 28;
     ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, game.wanted > 0 ? 184 : 148, 6); ctx.fill(); // backing for contrast
     bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, HUD.cyan, 'AIR', lowAir && blinkOn);
-    bar(ctx, L, 54, BW, w.health / s.maxHealth, '#F2F7F8', 'HP', w.health / s.maxHealth < 0.25 && blinkOn);
+    const poisoned = w.poisonT > 0; // stonefish venom: the health bar turns sickly green and blinks
+    bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? '#B8F06A' : '#F2F7F8', poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
     const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? HUD.food : '#A88B4A', 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
@@ -980,7 +993,8 @@ function drawHUD(ctx, game) {
         if (game.fight.open) { // an opening: it tires for a moment
           const pulse = 0.7 + 0.3 * Math.sin(game.time * 30);
           ctx.font = `bold 26px ${HUD.sans}`; ctx.fillStyle = `rgba(255,209,102,${pulse.toFixed(3)})`;
-          ctx.fillText('BITE NOW!  [SPACE / CLICK]', W / 2, by - 70);
+          const k = game.grab.openT / CONFIG.grab.openingTime, sweet = k <= CONFIG.grab.sweetSpot;
+          ctx.fillText(sweet ? 'BITE!  [SPACE / CLICK]' : 'BITE WHEN THE RING CLOSES IN', W / 2, by - 70);
         }
       }
       ctx.textAlign = 'center';
@@ -1137,11 +1151,26 @@ function drawFoodChain(ctx, game) {
 }
 
 // Evolve menu: spend scarce upgrade points (1 point = 1 level). Quest rewards show as bonus levels.
+// Upgrades that `require` another sit right under it, inside a framed box that says the other one must come first.
+function upgradeMenuLayout() {
+  const U = CONFIG.upgrades, groups = [];
+  for (const u of U) if (!u.requires) groups.push([u, ...U.filter(c => c.requires === u.id)]);
+  const total = U.length + groups.filter(g => g.length > 1).length, perCol = Math.ceil(total / 2); // a box takes one extra row (its caption)
+  const cols = [[], []];
+  let c = 0, used = 0;
+  for (const g of groups) {
+    const rows = g.length + (g.length > 1 ? 1 : 0);
+    if (c === 0 && used + rows > perCol + 1) { c = 1; used = 0; }
+    cols[c].push(g); used += rows;
+  }
+  return { cols, rows: Math.max(...cols.map(col => col.reduce((a, g) => a + g.length + (g.length > 1 ? 1 : 0), 0))) };
+}
+
 function drawUpgradeMenu(ctx, game) {
-  const w = game.whale, W = game.cw, H = game.ch, items = CONFIG.upgrades;
+  const w = game.whale, W = game.cw, H = game.ch, { cols, rows } = upgradeMenuLayout();
   ctx.fillStyle = 'rgba(0,6,16,0.75)'; ctx.fillRect(0, 0, W, H);
-  const cols = 2, rows = Math.ceil(items.length / cols), colW = Math.min(380, (W - 60) / 2), rowH = 42;
-  const pw = cols * colW + 40, ph = rows * rowH + 100;
+  const colW = Math.min(380, (W - 60) / 2), rowH = Math.min(42, (H - 120) / rows);
+  const pw = 2 * colW + 40, ph = rows * rowH + 100;
   const px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
   ctx.fillStyle = 'rgba(8,24,40,0.95)'; ctx.fillRect(px, py, pw, ph);
   ctx.strokeStyle = 'rgba(120,200,240,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(px, py, pw, ph);
@@ -1154,9 +1183,7 @@ function drawUpgradeMenu(ctx, game) {
 
   game.menuRects = [];
   const mx = game.input.mx, my = game.input.my;
-  items.forEach((it, i) => {
-    const c = Math.floor(i / rows), r = i % rows;
-    const x = px + 20 + c * colW, y = py + 76 + r * rowH, rw = colW - 10, rh = rowH - 6;
+  const drawRow = (it, x, y, rw, rh) => {
     const lv = w.levels[it.id] || 0, bonus = w.bonusLevels[it.id] || 0;
     const owned = lv >= it.max || (!it.requires && !w.canBuy(it)), locked = !owned && !w.canBuy(it), afford = !owned && !locked && w.points >= 1;
     const hover = mx > x && mx < x + rw && my > y && my < y + rh;
@@ -1171,12 +1198,29 @@ function drawUpgradeMenu(ctx, game) {
     ctx.font = 'bold 14px system-ui'; ctx.fillText(it.name, x + 10, y + 12);
     ctx.font = '12px system-ui'; ctx.fillStyle = afford ? '#a9c8dc' : '#5f7080';
     ctx.fillText(it.desc, x + 10, y + 27);
-    ctx.textAlign = 'right'; ctx.font = 'bold 13px system-ui';
+    ctx.textAlign = 'right'; ctx.font = locked ? 'bold 11px system-ui' : 'bold 13px system-ui';
     ctx.fillStyle = owned ? '#8fd18f' : afford ? '#ffd166' : '#6f8294';
-    if (locked) ctx.font = 'bold 11px system-ui';
-    ctx.fillText(owned ? 'MAX' : locked ? `needs Focus ${w.totalLevel(it.id) + 1}` : '1 pt', x + rw - 10, y + 12);
+    ctx.fillText(owned ? 'MAX' : locked ? 'LOCKED' : '1 pt', x + rw - 10, y + 12);
     ctx.textAlign = 'left';
     game.menuRects.push({ x, y, w: rw, h: rh, upgrade: it });
+  };
+  cols.forEach((col, c) => {
+    let r = 0;
+    const x = px + 20 + c * colW, rw = colW - 10, rh = rowH - 6;
+    for (const g of col) {
+      const y0 = py + 76 + r * rowH;
+      drawRow(g[0], x, y0, rw, rh); r++;
+      if (g.length === 1) continue;
+      // the dependent upgrades: a framed box under their parent, with a caption saying what they need
+      const by = py + 76 + r * rowH - 3, bh = (g.length - 1 + 1) * rowH;
+      ctx.strokeStyle = 'rgba(255,209,102,0.55)'; ctx.lineWidth = 1.5; ctx.strokeRect(x + 14.5, by + 0.5, rw - 15, bh - 2);
+      ctx.fillStyle = 'rgba(255,209,102,0.06)'; ctx.fillRect(x + 15, by + 1, rw - 16, bh - 3);
+      const parentLv = w.totalLevel(g[0].id);
+      ctx.font = 'bold 11px system-ui'; ctx.fillStyle = '#ffd166';
+      ctx.fillText(`↳ NEED ${g[0].name.toUpperCase()} FIRST — each level here needs one more ${g[0].name} level (you have ${parentLv})`, x + 24, by + rowH / 2 - 2);
+      r++;
+      for (const ch of g.slice(1)) { drawRow(ch, x + 24, py + 76 + r * rowH, rw - 30, rh); r++; }
+    }
   });
 }
 

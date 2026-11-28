@@ -70,7 +70,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   species (100%), the sonar also reveals that committed path as a dotted arrow from the nose
   (`Creature.predictPath`, `drawPath`). It is still a snapshot from the moment of the click.
 - **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Lock and Echo
-  Memory can never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`): the nearest ones
+  Memory can never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`; in the Evolve
+  menu they sit in a framed box under Echo Focus that says it must come first - `upgradeMenuLayout`): the nearest ones
   get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
   Terrain, plants and the kraken are not limited.
 - **Clicking is loud.** Every click can be heard by orcas within the click's `loudness` radius. Sonar must stay a
@@ -235,8 +236,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   - ratio <= `instantRatio` (you are 3x its size): eaten instantly (a higher tier still costs its struggle damage once).
   - ~0.5: a short grab, it barely struggles. ~1 (your size): a real struggle - and `openings`: each bite has a
     `stats.biteDown` chance (15%, +12% per Crushing Jaws level) that your teeth find a hold and the prey sags for
-    `openingTime` s (gold ring, "BITE NOW!"); Space / click then is a POWER BITE (`powerBite` x bite,
-    resets its escape). Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
+    `openingTime` s: a gold ring shrinks around it to nothing, with a dashed sweet spot (`sweetSpot`). Space / click
+    while the ring is inside the sweet spot is a PERFECT power bite (`powerBite` x bite, resets its escape); earlier
+    is a weak one (`earlyMult`); once the ring is gone the chance has passed. Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
     click is the power bite, not sonar.
   - ratio >= `bootRatio` (clearly bigger; not the final boss): when you swim into it you get one bite in and it throws
     you off (`throwOff`), costing `bootPerRatio` x (ratio - 0.8) of max health. Biting a MYTHICAL creature costs
@@ -264,6 +266,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (with a soft bloom) fills the view, denser toward 2000 m, and wraps around the camera so it always surrounds you.
   Each speck has a home spot: you AND every moving creature part the haze, the specks flash when disturbed and drift
   slowly back (`springBack`), leaving a wake. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
+- **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
+  (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
+  a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
