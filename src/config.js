@@ -337,7 +337,10 @@ const CONFIG = {
   subs: { length: 700, depthMin: 750, depthMax: 3750, speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
           senseRange: 2200, standoff: 550, fireRange: 1000, cooldown: 7, minCooldown: 3.5,
           // torpedoes: speed x sqrt(size); they run for long enough to cover fireRange x size x torpedoReach
-          torpedoSpeed: 140, torpedoTurn: 0.9, torpedoReach: 1.3, torpedoDamage: 18, echoLevel: 0.15 },
+          torpedoSpeed: 140, torpedoTurn: 0.9, torpedoReach: 1.3, torpedoDamage: 18, echoLevel: 0.15,
+          // torpedoes are LOUD: you always see them (a glowing outline + a churning bubble trail drawn over the darkness)
+          // and hear them off-screen (an edge arrow within hearRange x size); torpedoScale = their drawn/hit size
+          torpedoScale: 2.4, hearRange: 3500 },
 
   // Zones - the core loop: arrive weak, adapt, rule, dive deeper and be weak again. The ocean has three zones by depth
   // (`top` in world units; the cosmic realm is a fourth). In a zone you are not adapted to, your stats are cut by

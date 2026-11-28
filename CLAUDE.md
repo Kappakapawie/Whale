@@ -111,7 +111,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   hold a standoff and fire homing torpedoes that turn slowly (dodge with a sharp turn) and run out; speed and reach
   scale with your size, `huntSpeed` stays below your swim speed. On sonar a submarine NEVER resolves: its hologram
   is always a level-1 echo (`subs.echoLevel`, the vague dashed blob), no lock, no path (`Game.isVeiled`, shared
-  with the mythical creatures). Drawn as a 3D hull (`MODELS3D.sub`).
+  with the mythical creatures). Drawn as a 3D hull (`MODELS3D.sub`). **Torpedoes are loud**: bigger (`torpedoScale`),
+  always visible over the darkness with a hot outline, glow and churning bubble trail (`drawTorpedoNoise`), and an
+  edge arrow "TORPEDO" points to any you can hear off-screen (`subs.hearRange`).
 - **Zones** (`CONFIG.zones`, `Game.zoneAt`/`updateZone`/`gainAdapt`/`soakZone`, `whale.adapt`, `whale.apex`): the
   Shallows (0-600 m), the Deep (600-2000 m), the Abyss (2000 m+), and the Cosmos after the ascension. In a zone you
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
@@ -196,6 +198,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
   glowing atolla jellies, dumbo octopuses, giant isopods and sixgill sharks live at ~2-4 km.
 - **Learning a species takes long** (`model.scansForFull` 200 clicks).
+- **Prey keeps to its depth band** (`Prey.update`): a fish above `depthMin` (or below `depthMax`) is pushed back
+  harder the further out it is and its committed plan is turned back, so deep fish never surface even when fleeing.
 - **Deeper = more and bigger prey.** Species depth bands step down with tier (gameplay over realism) and deep tiers
   have higher counts. The deep tiers reach down into the open ocean (the giant squid to ~3500 m), so there is always
   prey below 2000 m. Keep this progression when adding species.
@@ -373,6 +377,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, cosmic backdrop, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
+| `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |
 | `tools/flow-bot.js` | Balance check: a hunting bot plays N minutes and reports the food-chain flow (Playwright) |
 | `src/main.js` | `Game` class: input, spawning/despawning around the whale, update loop, state machine |
 

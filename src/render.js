@@ -275,6 +275,7 @@ function drawGame(game) {
     ctx.restore();
   }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
+  drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
@@ -851,6 +852,24 @@ function drawSonar(ctx, game, px) {
   ctx.restore();
 }
 
+// Torpedoes scream through the water: drawn over the darkness with a hot outline and a churning bubble trail.
+function drawTorpedoNoise(ctx, game, px) {
+  if (!game.torpedoes.length) return;
+  const t = game.time;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
+  for (const tp of game.torpedoes) {
+    const c = Math.cos(tp.angle), s = Math.sin(tp.angle), L = 20 * CONFIG.subs.torpedoScale;
+    for (let k = 1; k <= 10; k++) { // churning bubbles behind it
+      const bx = tp.x - c * L * (0.9 + k * 0.35) + Math.sin(t * 13 + k * 2.1) * 3 * px, by = tp.y - s * L * (0.9 + k * 0.35) + Math.cos(t * 11 + k) * 3 * px;
+      ctx.fillStyle = `rgba(200,235,255,${(0.35 * (1 - k / 11)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2 * px, (2 + k * 0.6) * CONFIG.subs.torpedoScale * 0.5), 0, TAU); ctx.fill();
+    }
+    glowDot(ctx, tp.x, tp.y, Math.max(L * 1.6, 26 * px), [255, 130, 90], 0.35 + 0.15 * Math.sin(t * 20));
+    ctx.strokeStyle = 'rgba(255,190,150,0.9)'; ctx.lineWidth = 1.6 * px; tracePoly(ctx, tp.poly); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // Cable echoes look volatile, as if current runs through them: the line jitters and flickers every frame, with a
 // white-hot core now and then and small sparks forking off (CONFIG.sonar.cableFx).
 function drawCableEcho(ctx, e, a, c, px) {
@@ -1044,6 +1063,21 @@ function drawHUD(ctx, game) {
 
     drawLearnedIndicators(ctx, game);
 
+    // Torpedo noise: an edge arrow toward every torpedo you can hear but not see
+    for (const tp of game.torpedoes) {
+      const d = dist(tp.x, tp.y, w.x, w.y);
+      if (d > CONFIG.subs.hearRange * w.size) continue;
+      const sx = (tp.x - game.cam.x) * game.cam.z, sy = (tp.y - game.cam.y) * game.cam.z;
+      if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
+      const a = Math.atan2(sy - H / 2, sx - W / 2);
+      const ex = clamp(W / 2 + Math.cos(a) * W, 40, W - 80), ey = clamp(H / 2 + Math.sin(a) * H, 140, H - 40);
+      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
+      ctx.fillStyle = `rgba(255,110,80,${(0.5 + 0.5 * Math.abs(Math.sin(game.time * 10))).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = 'rgba(255,170,140,0.9)'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
+    }
     // Propeller noise indicator (direction only)
     for (const sh of game.ships) {
       const d = dist(sh.x, sh.y, w.x, w.y);

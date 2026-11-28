@@ -561,9 +561,9 @@ class Prey extends Creature {
       if (this.exhausted && this.stamina >= ST.recoverTo) this.exhausted = false;
     }
     preyMoveExtras(this, dt, game, fleeing, attacking, fleeing && !wasFleeing); // jets, bursts, lunges, ink
-    if (!sp.nearFloor) {
-      if (this.y < sp.depthMin) this.vy += 80 * dt;
-      if (this.y > sp.depthMax) this.vy -= 80 * dt;
+    if (!sp.nearFloor) { // stay in the depth band: big deep fish never come up to the surface, even fleeing
+      if (this.y < sp.depthMin) { this.vy += (80 + (sp.depthMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
+      if (this.y > sp.depthMax) { this.vy -= (80 + (this.y - sp.depthMax) * 2) * dt; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; }
       const A = CONFIG.terrainAvoid;
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }

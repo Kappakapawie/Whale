@@ -55,7 +55,7 @@ class Torpedo {
     this.solid = makeSolid('human', [], this);
     this.updatePoly();
   }
-  updatePoly() { this.poly = transformShape(SHAPES.torpedo, this.x, this.y, this.angle, 1.2); this.solid.poly = this.poly; refreshSolid(this.solid); }
+  updatePoly() { this.poly = transformShape(SHAPES.torpedo, this.x, this.y, this.angle, CONFIG.subs.torpedoScale); this.solid.poly = this.poly; refreshSolid(this.solid); }
   update(dt, game) {
     const C = CONFIG.subs, w = game.whale;
     if (w.alive) { // turns slowly toward the whale: a sharp turn dodges it
