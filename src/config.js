@@ -186,10 +186,11 @@ const CONFIG = {
 
   // Momentum (upgrade, stat `momentum`): after swimming straight (turning less than turnTolerance rad/s, at least
   // minSpeed of your top speed) for delays[level - 1] s you get +boost speed, easing in over rampTime s.
-  momentum: { boost: 0.3, delays: [5, 3.5, 2, 1.2], turnTolerance: 0.35, minSpeed: 0.5, rampTime: 0.8 },
+  // boosts[level - 1]: higher levels also make the boost itself bigger
+  momentum: { boost: 0.3, boosts: [0.3, 0.4, 0.5, 0.6], delays: [5, 3.5, 2, 1.2], turnTolerance: 0.35, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
-  points: { perDietStep: 1, squidBonus: 1 },   // diet steps to a squid species give squidBonus extra
+  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
   // steps: how many of your top species each diet step needs - the first steps are quick (5, 6, ...), then unlockAfter
   diet: { unlockAfter: 10, steps: [5, 6, 7, 8, 9], start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
@@ -354,7 +355,7 @@ const CONFIG = {
   // wanted.trackAlwaysAt stars), hold a standoff, and fire homing torpedoes (turn slowly: dodge with a sharp turn;
   // they run out after torpedoLife s). huntSpeed stays below the whale's swim speed. On sonar they always stay a
   // level-1 echo (echoLevel familiarity: a vague dashed blob).
-  subs: { length: 700, depthMin: 750, depthMax: 3750, speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
+  subs: { length: 700, depthMin: 2500, depthMax: 6000, // only below 1000 m speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
           senseRange: 2200, standoff: 550, fireRange: 1000, cooldown: 7, minCooldown: 3.5,
           // torpedoes: speed x sqrt(size); they run for long enough to cover fireRange x size x torpedoReach
           torpedoSpeed: 140, torpedoTurn: 0.9, torpedoReach: 1.3, torpedoDamage: 18, echoLevel: 0.15,
@@ -470,7 +471,7 @@ const CONFIG = {
 
   ship: {
     hp: 100, // Breach Strike damage sinks ships
-    speed: 35, maxSpeed: 115, patrolRange: 1500,
+    speed: 50, maxSpeed: 115, patrolRange: 1500,
     heatRampTime: 300, maxShips: 3, fanOut: 500,
     harpoonRange: 650, maxHarpoonRange: 1000, harpoonDepth: 260,
     harpoonCooldown: 4, minHarpoonCooldown: 1.8, cooldownJitter: 0.35, // each ship fires on its own rhythm (+-35%) harpoonSpeed: 450, harpoonDamage: 28,

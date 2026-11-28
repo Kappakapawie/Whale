@@ -263,7 +263,7 @@ class Game {
     while (this.ships.length < wantShips) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const baseX = this.whaleIntel ? this.whaleIntel.x : w.x;
-      this.ships.push(new Ship(baseX + side * rand(Math.max(2500, minD), this.activeRadius()), rand(-SC.fanOut, SC.fanOut)));
+      this.ships.push(new Ship(baseX + side * rand(Math.max(2000, minD), Math.max(3200, minD + 1200)), rand(-SC.fanOut, SC.fanOut))); // close enough to find you
       if (!this.humansAnnounced) {
         this.humansAnnounced = true;
         this.say('You have grown big enough to attract whalers. Beware the surface.', 6, '#ffb070');
@@ -900,7 +900,8 @@ class Game {
     this.quests.onEat(sp, !!struggle);
     const scoreText = Math.max(1, Math.round(epGain));
     if (first) {
-      this.popup(p.x, p.y, `FIRST ${sp.name.toUpperCase()}! +${scoreText} (x${CONFIG.growth.firstCatchBonus})`, '#ffd166');
+      w.points += CONFIG.points.perNewSpecies; // every new species is worth an upgrade point
+      this.popup(p.x, p.y, `FIRST ${sp.name.toUpperCase()}! +${scoreText} (x${CONFIG.growth.firstCatchBonus}) · +${CONFIG.points.perNewSpecies} upgrade point`, '#ffd166');
     } else {
       this.popup(p.x, p.y, r < 0.3 ? `+${scoreText} · barely a snack` : `+${scoreText}`, r < 0.3 ? '#7f97a8' : '#9fe8ff');
     }

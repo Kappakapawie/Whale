@@ -107,7 +107,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   ignore you; seen by their glow and on sonar. They always stay mysterious: their sonar image never gets past
   `model.mythicMaxF` (vague, at least `mythicMinError` wrong), never shows a path, can't be echo-locked and
   never drops its echo lines (`Game.isMythic`).
-- **Submarines** (`src/subs.js`, `CONFIG.subs`, `Game.manageSubs`): rare human submarines patrol the mid-depths
+- **Submarines** (`src/subs.js`, `CONFIG.subs`, `Game.manageSubs`): rare human submarines patrol below 1000 m
   (one at a time, `spawnChance`). While you are WANTED there are `perStar` per star (max `maxSubs`): they hunt you,
   hold a standoff and fire homing torpedoes that turn slowly (dodge with a sharp turn) and run out; speed and reach
   scale with your size, `huntSpeed` stays below your swim speed. On sonar a submarine NEVER resolves: its hologram
@@ -169,7 +169,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   species in your diet and the next one is added automatically (`Whale.checkDiet`). The player can NOT buy diet.
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
 - **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
-  (`points.perDietStep`, +`squidBonus` when the new prey is any squid), some quest rewards and the kraken.
+  (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
+  (`points.perNewSpecies`), some quest rewards and the kraken.
   About 16 points per whole game - keep it scarce.
 - **Quests supplement upgrades** (`src/quests.js`, `CONFIG.quests`). Always some active: 3 early, at least 5 in the
   midgame. Types: eat N of a species, eat N of tier T or higher, fully scan a species, dive to X m, swim X km,
@@ -179,6 +180,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   swim DOWN - diving is never held back), and whalers can
   lob harpoons over the water from long range at a surfaced whale (`ship.lobRange`).
 - **Orcas sprint** briefly (`orca.sprintMult`) when far from their ring slot, to get into a better position.
+- **Whalers always come for your blow**: a ship sails to your last known surfacing point (`whaleIntel`) from the
+  start, not only once the heat rises, and new ships spawn within ~2-3 km. The manta's sonar outline includes its
+  spread wings (its 3D model is tilted toward you).
 - **Whalers fire out of step**: every ship's harpoon cooldown is jittered (`ship.cooldownJitter`) and starts random.
 - **Whalers escalate and track you.** From `humansAtSize` a heat value rises 0 -> 1 over `ship.heatRampTime`:
   more ships, faster, longer and more frequent harpoons. Ships sail to where they *predict* you will surface,
@@ -280,7 +284,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   overview of the whole tree.
 - **Sprint is an attack burst** (`whale.sprintDuration` 3 s, +1 s per Sprint Distance level, `sprintCooldown` 7 s): hold Shift to sprint, let go to stop
   early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
-- **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% speed
+- **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +30% / +40% / +50% speed
   (a MOMENTUM tag shows under the bars).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),

@@ -15,7 +15,8 @@ const SHAPES = {
               [-30, 7], [-5, 9], [16, 4]],
   shark: [[50, 3], [40, -7], [20, -11], [6, -12], [-4, -30], [-12, -12], [-34, -8], [-42, -4], [-50, -24], [-45, 0], [-50, 10],
           [-40, 5], [-20, 9], [-4, 10], [2, 17], [10, 11], [32, 10]],
-  ray: [[50, 2], [36, -6], [12, -10], [-14, -8], [-26, -3], [-50, -1], [-50, 1], [-26, 3], [-10, 6], [20, 7], [40, 5]],
+  // the manta as the sonar sees it: the 3D model is tilted toward you (viewRoll), so the spread wings are part of it
+  ray: [[50, 2], [40, -8], [24, -40], [10, -74], [2, -70], [-6, -12], [-50, -1], [-50, 1], [-6, 12], [2, 70], [10, 74], [24, 40], [40, 8]],
   octopus: [[50, 0], [44, -16], [28, -24], [10, -20], [0, -10], [-50, -18], [-18, -3], [-50, 2], [-18, 5], [-46, 20], [0, 12],
             [12, 22], [30, 24], [44, 16]],
   squid: [[46, 0], [31, -12], [5, -14], [-8, -9], [-46, -14], [-18, -4], [-54, 0], [-18, 4], [-46, 14], [-8, 9], [5, 14], [31, 12]],
@@ -202,7 +203,7 @@ class Whale {
     // the surface only slows you while you stay up there: diving down is never held back
     const surfaceSlow = atSurface && iy <= 0 ? s.surfaceSpeedMult : 1;
     const mult = (this.sprinting ? s.sprintMultiplier : 1) * surfaceSlow * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
-               * (1 + MO.boost * this.momentumK);
+               * (1 + (MO.boosts[Math.min(lv, MO.boosts.length) - 1] || 0) * this.momentumK);
     this.atSurface = atSurface;
 
     if (inWater) {
@@ -775,7 +776,7 @@ class Ship {
     }
     const speed = lerp(c.speed, c.maxSpeed, heat);
     const intel = game && game.whaleIntel;
-    if (intel && heat > 0) {
+    if (intel) { // they always go after your last known blow (even before the heat rises)
       // Sail to where the whale is predicted to surface: last known position + heading, plus some error.
       const age = Math.min(game.time - intel.t, c.maxLeadTime);
       const tx = intel.x + intel.vx * age * lerp(0.4, 0.95, heat) + intel.err + this.offset * lerp(1, 0.35, heat);

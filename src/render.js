@@ -962,7 +962,7 @@ function drawHUD(ctx, game) {
     // sprint: a thin meter under FOOD - cyan while ready/remaining, grey while it recharges
     const sprintF = w.sprintActive ? w.sprintLeft / s.sprintDuration : w.sprintCd > 0 ? 1 - w.sprintCd / (w.sprintCdMax || 1) : 1;
     ctx.fillStyle = w.sprintActive || w.sprintCd <= 0 ? HUD.cyan : 'rgba(160,175,185,0.6)'; ctx.fillRect(fx, 84, BW * clamp(sprintF, 0, 1), 2);
-    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boost * 100)}%`, L, game.wanted > 0 ? 198 : 162, HUD.cyan); ctx.globalAlpha = 1; }
+    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boosts[Math.min(Math.round(s.momentum), CONFIG.momentum.boosts.length) - 1] * 100)}%`, L, game.wanted > 0 ? 198 : 162, HUD.cyan); ctx.globalAlpha = 1; }
     bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);
