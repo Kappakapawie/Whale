@@ -116,8 +116,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
   applied in `recomputeStats` via `zonePenalty`). Adaptation grows by surviving there (full after `soak` s) and by
   meals there (1/`meals` each; fights x`fightMult`, killing a zone predator x`predatorMult`). At 1 you rule it:
-  +`apexPoints`, and its predators fear you - orcas flee you, Frilled Hunters
-  (Deep) and Abyssal Sharks (Abyss) flee (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
+  +`apexPoints`, and its predators fear you - Frilled Hunters
+  (Deep) and Abyssal Sharks (Abyss) flee - but ORCAS never stop hunting you (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.
@@ -176,6 +176,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   more ships, faster, longer and more frequent harpoons. Ships sail to where they *predict* you will surface,
   from intel gathered when you spout, are spotted near the surface, or are heard clicking (`Game.reportWhale`,
   `Ship.update`). The hint is: don't surface where they expect you.
+- **Orcas are always a threat.** They hunt you at any size and even when you rule the Shallows: every pod within
+  `orca.huntRange` (x size) comes for you, seen or not (they echolocate too), down to their natural dive limit
+  (`orca.depthMax` 1925 units, ~770 m; pods spawn anywhere in that band). From afar they close in fast
+  (`approachSpeed`); within `approachDist` x size they hunt at `huntSpeed` (below your swim speed). Only the close
+  chase counts toward `maxChase`; then they rest `giveUpCooldown` s and come again. Dive below ~770 m to shake them.
 - **Orcas surround.** Pods hunt whales of any size by taking slots on a ring around you; once the ring is closed
   (everyone near and spread around you) they rush in (`Pod.updateTactics`). Keep moving and they can't close it.
 - **Seafloor cables** (`CONFIG.cables`, built per chunk in `World.buildChunk`) shock you on contact, throw you off,
@@ -411,9 +416,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   flees, inedible prey ignores you. Sleeper sharks attack you while you're too small for them. The giant squid has
   hp, needs several bites (`stats.bite`) and fights back; eating it wins the game (you can keep swimming after).
 - Size = `1 + (maxSize-1) * sqrt(mass / massForMax)`; early growth is fast, late growth slow.
-- Orca pods patrol 0–750 m inside a home territory. They spot you by sight (worse in the dark) or by hearing your
-  clicks. A pod gives up after `maxChase` seconds, then ignores you for `giveUpCooldown` seconds, never hunts
-  outside its `territory`, and stops hunting whales of `fearSize` or bigger.
+- Orca pods roam 0–770 m and always come for you (see "Orcas are always a threat"); sight and your clicks alert them
+  from even further. A pod gives up after `maxChase` s of close chase, rests `giveUpCooldown` s, and never hunts
+  outside its (large) `territory`.
 - Whaling ships appear once `size >= growth.humansAtSize` (~half of max) and harpoon whales near the surface.
 - Returning echoes from creatures also play a faint audio tick.
 - Upgrades are per run (lost on death).

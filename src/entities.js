@@ -633,8 +633,9 @@ class Pod {
     this.tiredT -= dt;
     if (this.alertT > 0) {
       this.alertT -= dt;
-      this.chaseT += dt;
       const w = game.whale;
+      // only the close chase counts toward giving up - the approach from afar doesn't
+      if (this.members.some(m => dist(m.x, m.y, w.x, w.y) < CONFIG.orca.approachDist * w.size)) this.chaseT += dt;
       if (this.chaseT > CONFIG.orca.maxChase || !this.inTerritory(this.tx, this.ty) || !w.alive) { this.giveUp(game); return; }
       this.updateTactics(dt, w);
       if (this.alertT <= 0) { const c = this.center(); this.x = c.x; this.y = c.y; this.chaseT = 0; this.pick(game); }
@@ -661,16 +662,9 @@ class Orca extends Creature {
     this.biteT -= dt; this.sprintT = (this.sprintT || 0) - dt; this.sprintCd = (this.sprintCd || 0) - dt;
     const d = dist(this.x, this.y, w.x, w.y);
     const sight = c.sightRange * lightAt(w.y) + c.closeSense * w.size;
-    const ruled = w.apex.has('shallows'); // you rule the Shallows: the orcas fear you and keep away (never food)
-    if (ruled) {
-      pod.alertT = 0;
-      if (d < sight + 300 * w.size) this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), c.huntSpeed * 0.9, dt, 3);
-      else this.steer(pod.x + this.ox, pod.y + this.oy, c.patrolSpeed, dt, 1.2);
-      this.avoidTerrain(dt, game, CONFIG.terrainAvoid.minMargin); this.integrate(dt, game);
-      return;
-    }
-    if (w.alive && d < sight) pod.alert(w.x, w.y, w.size);
-    const sees = pod.alertT > 0 && w.alive && d < sight;
+    // orcas are always a threat: they come for you whenever you are within huntRange (and in their depth), seen or not
+    if (w.alive && (d < sight || d < c.huntRange * w.size)) pod.alert(w.x, w.y, w.size);
+    const sees = pod.alertT > 0 && w.alive && (d < sight || d < c.huntRange * w.size); // they track you by echolocation
 
     if (pod.alertT > 0) {
       let tx, ty;
@@ -686,7 +680,8 @@ class Orca extends Creature {
       } else if (sees) { tx = w.x; ty = w.y; }
       else { tx = pod.tx + this.ox * 0.6; ty = pod.ty + this.oy * 0.6; }
       ty = clamp(ty, c.depthMin, c.depthMax);
-      this.steer(tx, ty, c.huntSpeed * (this.sprintT > 0 ? c.sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
+      const far = d > c.approachDist * w.size; // closing in from afar is fast; near you they hunt below your swim speed
+      this.steer(tx, ty, far ? c.approachSpeed : c.huntSpeed * (this.sprintT > 0 ? c.sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
     } else {
       this.steer(pod.x + this.ox, pod.y + this.oy, c.patrolSpeed, dt, 1.2);
     }

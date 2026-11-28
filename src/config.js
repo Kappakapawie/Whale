@@ -404,14 +404,17 @@ const CONFIG = {
             types: { void: { weight: [1, 1], width: [4000, 9000], depth: [6200, 7000] } } },
 
   orca: {
-    podSize: 3, depthMin: 30, depthMax: 1500,
+    podSize: 3, depthMin: 30, depthMax: 1925, // orcas dive to ~770 m
     patrolSpeed: 30, huntSpeed: 37, // as fast as a full-grown whale: a small whale outswims them, a big one must not get surrounded
     sightRange: 650,  // multiplied by light at the whale's depth
     closeSense: 130,  // always noticed inside this distance
     memory: 2.5,      // seconds a pod keeps hunting after losing sight/sound of you
-    maxChase: 12,     // after this many seconds of chasing, the pod gives up
-    giveUpCooldown: 40, // seconds the pod then ignores you
-    territory: 1800,  // pods never hunt further than this from their home
+    // far away (> approachDist x size) they close in fast at approachSpeed; near you they hunt at huntSpeed (below your swim)
+    approachSpeed: 110, approachDist: 900,
+    huntRange: 4800,  // x size: orcas ALWAYS come for you within this range (they echolocate too) - they are always a threat
+    maxChase: 30,     // after this many seconds of chasing, the pod gives up (then rests giveUpCooldown s)
+    giveUpCooldown: 12, // seconds the pod then rests before it comes for you again
+    territory: 12000, // pods never hunt further than this from their home
     // Pods hunt whales of ANY size by surrounding them: each orca takes a slot on a ring around you
     // (ringRadius + ringPerSize x size). Once the ring is closed for encircleTime they rush in for attackTime.
     ringRadius: 150, ringPerSize: 120, ringSpin: 30, // ringSpin = units/s along the ring

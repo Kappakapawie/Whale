@@ -106,7 +106,7 @@ class Game {
     w.adapt[z.id] = Math.min(1, (w.adapt[z.id] || 0) + k / z.meals);
     if (w.adapt[z.id] >= 1) {
       w.apex.add(z.id); w.points += Z.apexPoints; w.zonePenalty = 0; w.recomputeStats();
-      const prey = { shallows: 'The orcas fear you now.', deep: 'The Frilled Hunters fear you now.',
+      const prey = { shallows: 'The orcas still hunt you - they always will.', deep: 'The Frilled Hunters fear you now.',
                      abyss: 'The Abyssal Sharks fear you now, and the Kraken lets you be.', cosmos: 'The stars are yours.' }[z.id] || '';
       this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point. ${prey}`, 7, '#ffd166');
       this.sfx.chomp();
@@ -366,7 +366,7 @@ class Game {
 
   spawnPod(minD) {
     const c = CONFIG.orca;
-    const p = this.randomWaterPoint(100, 900, null, null, this.whale, Math.max(2500, minD));
+    const p = this.randomWaterPoint(100, CONFIG.orca.depthMax - 200, null, null, this.whale, Math.max(2500, minD)); // anywhere orcas dive
     if (!p) return;
     const pod = new Pod(p.x, p.y); pod.pick(this);
     for (let i = 0; i < c.podSize; i++) {
