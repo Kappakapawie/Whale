@@ -161,6 +161,7 @@ const CONFIG = {
       inedible:  [255, 222, 90],
       cable:     [225, 160, 255],
       flora:     [175, 205, 255], // plants and corals
+      hazard:    [255, 170, 90],  // toxic barrels
     },
     // Cable echoes are volatile: lines jitter (jitter screen px) and flicker as if current runs through them, with
     // sparks forking off (sparkChance per line per frame, sparkLen screen px).
@@ -578,6 +579,13 @@ const CONFIG = {
     forageRadius: 90, forageSpeed: 0.55, foragePause: [0.4, 1.4], restSpeed: 0.1,
     millRadius: 160, millSpin: 0.5, wobble: 18,
   },
+
+  // Radioactive dump sites (life.js: buildToxicZone/updateToxic/drawToxic): rare (`chance` per chunk, never near the
+  // start) clusters of barrels on the seabed. Each leaking barrel lets out blobs of a glowing green liquid
+  // (`leakEvery` s) that rise (`rise`), drift with the current (`drift`), swell and fade over `life` s - trails in the
+  // water. Touching the liquid poisons you for `poison` s (CONFIG.poison effects). Barrels echo orange on sonar.
+  toxic: { chance: 0.05, minDistFromStart: 6000, barrels: [3, 7], leakChance: 0.7, leakEvery: [0.2, 0.5], life: 22,
+           rise: 14, drift: 9, size: [22, 44], grow: 2.2, poison: 14, maxBlobs: 700, color: [120, 255, 90] },
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

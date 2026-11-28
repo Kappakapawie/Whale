@@ -237,7 +237,7 @@ class Whale {
     if (this.oxygen <= 0) { this.oxygen = 0; this.damage(s.suffocateDamage * dt, 'You drowned.', game, true); }
     if (this.energy <= 0) { this.energy = 0; this.damage(s.starveDamage * dt, 'You starved.', game, true); }
     else if (this.energy > 40 && this.oxygen > 0 && !(this.poisonT > 0)) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
-    if (this.poisonT > 0) this.damage(CONFIG.poison.damage * s.maxHealth * dt, 'Killed by stonefish venom.', game, true);
+    if (this.poisonT > 0) this.damage(CONFIG.poison.damage * s.maxHealth * dt, this.poisonReason || 'Poisoned.', game, true);
     this.invuln -= dt;
   }
 

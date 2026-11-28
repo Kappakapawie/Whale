@@ -195,6 +195,7 @@ function buildDecor(world, x0, cw, rng) {
     out.push(d);
   }
   buildShallowLife(world, x0, cw, rng, out); // coral reefs (with reef fish) and seagrass meadows
+  buildToxicZone(world, x0, cw, rng, out);   // rare radioactive dump sites (barrels leaking glowing liquid)
   return out;
 }
 
@@ -212,6 +213,7 @@ function drawDecor(ctx, list, x0, x1, t) {
           ctx.beginPath(); ctx.ellipse(lx + 10, ly, 12, 4, 0.5, 0, TAU); ctx.fill(); }
         break; }
       case 'coral': drawCoral(ctx, d, t); break;
+      case 'barrel': drawBarrel(ctx, d); break;
       case 'seagrass': drawSeagrass(ctx, d, t); break;
       case 'reef': case 'lophelia': {
         const col = d.type === 'lophelia' ? '#d8d2c4' : ['#e08a6a', '#d0a040', '#a070c0'][Math.floor(d.seed) % 3];

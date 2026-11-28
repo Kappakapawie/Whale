@@ -554,7 +554,7 @@ class Game {
     this.echoGore(res, h.x, h.y);
     let krakenD = null;
     for (const [solid, d] of res.hitSolids) {
-      if (solid.kind === 'terrain' || solid.kind === 'cable' || solid.kind === 'flora') continue;
+      if (solid.kind === 'terrain' || solid.kind === 'cable' || solid.kind === 'flora' || solid.kind === 'hazard') continue;
       if (solid.owner instanceof Kraken) { krakenD = krakenD === null ? d : Math.min(krakenD, d); continue; }
       this.sfx.echo(2 * d / res.speed, 1 - d / res.range, solid.kind);
       this.scanCreature(solid.owner, this.time + d / res.speed, s.echoLifeMult);
@@ -594,6 +594,7 @@ class Game {
     if (solid.kind === 'terrain') return 'terrain';
     if (solid.kind === 'cable') return 'cable';
     if (solid.kind === 'flora') return 'flora';
+    if (solid.kind === 'hazard') return 'hazard';
     const o = solid.owner;
     if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'edible';
     return o instanceof Prey && this.whale.canEat(o.sp) ? 'edible' : 'inedible';
@@ -842,7 +843,7 @@ class Game {
       const P = CONFIG.poison;
       f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'edible', 0, 0, true);
       w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
-      w.poisonT = P.duration;
+      w.poisonT = P.duration; w.poisonReason = 'Killed by stonefish venom.';
       this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
       this.popup(f.x, f.y - 20, 'POISONED', '#c8f06a');
     }
@@ -1120,7 +1121,7 @@ class Game {
     if (this.kraken) this.kraken.update(dt, this);
     for (const f of this.fauna) f.update(dt, this);
     if (this.fauna.some(f => f.dead)) this.fauna = this.fauna.filter(f => !f.dead); // eaten by an anglerfish
-    updateAlgae(this, dt); updateDrift(this, dt);
+    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);

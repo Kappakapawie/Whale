@@ -275,6 +275,7 @@ function drawGame(game) {
     ctx.restore();
   }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
+  drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);

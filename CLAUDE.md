@@ -269,6 +269,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
   a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).
+- **Radioactive dump sites** (`CONFIG.toxic`, `buildToxicZone`/`updateToxic`/`drawToxic`/`drawBarrel` in life.js): rare
+  (`chance` per chunk, never near the start) clusters of hazard barrels on the seabed at any depth. Leaking barrels
+  release blobs of glowing green liquid that rise and drift with the current as trails (drawn after the darkness, so
+  you see them in the deep). Touching the liquid poisons you (`toxic.poison` s, same effects as stonefish venom,
+  `whale.poisonReason`). Barrels are sonar solids of kind `hazard` (echo orange).
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef

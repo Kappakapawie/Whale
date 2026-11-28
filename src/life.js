@@ -754,3 +754,86 @@ function drawReefFish(ctx, game, inView) {
     ctx.fillStyle = f.def.color; tracePoly(ctx, f.poly); ctx.fill();
   }
 }
+
+// ================================================================ radioactive dump sites
+// Rare clusters of barrels on the seabed (CONFIG.toxic). Leaking barrels let out blobs of glowing green liquid that
+// rise and drift away as trails; touching them poisons you. The barrels are sonar solids (kind 'hazard').
+function buildToxicZone(world, x0, cw, rng, out) {
+  const T = CONFIG.toxic;
+  out.toxic = [];
+  if (world.cosmic || Math.abs(x0) < T.minDistFromStart || rng() >= T.chance) return;
+  const cx = x0 + cw * (0.25 + 0.5 * rng()), zone = { id: Math.round(cx), x: cx, barrels: [] };
+  const n = T.barrels[0] + Math.floor(rng() * (T.barrels[1] - T.barrels[0] + 1));
+  for (let i = 0; i < n; i++) {
+    const bx = cx + (rng() - 0.5) * 260, fy = world.floorAt(bx), tipped = rng() < 0.45;
+    const d = { type: 'barrel', x: bx, y: fy, h: tipped ? 24 : 36, w: tipped ? 36 : 24, tipped, a: (rng() - 0.5) * (tipped ? 0.3 : 0.25),
+                seed: rng() * 1000, leak: rng() < T.leakChance, rust: rng() };
+    const c = Math.cos(d.a), s = Math.sin(d.a), hw = d.w / 2, hh = d.h, cy = fy - hh / 2 + 2;
+    d.cx = bx; d.cy = cy;
+    d.solids = [makeSolid('hazard', [[-hw, -hh / 2], [hw, -hh / 2], [hw, hh / 2], [-hw, hh / 2]].map(([px, py]) => [bx + px * c - py * s, cy + px * s + py * c]))];
+    out.push(d); zone.barrels.push(d);
+  }
+  out.toxic.push(zone);
+}
+
+function drawBarrel(ctx, d) {
+  ctx.save(); ctx.translate(d.cx, d.cy); ctx.rotate(d.a);
+  const hw = d.w / 2, hh = d.h / 2;
+  ctx.fillStyle = d.rust > 0.5 ? '#7a5a2a' : '#8a7a24'; roundRect(ctx, -hw, -hh, d.w, d.h, 3); ctx.fill();
+  ctx.fillStyle = '#2a2418'; // ribs
+  if (d.tipped) { ctx.fillRect(-hw * 0.35, -hh, 2, d.h); ctx.fillRect(hw * 0.35, -hh, 2, d.h); }
+  else { ctx.fillRect(-hw, -hh * 0.35, d.w, 2); ctx.fillRect(-hw, hh * 0.35, d.w, 2); }
+  ctx.fillStyle = '#e8d040'; ctx.beginPath(); ctx.arc(0, 0, Math.min(hw, hh) * 0.45, 0, TAU); ctx.fill(); // hazard mark
+  ctx.fillStyle = '#1a1a10';
+  for (let k = 0; k < 3; k++) { const a = k * TAU / 3 - Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, Math.min(hw, hh) * 0.4, a - 0.45, a + 0.45); ctx.fill(); }
+  ctx.restore();
+}
+
+function updateToxic(game, dt) {
+  const T = CONFIG.toxic, w = game.whale;
+  if (game.cosmic) { game.toxicBlobs = []; return; }
+  const blobs = game.toxicBlobs || (game.toxicBlobs = []), R = game.activeRadius();
+  for (const z of game.world.toxic || []) {
+    if (Math.abs(z.x - w.x) > R) continue;
+    for (const b of z.barrels) {
+      if (!b.leak) continue;
+      b.leakT = (b.leakT ?? rand(0, 1)) - dt;
+      if (b.leakT > 0 || blobs.length >= T.maxBlobs) continue;
+      b.leakT = rand(T.leakEvery[0], T.leakEvery[1]);
+      blobs.push({ x: b.cx + rand(-4, 4), y: b.cy - b.h * 0.4, vx: rand(-3, 3), vy: -T.rise * rand(0.6, 1.3), r: rand(T.size[0], T.size[1]) * 0.5,
+                   age: 0, life: T.life * rand(0.7, 1.2), ph: rand(0, TAU) });
+    }
+  }
+  const cur = T.drift * Math.sin(game.time * 0.05 + 1.3), ax = whaleAxis(w), bodyR = 26 * w.bodyScale();
+  let touched = false;
+  for (const b of blobs) {
+    b.age += dt;
+    b.vx += (cur - b.vx) * 0.3 * dt + Math.sin(game.time * 0.7 + b.ph) * 2 * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    const r = b.r * (1 + T.grow * b.age / b.life);
+    if (!touched && w.alive) {
+      const c = closestOnSeg(b.x, b.y, ax[0], ax[1], ax[2], ax[3]);
+      if (dist(b.x, b.y, c[0], c[1]) < r * 0.8 + bodyR && b.age / b.life < 0.85) touched = true;
+    }
+  }
+  game.toxicBlobs = blobs.filter(b => b.age < b.life && Math.abs(b.x - w.x) < R * 1.2);
+  if (touched) {
+    if (!(w.poisonT > 0)) { game.say('Radioactive sludge! It seeps into you - you are POISONED.', 4, '#b8ff6a'); game.sfx.hurt(); }
+    w.poisonT = Math.max(w.poisonT || 0, T.poison); w.poisonReason = 'Killed by radioactive waste.';
+  }
+}
+
+// The leaking liquid glows (drawn after the darkness, so it is seen in the deep too): soft green blobs in trails.
+function drawToxic(ctx, game, px) {
+  const T = CONFIG.toxic, blobs = game.toxicBlobs;
+  if (!blobs || !blobs.length) return;
+  const c = T.color, t = game.time;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const b of blobs) {
+    const f = b.age / b.life, r = b.r * (1 + T.grow * f) * (1 + 0.08 * Math.sin(t * 2 + b.ph));
+    const a = Math.min(1, b.age * 2) * (1 - f) * 0.45;
+    if (a < 0.02) continue;
+    glowDot(ctx, b.x, b.y, Math.max(r * 1.6, 4 * px), c, a);
+  }
+  ctx.restore();
+}

@@ -27,7 +27,7 @@ class World {
     this.rocks = [];  // active rocks/pillars (collision)
     this.cables = []; // active seafloor cables (hurt on contact)
     this.decor = [];  // seabed decorations (fauna.js)
-    this.reefs = []; this.floraSolids = []; // coral reefs (life.js) and the sonar outlines of all decorations
+    this.reefs = []; this.floraSolids = []; this.toxic = []; // + radioactive dump sites (life.js) // coral reefs (life.js) and the sonar outlines of all decorations
   }
 
   // Smooth 1D value noise in 0..1
@@ -154,10 +154,10 @@ class World {
       if (k < c0 - 1 || k > c1 + 1) { this.chunks.delete(k); changed = true; }
     }
     if (changed) {
-      this.solids = []; this.rocks = []; this.cables = []; this.decor = []; this.reefs = []; this.floraSolids = [];
+      this.solids = []; this.rocks = []; this.cables = []; this.decor = []; this.reefs = []; this.floraSolids = []; this.toxic = [];
       for (const ch of this.chunks.values()) {
         this.solids.push(ch.floor, ...ch.rocks); this.rocks.push(...ch.rocks); this.cables.push(...ch.cables); this.decor.push(...ch.decor);
-        this.reefs.push(...(ch.decor.reefs || []));
+        this.reefs.push(...(ch.decor.reefs || [])); this.toxic.push(...(ch.decor.toxic || []));
         for (const d of ch.decor) if (d.solids) this.floraSolids.push(...d.solids);
       }
     }
