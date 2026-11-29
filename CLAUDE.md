@@ -365,7 +365,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading. **The big squids**
   (Humboldt, giant squid, void squid: move `bigsquid`) move in BURSTS - each jet sets their speed outright, then they
-  glide - and turn on a dime (`dime`: exempt from the big-animal turn slowdown `turnScale`; they only snap round while
+  glide - and turn on a dime (only the Humboldt really does: the giant and void squid are big enough that `weight` caps their turning) (`dime`: exempt from the big-animal turn slowdown `turnScale`; they only snap round while
   moving fast, so a slow glide doesn't jitter). Fleeing, they juke sharply sideways when you get close
   (`evadeRange`/`evadeAngle`/`evadeBurst`); attacking, they brace (`strikeWind`) and shoot straight at where you are
   (`strikeSpeed` x their chase speed for `strikeTime`), then whip round and strike again - dodge sideways.
@@ -526,7 +526,11 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   three-quarter views (`yawWander`), banks into turns and pitches with its path; bodies undulate (fish side to side,
   whales up and down, rays/turtles flap) with the wave running head -> tail. **Big animals turn slowly and bend**:
   heading and yaw change at `turnScale` (sqrt(90 / length), at least 0.3) and the body curves into a turn with the
-  tail lagging (`models3d.bend`, `v3.bend`). The Leviathan has a dropped jaw full of fangs and a dark red maw. Flat animals (manta, turtle) get a `viewRoll` so you see their backs.
+  tail lagging (`models3d.bend`, `v3.bend`). **Weight** (`CONFIG.weight`, `weightRate` in models3d.js, used in `Creature.integrate`
+  and `anim3d`): anything at least `from` (100) long can turn at most `rate` x (from/length)^`exp` rad/s - its heading
+  in the screen plane AND its 3D yaw - and its swimming direction follows its heading (`align`), so big animals carve
+  arcs instead of flipping round: ~2 s for a swordfish, ~3 s for a manta, ~4 s for an oarfish/giant squid, ~7 s for a
+  blue whale. Orcas and subs are `agile` (exempt); smaller animals (and the Humboldt squid's turn on a dime) aren't capped. The Leviathan has a dropped jaw full of fangs and a dark red maw. Flat animals (manta, turtle) get a `viewRoll` so you see their backs.
   Carcasses float belly up. Glows follow the 3D pose (`project3d`). Collision, sonar and holograms still use the
   flat `SHAPES`. Tiny on-screen creatures use fewer segments or the flat polygon (LOD). A new shape needs a
   `MODELS3D` entry in the same coordinates as its `SHAPES` entry, else it falls back to flat.

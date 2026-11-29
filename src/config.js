@@ -764,6 +764,11 @@ const CONFIG = {
   // three-quarter view so you see it from several angles. enabled false = the old flat polygons.
   // bend: how far the tail swings out when the body bends into a turn (model units at full turn); big animals also
   // turn slower (turnScale in models3d.js: yaw and heading change at sqrt(90 / length), at least 0.3).
+  // Weight: big animals (length >= from) turn at most rate x (from / length)^exp rad/s - heading in the screen plane and
+  // the 3D yaw (x yawMult) - and their swimming direction follows their heading (align per s), so they carve arcs
+  // instead of flipping round. ~2 s for a manta to turn round, ~4 s for a giant squid, ~8 s for a blue whale.
+  // Orcas and subs are exempt (agile); small animals (and the Humboldt squid's turn on a dime) are untouched.
+  weight: { from: 100, rate: 2.2, exp: 0.7, align: 2.5, yawMult: 1.2 },
   models3d: { enabled: true, waveAmp: 8, ring: 10, yawRate: 2.6, yawWander: 0.45, bend: 14, lowPx: 30, lowRing: 6, minPx: 3 }, // LOD: under lowPx on screen use lowRing segments, under minPx flat
 
   // Eating zone: a capsule along the lower jaw, from `front` to `back` (whale-local units, body length ~190,

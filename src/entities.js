@@ -426,11 +426,18 @@ class Creature {
       if (vn < 0) { this.vx -= res.nx * vn; this.vy -= res.ny * vn; }
     }
     const vNow = Math.hypot(this.vx, this.vy);
+    const maxRate = weightRate(this); // big animals: a hard cap on how fast they can turn (CONFIG.weight)
     if (vNow > 4) {
       const ta = Math.atan2(this.vy, this.vx);
       // the big squids snap round only while moving with purpose - drifting slowly in a glide they turn calmly (no jitter)
       const tk = this.move && this.move.dime && this.sp && vNow < this.sp.speed * 0.8 ? 3 : (this.turnK || 5);
-      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * tk * turnScale(this))); // turnK: quick turners; big = slow
+      let d = angleDiff(this.angle, ta) * Math.min(1, dt * tk * turnScale(this)); // turnK: quick turners; big = slow
+      if (maxRate < Infinity) d = clamp(d, -maxRate * dt, maxRate * dt);
+      this.angle = wrapAngle(this.angle + d);
+    }
+    if (maxRate < Infinity && vNow > 1) { // weight: a heavy body can't slide sideways or reverse on the spot - its
+      const k = Math.min(1, CONFIG.weight.align * dt), hx = Math.cos(this.angle), hy = Math.sin(this.angle); // swim follows its heading
+      this.vx += (hx * vNow - this.vx) * k; this.vy += (hy * vNow - this.vy) * k;
     }
     this.updatePoly();
   }
@@ -719,7 +726,7 @@ class Pod {
 
 class Orca extends Creature {
   constructor(x, y, pod) {
-    super('predator', 'orca', x, y, rand(0.95, 1.1));
+    super('predator', 'orca', x, y, rand(0.95, 1.1)); this.agile = true; // orcas are agile hunters: no weight cap on turning
     this.pod = pod; this.biteT = 0;
     this.ox = rand(-140, 140); this.oy = rand(-80, 80);
   }

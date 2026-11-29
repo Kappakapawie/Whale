@@ -110,6 +110,13 @@ const MODELS3D = {
 };
 
 // Big animals turn slowly: 1 for small ones, down to 0.3 for the giants (length in body units).
+// Weight (CONFIG.weight): a creature at least `from` long can turn at most rate x (from / length)^exp rad/s - in the
+// screen plane (heading) AND in 3D (yaw) - so a big animal swings round slowly with its whole mass. Orcas and subs are
+// `agile` (exempt). Infinity = no cap.
+function weightRate(c) {
+  const W = CONFIG.weight, len = c.length || 100 * (c.scale || 1);
+  return c.agile || len < W.from ? Infinity : W.rate * Math.pow(W.from / len, W.exp);
+}
 function turnScale(c) { return c.move && c.move.dime ? 1 : clamp(Math.sqrt(90 / (c.length || 100 * c.scale)), 0.3, 1); } // dime: the big squids turn sharply
 
 // ---- per-creature orientation (yaw / roll / pitch) and swim animation, advanced at draw time
@@ -120,7 +127,7 @@ function anim3d(c, t) {
   // drift between side and three-quarter views, so you see each animal from several angles
   const wander = CONFIG.models3d.yawWander * Math.sin(t * 0.23 + v.seed) + 0.25 * Math.sin(t * 0.61 + v.seed * 2);
   const target = (facingRight ? 0 : Math.PI) + (facingRight ? wander : -wander);
-  const yr = CONFIG.models3d.yawRate * turnScale(c); // big animals swing round slowly
+  const yr = Math.min(CONFIG.models3d.yawRate * turnScale(c), weightRate(c) * CONFIG.weight.yawMult); // big animals swing round slowly
   v.yaw += clamp(angleDiff(v.yaw, target), -yr * dt, yr * dt);
   const turn = angleDiff(v.a, c.angle) / Math.max(dt, 1e-3); v.a = c.angle;
   // the body bends into turns: nose-down turning makes the tail lag up, and the other way round

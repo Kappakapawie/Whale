@@ -12,7 +12,7 @@ Object.assign(SHAPES, {
 class Submarine extends Creature {
   constructor(x, y) {
     const C = CONFIG.subs;
-    super('human', 'sub', x, y, C.length / 100);
+    super('human', 'sub', x, y, C.length / 100); this.agile = true;
     this.length = C.length; this.radius = C.length * 0.12;
     this.cool = rand(2, 5); this.wx = x; this.wy = y; this.wt = 0;
   }
