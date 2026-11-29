@@ -19,7 +19,7 @@ class Kraken {
     this.strike = null; this.strikeCd = rand(4, 8); this.warned = false; // the tentacle lash
     this.scale = K.length / 100; this.t = rand(0, 100);
     this.homeX = x; this.homeY = y; this.wx = x; this.wy = y; this.wt = 0;
-    this.grabT = 0; this.dead = false;
+    this.grabT = 0; this.dead = false; this.hp = K.hp;
     this.bodySolid = makeSolid('predator', [], this); this.bodySolid.part = 'body';
     this.armSolids = [];
     for (let a = 0; a < K.arms; a++) { const s = makeSolid('predator', [], this); s.part = 'arm' + a; this.armSolids.push(s); }
@@ -35,13 +35,14 @@ class Kraken {
     const K = CONFIG.kraken, N = K.armSegments, f = a / (K.arms - 1);
     const baseY = lerp(-8, 8, f), spread = lerp(-0.55, 0.55, f);
     const len = (a === 2 || a === 5 ? 62 : 44 + hash(a, 3) * 10); // two long feeding tentacles
-    const pts = [[-2, baseY]], half = [];
+    const zf = kArmZ(a); // each arm also fans out in depth (toward / away from you)
+    const pts = [[-2, baseY, zf * 0.25]], half = [];
     let x = -2, y = baseY;
     for (let k = 1; k <= N; k++) {
       const s = k / N;
       const ang = Math.PI + spread * (0.4 + s) + Math.sin(t * K.waveSpeed + a * 1.7 + s * 3.2) * K.waveAmp * s;
       x += Math.cos(ang) * len / N; y += Math.sin(ang) * len / N;
-      pts.push([x, y * spreadY]);
+      pts.push([x, y * spreadY, zf * (0.25 + s)]);
     }
     for (let k = 0; k <= N; k++) half.push(lerp(2.4, 0.35, k / N));
     return { pts, half };
@@ -73,10 +74,7 @@ class Kraken {
 
   // local -> world: x is foreshortened by the yaw (sx = cos(yaw): 1 side-on, ~0 head-on, negative facing left -
   // mirroring x keeps the back up), then pitched by the tilt
-  xf(pts) {
-    const c = Math.cos(this.tiltEff || 0), s = Math.sin(this.tiltEff || 0), S = this.scale, sx = this.sx;
-    return pts.map(([lx, ly]) => { const px = lx * sx * S, py = ly * S; return [this.x + px * c - py * s, this.y + px * s + py * c]; });
-  }
+  xf(pts) { const P = krakenPose(this); return pts.map(p => kProj(P, p[0], p[1], p[2] || 0)); } // real 3D (krakenPose/kProj below)
   spreadY() { return 1 + 0.7 * (1 - Math.abs(Math.cos(this.yaw))); }
   static strikeArms() { return [2, 5]; } // the two long feeding tentacles
 
@@ -118,7 +116,7 @@ class Kraken {
     this.lingerT = clamp((this.lingerT || 0) + (inRange ? dt : -2 * dt), 0, K.lingerTime * 1.5);
     if (!this.strike) {
       if (this.lingerT < K.lingerTime) return;
-      if (this.strikeCd > 0 || !w.alive || w.apex.has('abyss') || d > K.strikeRange * Math.max(1, w.size * 0.7) || d < K.length * 0.35) return;
+      if (this.strikeCd > 0 || !w.alive || d > K.strikeRange * Math.max(1, w.size * 0.7) || d < K.length * 0.35) return;
       this.strike = { phase: 'wind', t: 0, tips: [] };
       if (!this.warned) { this.warned = true; game.say('Two glowing tentacle tips rear back in the dark - dodge!', 4, '#ffd166'); }
       return;
@@ -162,9 +160,30 @@ class Kraken {
     if (f >= 1) { this.strike = null; this.strikeCd = rand(K.strikeCooldown[0], K.strikeCooldown[1]); }
   }
 
+  // Weak spots (CONFIG.kraken.weakSpots, local 3D points on the body): bite one and it hurts the Kraken; you slip off.
+  weakSpots() { const P = krakenPose(this); return CONFIG.kraken.weakSpots.map(ws => ({ ...ws, p: kWeakPos(P, ws) })); }
+  biteWeak(game) {
+    const K = CONFIG.kraken, w = game.whale;
+    if (this.biteT > 0) return false;
+    const hit = this.weakSpots().find(ws => w.canReach(ws.p[0], ws.p[1], K.weakReach * this.scale));
+    if (!hit) return false;
+    this.biteT = K.biteCooldown;
+    this.weakChain = game.time - (this.weakAtT || -99) < CONFIG.grab.weakChainTime ? (this.weakChain || 0) + 1 : 1; this.weakAtT = game.time;
+    const m = chainMult(this.weakChain), dmg = w.stats.bite * CONFIG.perfection.weakMult * m;
+    this.hp -= dmg;
+    game.sfx.chomp(1); game.shake = Math.max(game.shake || 0, CONFIG.grab.shake);
+    game.spawnGore(hit.p[0], hit.p[1], 60 * w.bodyScale(), 'predator', 0, 0, true);
+    game.popup(hit.p[0], hit.p[1] - 60, `${hit.name.toUpperCase()}!${m > 1 ? ` x${m}` : ''}  ${Math.max(0, Math.round(100 * this.hp / K.hp))}%`, '#ffe9a0');
+    const a = Math.atan2(w.y - hit.p[1], w.x - hit.p[0]), v = CONFIG.grab.bootSpeed * Math.sqrt(w.size) * 0.7; // you slip off
+    w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
+    this.lingerT = K.lingerTime * 1.5; // it is furious: the lash is ready
+    if (this.hp <= 0) krakenSlain(game, this);
+    return true;
+  }
+
   update(dt, game) {
     const K = CONFIG.kraken, w = game.whale;
-    this.t += dt; this.grabT -= dt;
+    this.t += dt; this.grabT -= dt; this.biteT = (this.biteT || 0) - dt;
     const d = dist(this.x, this.y, w.x, w.y);
     let tx, ty, speed;
     if (w.alive && d < K.senseRange * Math.max(1, w.size * 0.7)) {
@@ -197,8 +216,9 @@ class Kraken {
     this.updatePolys();
     this.updateStrike(dt, game, d);
 
-    // Arms grab whatever they touch: damage + drag toward the mantle.
-    if (!w.alive || d > K.length * 1.2 + 300 * w.size || w.apex.has('abyss')) return; // a ruler of the Abyss is left alone
+    if (!w.alive || d > K.length * 1.2 + 300 * w.size) return;
+    if (this.biteWeak(game)) return; // your jaws on one of its weak spots
+    // Arms grab whatever they touch: damage + drag toward the mantle. (Ruling the Abyss doesn't protect you from it.)
     let grabbed = false;
     for (let ai = 0; ai < this.armWorld.length; ai++) {
       const arm = this.armWorld[ai];
@@ -231,80 +251,169 @@ function drawKrakenLash(ctx, k, t, px) {
   ctx.restore();
 }
 
-// Lit drawing (before the darkness overlay): a dark mass you will practically never see this deep.
-function drawKrakenBody(ctx, k) {
-  ctx.fillStyle = '#2a2026'; tracePoly(ctx, k.bodySolid.poly); ctx.fill();
-  for (const s of k.armSolids) { tracePoly(ctx, s.poly); ctx.fill(); }
+// ---- 3D: the Kraken is a real 3D body. Local frame: x forward, y down, z toward the viewer (side-on). Its yaw turns
+// it around the vertical axis (screen x = x cos(yaw) + z sin(yaw), foreshortened like Kraken.xf), then it pitches
+// (tilt). Collision, sonar and the drawings all use this same projection, so what you see is what grabs you.
+function krakenPose(o) {
+  const yaw = o.yaw || 0, tilt = o instanceof Kraken ? (o.tiltEff || 0) : (o.tilt || 0);
+  return { x: o.x, y: o.y, sx: o.sx ?? Math.cos(yaw), sy: Math.sin(yaw), cz: Math.cos(yaw), c: Math.cos(tilt), s: Math.sin(tilt), S: o.scale };
+}
+function kProj(P, lx, ly, lz) {
+  const px = (lx * P.sx + lz * P.sy) * P.S, py = ly * P.S;
+  return [P.x + px * P.c - py * P.s, P.y + px * P.s + py * P.c];
+}
+function kDepth(P, lx, lz) { return -lx * P.sy + lz * P.cz; } // + = toward you
+// a weak spot in the world (its z is on the side of the body that faces you, like the eye)
+function kWeakPos(P, ws) { return kProj(P, ws.at[0], ws.at[1], ws.at[2] * (P.cz >= 0 ? 1 : -1)); }
+function kArmZ(a) { return Math.cos(a * 2.1 + 0.4) * CONFIG.kraken.armFanZ; }
+
+// The mantle as a lofted mesh: rings along x from the body profile (SHAPES.krakenBody), round in z.
+let KRAKEN_RINGS = null;
+function krakenRings() {
+  if (KRAKEN_RINGS) return KRAKEN_RINGS;
+  const B = SHAPES.krakenBody, top = B.filter(p => p[1] <= 0).sort((a, b) => a[0] - b[0]), bot = B.filter(p => p[1] >= 0).sort((a, b) => a[0] - b[0]);
+  const at = (L, x) => { for (let i = 0; i < L.length - 1; i++) if (x >= L[i][0] && x <= L[i + 1][0]) return lerp(L[i][1], L[i + 1][1], (x - L[i][0]) / ((L[i + 1][0] - L[i][0]) || 1)); return x < L[0][0] ? L[0][1] : L[L.length - 1][1]; };
+  KRAKEN_RINGS = [50, 48.5, 46, 42, 37, 31, 24, 18, 12, 8, 5, 2, 0, -2, -4].map(x => {
+    const t = at(top, x), b = at(bot, x), hh = (b - t) / 2;
+    return { x, yc: (t + b) / 2, hh, zw: hh * 0.95 };
+  });
+  return KRAKEN_RINGS;
+}
+const K_LIGHT = (() => { const l = [-0.35, -0.8, 0.5], n = Math.hypot(...l); return l.map(q => q / n); })();
+// Visible mantle quads, far to near: { pts (world), lam (0..1 light), z }
+function krakenMantleQuads(P) {
+  const R = krakenRings(), N = 16, out = [];
+  const view = (lx, ly, lz) => [lx * P.cz + lz * P.sy, ly, -lx * P.sy + lz * P.cz];
+  const ring = R.map(r => { const a = []; for (let j = 0; j < N; j++) { const th = j / N * TAU; a.push([r.x, r.yc - r.hh * Math.cos(th), r.zw * Math.sin(th)]); } return a; });
+  for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < N; j++) {
+    const q = [ring[i][j], ring[i][(j + 1) % N], ring[i + 1][(j + 1) % N], ring[i + 1][j]];
+    const v = q.map(p => view(...p));
+    const ux = v[2][0] - v[0][0], uy = v[2][1] - v[0][1], uz = v[2][2] - v[0][2];
+    const wx = v[3][0] - v[1][0], wy = v[3][1] - v[1][1], wz = v[3][2] - v[1][2];
+    let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    const cx = (q[0][0] + q[2][0]) / 2, cyc = (R[i].yc + R[i + 1].yc) / 2;
+    const o = view((q[0][0] + q[2][0]) / 2 - cx, (q[0][1] + q[2][1]) / 2 - cyc, (q[0][2] + q[2][2]) / 2); // outward
+    if (nx * o[0] + ny * o[1] + nz * o[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+    if (nz < -0.05) continue; // facing away
+    const lam = Math.max(0, nx * K_LIGHT[0] + ny * K_LIGHT[1] + nz * K_LIGHT[2]);
+    out.push({ pts: q.map(p => kProj(P, ...p)), lam, z: (v[0][2] + v[2][2]) / 2 });
+  }
+  return out.sort((a, b) => a.z - b.z);
+}
+// the visible eye: on the side of the head that faces you
+function krakenEye(P) { return { z: 9 * (P.cz >= 0 ? 1 : -1) }; }
+
+// A tapered tube along a world-space centerline: per segment the quad between its sides.
+function kSegQuad(pts, half, k) {
+  const A = pts[k], B = pts[k + 1], dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
+  return { A, B, nx, ny, ha: half[k], hb: half[k + 1],
+           q: [[A[0] + nx * half[k], A[1] + ny * half[k]], [B[0] + nx * half[k + 1], B[1] + ny * half[k + 1]],
+               [B[0] - nx * half[k + 1], B[1] - ny * half[k + 1]], [A[0] - nx * half[k], A[1] - ny * half[k]]] };
 }
 
-// Hologram of the kraken from a sonar snapshot: only the scan cells in m.known are drawn, in the pose the
-// monster had when the click hit it. Revealed mantle edges reveal the shaded body around them; revealed arm
-// segments are drawn as 3D tubes with suckers.
-function drawKrakenModel(ctx, m, col, a, px) {
-  const K = CONFIG.kraken, lw = px / m.scale;
-  ctx.save();
-  ctx.translate(m.x, m.y); ctx.rotate(m.tilt || 0); ctx.scale(m.scale * (m.sx ?? 1), m.scale); // the pose at the click (Kraken.xf)
-  const body = SHAPES.krakenBody;
+// Lit drawing (before the darkness overlay): a shaded 3D body - you will see it only in some light down there.
+function drawKrakenBody(ctx, k) {
+  const P = krakenPose(k), base = [92, 44, 58], K = CONFIG.kraken;
+  const shade = f => `rgb(${Math.min(255, base[0] * f) | 0},${Math.min(255, base[1] * f) | 0},${Math.min(255, base[2] * f) | 0})`;
+  const arm = a => { // a tube: dark body, a lighter top band, a highlight, pale suckers underneath
+    const { pts, half } = k.armWorld[a];
+    ctx.lineCap = 'round';
+    for (let i = 0; i < pts.length - 1; i++) {
+      const s = kSegQuad(pts, half, i), w = s.ha + s.hb;
+      ctx.strokeStyle = shade(0.55); ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(s.A[0], s.A[1]); ctx.lineTo(s.B[0], s.B[1]); ctx.stroke();
+      ctx.strokeStyle = shade(1.0); ctx.lineWidth = w * 0.5;
+      ctx.beginPath(); ctx.moveTo(s.A[0], s.A[1] - s.ha * 0.3); ctx.lineTo(s.B[0], s.B[1] - s.hb * 0.3); ctx.stroke();
+      ctx.strokeStyle = shade(1.6); ctx.lineWidth = w * 0.14;
+      ctx.beginPath(); ctx.moveTo(s.A[0], s.A[1] - s.ha * 0.55); ctx.lineTo(s.B[0], s.B[1] - s.hb * 0.55); ctx.stroke();
+      ctx.fillStyle = '#d6aab0'; ctx.beginPath(); ctx.arc((s.A[0] + s.B[0]) / 2, (s.A[1] + s.B[1]) / 2 + s.ha * 0.55, Math.max(1, s.ha * 0.26), 0, TAU); ctx.fill();
+    }
+  };
+  const order = [...Array(K.arms).keys()].map(a => ({ a, z: kDepth(P, -20, kArmZ(a) * 0.7) })).sort((p, q) => p.z - q.z);
+  for (const o of order) if (o.z < 0) arm(o.a);
+  for (const q of krakenMantleQuads(P)) { ctx.fillStyle = shade(0.35 + 0.95 * q.lam); tracePoly(ctx, q.pts); ctx.fill(); ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 1; ctx.stroke(); }
+  const e = kProj(P, 40, -4, krakenEye(P).z), r = 3.4 * P.S;
+  ctx.fillStyle = '#d9a441'; ctx.beginPath(); ctx.arc(e[0], e[1], r, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#120a0c'; ctx.beginPath(); ctx.ellipse(e[0], e[1], r * 0.8, r * 0.25, 0, 0, TAU); ctx.fill();
+  for (const o of order) if (o.z >= 0) arm(o.a);
+}
 
-  // --- mantle: clip to patches around revealed edges
+// Hologram of the kraken from a sonar snapshot, in 3D: only the scan cells in m.known are drawn, in the pose the
+// monster had when the click hit it. Revealed mantle edges reveal the shaded mesh around them; revealed arm segments
+// are wireframe tubes (cross-section rings) with suckers. Once fully scanned (m.done) its WEAK SPOTS show as crosshairs.
+function drawKrakenModel(ctx, m, col, a, px, time = 0) {
+  const K = CONFIG.kraken, P = krakenPose(m), body = SHAPES.krakenBody;
+  // --- mantle
   const known = [];
   for (let j = 0; j < body.length; j++) if (m.known.has(`body:${j}`)) known.push(j);
   if (known.length) {
     ctx.save();
-    if (known.length < body.length) {
+    if (known.length < body.length) { // only patches around the revealed edges
       ctx.beginPath();
       for (const j of known) {
-        const A = body[j], B = body[(j + 1) % body.length];
-        const r = Math.max(7, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.9);
-        ctx.moveTo((A[0] + B[0]) / 2 + r, (A[1] + B[1]) / 2);
-        ctx.arc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, r, 0, TAU);
+        const A = body[j], B = body[(j + 1) % body.length], c = kProj(P, (A[0] + B[0]) / 2, (A[1] + B[1]) / 2, 0);
+        const r = Math.max(7, Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.9) * P.S;
+        ctx.moveTo(c[0] + r, c[1]); ctx.arc(c[0], c[1], r, 0, TAU);
       }
       ctx.clip();
     }
-    const g = ctx.createLinearGradient(0, -13, 0, 13);
-    g.addColorStop(0, col(a * 0.35)); g.addColorStop(1, col(a * 0.04));
-    ctx.fillStyle = g; tracePoly(ctx, body); ctx.fill();
-    ctx.lineWidth = lw; ctx.strokeStyle = col(a * 0.45);
-    const { ribs } = shapeRibs('krakenBody');
-    for (const r of ribs) {
-      const half = (r[2] - r[1]) / 2;
-      ctx.beginPath(); ctx.ellipse(r[0], r[1] + half, half * 0.3, half, 0, 0, TAU); ctx.stroke();
+    ctx.lineWidth = px;
+    for (const q of krakenMantleQuads(P)) {
+      ctx.fillStyle = col(a * (0.03 + 0.3 * q.lam)); tracePoly(ctx, q.pts); ctx.fill();
+      ctx.strokeStyle = col(a * (0.12 + 0.3 * q.lam)); ctx.stroke();
     }
+    const e = kProj(P, 40, -4, krakenEye(P).z);
+    ctx.strokeStyle = col(a * 0.8); ctx.lineWidth = 1.4 * px; ctx.beginPath(); ctx.arc(e[0], e[1], 3.4 * P.S, 0, TAU); ctx.stroke();
     ctx.restore();
-    ctx.lineWidth = lw * 1.6; ctx.strokeStyle = col(a);
+    ctx.lineWidth = 1.6 * px; ctx.strokeStyle = col(a);
     for (const j of known) {
-      const A = body[j], B = body[(j + 1) % body.length];
+      const A = kProj(P, ...body[j], 0), B = kProj(P, ...body[(j + 1) % body.length], 0);
       ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
     }
   }
-
-  // --- arms: revealed segments as tubes
-  ctx.lineCap = 'round';
+  // --- arms: revealed segments as 3D wireframe tubes
+  const tube = (i, pts, half) => {
+    for (let k = 0; k < pts.length - 1; k++) {
+      if (!m.known.has(`arm${i}:${k}`)) continue;
+      const s = kSegQuad(pts, half, k);
+      ctx.fillStyle = col(a * 0.14); tracePoly(ctx, s.q); ctx.fill();
+      ctx.strokeStyle = col(a * 0.8); ctx.lineWidth = 1.2 * px;
+      ctx.beginPath(); ctx.moveTo(...s.q[0]); ctx.lineTo(...s.q[1]); ctx.moveTo(...s.q[3]); ctx.lineTo(...s.q[2]); ctx.stroke();
+      ctx.strokeStyle = col(a * 0.45); ctx.lineWidth = px; // a cross-section ring: the tube is round
+      ctx.beginPath(); ctx.ellipse(s.A[0], s.A[1], Math.max(px, s.ha), Math.max(px, s.ha * 0.35), Math.atan2(s.ny, s.nx), 0, TAU); ctx.stroke();
+      ctx.fillStyle = col(a * 0.6);
+      ctx.beginPath(); ctx.arc((s.A[0] + s.B[0]) / 2 - s.nx * s.ha * 0.5, (s.A[1] + s.B[1]) / 2 - s.ny * s.ha * 0.5, Math.max(1.5 * px, s.ha * 0.22), 0, TAU); ctx.fill();
+    }
+  };
   for (let i = 0; i < K.arms; i++) {
-    if (m.lash && m.lash[i]) continue; // lashing tentacles: drawn in world coordinates below
-    const { pts, half } = Kraken.armLocal(i, m.animT, m.spreadY || 1);
-    for (let k = 0; k < pts.length - 1; k++) {
-      if (!m.known.has(`arm${i}:${k}`)) continue;
-      const A = pts[k], B = pts[k + 1], hw = (half[k] + half[k + 1]) / 2;
-      ctx.strokeStyle = col(a * 0.25); ctx.lineWidth = hw * 2;
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-      ctx.strokeStyle = col(a * 0.8); ctx.lineWidth = lw * 1.4;
-      ctx.beginPath(); ctx.moveTo(A[0], A[1] - hw * 0.6); ctx.lineTo(B[0], B[1] - hw * 0.6); ctx.stroke();
-      ctx.fillStyle = col(a * 0.6); // suckers
-      ctx.beginPath(); ctx.arc((A[0] + B[0]) / 2, (A[1] + B[1]) / 2 + hw * 0.5, Math.max(lw * 1.5, hw * 0.25), 0, TAU); ctx.fill();
+    if (m.lash && m.lash[i]) continue;
+    const loc = Kraken.armLocal(i, m.animT, m.spreadY || 1);
+    tube(i, loc.pts.map(p => kProj(P, p[0], p[1], p[2] || 0)), loc.half.map(h => h * P.S));
+  }
+  if (m.lash) for (const i in m.lash) tube(i, m.lash[i].pts, m.lash[i].half); // a tentacle caught mid-lash
+  // --- weak spots, once the image is complete
+  if (m.done) {
+    for (const ws of K.weakSpots) {
+      const p = kWeakPos(P, ws), R = (7 + 3 * Math.sin(time * 5)) * px + 2.2 * P.S;
+      ctx.strokeStyle = `rgba(255,233,160,${Math.min(1, a * 1.6).toFixed(3)})`; ctx.lineWidth = 2 * px;
+      ctx.beginPath(); ctx.arc(p[0], p[1], R, 0, TAU); ctx.stroke();
+      for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + time * 0.8;
+        ctx.beginPath(); ctx.moveTo(p[0] + Math.cos(an) * R * 1.3, p[1] + Math.sin(an) * R * 1.3); ctx.lineTo(p[0] + Math.cos(an) * R * 2, p[1] + Math.sin(an) * R * 2); ctx.stroke(); }
+      ctx.fillStyle = `rgba(255,233,160,${Math.min(1, a * 1.4).toFixed(3)})`; ctx.font = `bold ${11 * px}px system-ui, sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(ws.name.toUpperCase(), p[0], p[1] - R * 2.3);
     }
   }
-  ctx.restore();
-  if (m.lash) for (const i in m.lash) { // a tentacle caught mid-lash
-    const { pts, half } = m.lash[i];
-    ctx.lineCap = 'round';
-    for (let k = 0; k < pts.length - 1; k++) {
-      if (!m.known.has(`arm${i}:${k}`)) continue;
-      const A = pts[k], B = pts[k + 1];
-      ctx.strokeStyle = col(a * 0.3); ctx.lineWidth = (half[k] + half[k + 1]);
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-      ctx.strokeStyle = col(a * 0.85); ctx.lineWidth = px * 1.4;
-      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
-    }
-  }
+}
+
+// The Kraken falls: a huge reward, and it never comes back.
+function krakenSlain(game, k) {
+  const K = CONFIG.kraken, w = game.whale;
+  k.dead = true; game.kraken = null; game.krakenSlain = true;
+  w.points += K.slayPoints; w.score += K.slayScore;
+  w.energy = w.stats.maxEnergy; w.health = Math.min(w.stats.maxHealth, w.health + w.stats.maxHealth * 0.5);
+  game.spawnGore(k.x, k.y, k.scale * 25, 'predator');
+  game.sonar.models = game.sonar.models.filter(m => m.owner !== k); game.sonar.echoes = game.sonar.echoes.filter(e => e.owner !== k);
+  game.popup(k.x, k.y - k.scale * 20, 'THE KRAKEN IS DEAD', '#ffd166');
+  game.say(`You slew the KRAKEN! +${K.slayPoints} upgrade points`, 8, '#ffd166');
+  game.sfx.crash && game.sfx.crash();
 }

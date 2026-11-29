@@ -536,7 +536,7 @@ const CONFIG = {
   // penalty x (1 - adaptation): slower, weaker bite, more damage taken and air used - and the zone's predators hunt
   // you. Surviving there adapts you slowly (full after `soak` s) and every meal in the zone adapts you (1/meals; fights x fightMult, eating a zone predator x predatorMult). At full
   // adaptation you RULE the zone: +apexPoints upgrade point, and its predators fear you and flee (orcas in the Shallows,
-  // Frilled Hunters in the Deep, Abyssal Sharks in the Abyss; the Kraken stops grabbing an Abyss ruler). Pure
+  // Frilled Hunters in the Deep, Abyssal Sharks in the Abyss; the Kraken never stops fighting you). Pure
   // predators are NEVER food: you can fight and kill them, but not eat them.
   zones: {
     list: [
@@ -686,7 +686,12 @@ const CONFIG = {
     // It only lashes once you have hung around within strikeRange for lingerTime s (that clock drains twice as fast
     // while you are away) - pass by quickly and it won't.
     strikeRange: 1500, strikeReach: 1700, strikeSpeed: 430, strikeTurn: 0.45, windup: 2.0, retract: 1.4,
-    strikeDamage: 30, strikePull: 260, strikeCooldown: [10, 16], lingerTime: 10,
+    strikeDamage: 30, strikePull: 260, strikeCooldown: [10, 16], lingerTime: 7,
+    // 3D: armFanZ = how far the arms fan out in depth (local units). WEAK SPOTS (local 3D points on its body): a bite
+    // within weakReach (local units) of one does your bite x perfection.weakMult (chaining like weak-spot bites) and you
+    // slip off; hp of those. The hologram shows them once the scan is complete. Slay it: slayPoints upgrade points.
+    armFanZ: 14, hp: 2400, biteCooldown: 0.9, weakReach: 3.5, slayPoints: 3, slayScore: 600,
+    weakSpots: [{ name: 'eye', at: [40, -4, 9] }, { name: 'beak', at: [-3, 0, 0] }, { name: 'siphon', at: [18, 10, 6] }],
     spawnMinDist: 9000, spawnMaxDist: 16000, minDistFromStart: 12000, despawnDist: 30000,
     completeAt: 0.8, rewardPoints: 2, // arm roots hide behind other arms, so 100% is not reachable
   },

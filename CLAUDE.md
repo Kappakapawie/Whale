@@ -52,17 +52,26 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   Scan % per species is shown in the food chain panel. Once a species is fully learned its hit lines are no longer
   drawn — only the model (`skipEcho` in `Game.fireSonar`).
 - **The Kraken is revealed piece by piece (different from fish).** `src/kraken.js`. One gigantic monster roams
-  the abyss (never above `kraken.maxY`, 2000 m); it's not food, its arms grab and drag you. It turns like a huge 3D
-  animal: a slow yaw (`turnRate`) through a foreshortened head-on view with its arms fanning out (`Kraken.xf`,
-  `spreadY`), and it only swims the way it faces. **Tentacle lash** (`updateStrike`): within `strikeRange` it rears its
+  the abyss (never above `kraken.maxY`, 2000 m); it's not food, its arms grab and drag you - ALWAYS, even if you rule
+  the Abyss. It is REALLY 3D (`krakenPose`/`kProj`): a slow yaw (`turnRate`) rotates it around its vertical axis, the
+  arms fan out in depth too (`armFanZ`, `kArmZ`), and collision, sonar and the drawings all use that one projection
+  (`Kraken.xf`). Its body is a shaded lofted mesh (`krakenRings`/`krakenMantleQuads`, back-face culled, lit) with a
+  golden eye, the arms shaded tubes with suckers (`drawKrakenBody`); its hologram is the same mesh as a 3D wireframe
+  (rings round the mantle, cross-section rings on the arm tubes). It only swims the way it faces. **Tentacle lash** (`updateStrike`): within `strikeRange` it rears its
   two long tentacles back (`windup`, the tips glow - `drawKrakenLash`), shoots them at you (`strikeSpeed`) turning
   toward you only at `strikeTurn` rad/s - so a sharp sideways dodge beats them - then pulls them back; a hit does
   `strikeDamage` and yanks you in. It only lashes at a whale that HANGS AROUND: within `strikeRange` for
-  `lingerTime` s (10); the reach is short (`strikeReach`) and the windup long, so passing by is safe. Its body is split into scan cells (every mantle
+  `lingerTime` s (7); the reach is short (`strikeReach`) and the windup long, so passing by is safe. Its body is split into scan cells (every mantle
   edge + every arm segment). Each sonar ray that hits a cell reveals it permanently (`whale.krakenKnown`, via the
   sonar `onRayHit` hook). Its hologram draws ONLY the revealed cells, in the pose it had at the click
   (`drawKrakenModel`). Complete at `kraken.completeAt` (80%: arm roots always hide behind other arms) for a
   one-time reward of upgrade points. Fish, by contrast, are learned per species by click count.
+  **Weak spots** (`kraken.weakSpots`: eye, beak, siphon - local 3D points, on the side facing you, `kWeakPos`): once the
+  scan is complete its hologram shows them as labelled pulsing crosshairs (`m.done`). Bite one (`Kraken.biteWeak`,
+  within `weakReach`, every `biteCooldown` s) for your bite x `perfection.weakMult`, chaining 2x/3x/4x like weak-spot
+  bites (`grab.weakChainTime`); you slip off unharmed and it gets furious (lash ready). At `hp` (2400) damage it dies
+  for good (`krakenSlain`, `game.krakenSlain`): +`slayPoints` upgrade points, food, half your health. Tested at save 5:
+  12 chained bites; the lash first came after 7 s of lingering.
 - **Echo Lock is LEARNED, not bought** (no skill): each species unlocks it by being scanned `model.scansForLock`
   (400) times - learning Echo Lock takes as long as all the steps before it (knows nothing -> 200 scans: knows
   everything but Echo Lock -> 400: Echo Lock on that species; `Game.canLock`). The food chain panel shows scan %,
@@ -176,7 +185,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   applied in `recomputeStats` via `zonePenalty`). Adaptation grows by surviving there (full after `soak` s) and by
   meals there (1/`meals` each; fights x`fightMult`, killing a zone predator x`predatorMult`). At 1 you rule it:
   +`apexPoints`, and its predators fear you - Frilled Hunters
-  (Deep) and Abyssal Sharks (Abyss) flee - but ORCAS never stop hunting you (`Whale.rules`), the Kraken stops grabbing an Abyss ruler. **Pure predators
+  (Deep) and Abyssal Sharks (Abyss) flee - but ORCAS never stop hunting you (`Whale.rules`), the Kraken still fights you. **Pure predators
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.

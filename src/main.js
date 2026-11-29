@@ -25,7 +25,7 @@ class Game {
     this.world = new World(undefined, () => this.progress());
     this.whale = new Whale(0, 120);
     this.sonar = new Sonar();
-    this.kraken = null; this.krakenFound = false; this.krakenDone = false;
+    this.kraken = null; this.krakenFound = false; this.krakenDone = false; this.krakenSlain = false;
     if (stage > 1) this.applyStage(stage);
     this.prey = []; this.groups = []; this.pods = []; this.orcas = [];
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
@@ -110,7 +110,7 @@ class Game {
     if (w.adapt[z.id] >= 1) {
       w.apex.add(z.id); w.points += Z.apexPoints; w.zonePenalty = 0; w.recomputeStats();
       const prey = { shallows: 'The orcas still hunt you - they always will.', deep: 'The Frilled Hunters fear you now.',
-                     abyss: 'The Abyssal Sharks fear you now, and the Kraken lets you be.', white: 'The neon sea is yours.' }[z.id] || '';
+                     abyss: 'The Abyssal Sharks fear you now - but not the Kraken.', white: 'The neon sea is yours.' }[z.id] || '';
       this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point. ${prey}`, 7, '#ffd166');
       this.sfx.chomp();
     }
@@ -458,7 +458,7 @@ class Game {
 
   // One kraken roams the abyss. If you get very far from it, it is moved somewhere ahead of you.
   manageKraken() {
-    if (this.cosmic) { this.kraken = null; return; }
+    if (this.cosmic || this.krakenSlain) { this.kraken = null; return; } // a slain kraken never comes back
     const K = CONFIG.kraken, w = this.whale;
     if (this.kraken && Math.abs(this.kraken.x - w.x) < K.despawnDist) return;
     for (let tries = 0; tries < 120; tries++) {
@@ -660,7 +660,7 @@ class Game {
     }
     this.sonar.models.push({
       owner: k, kraken: true, shape: 'krakenBody', kind: 'inedible', f: this.krakenDone ? 1 : f,
-      x: k.x, y: k.y, angle: k.angle, sx: k.sx, tilt: k.tiltEff, spreadY: k.spreadY(), scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
+      x: k.x, y: k.y, angle: k.angle, sx: k.sx, yaw: k.yaw, tilt: k.tiltEff, done: this.krakenDone, spreadY: k.spreadY(), scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
       lash: k.strike && k.strike.phase !== 'wind' ? Object.fromEntries(Kraken.strikeArms().map(i => [i, { pts: k.armWorld[i].pts.map(p => p.slice()), half: k.armWorld[i].half.slice() }])) : null,
       t: revealT, life: CONFIG.sonar.echoLife * lifeMult,
     });

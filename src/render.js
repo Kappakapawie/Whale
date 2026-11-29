@@ -718,7 +718,7 @@ function drawModels(ctx, game, px) {
     if (a < 0.02) continue;
     const c = S.colorCode ? S.colors[m.kind] : S.colors.terrain;
     const col = (al) => `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al).toFixed(3)})`;
-    if (m.kraken) { drawKrakenModel(ctx, m, col, Math.pow(1 - age, 1.2) * 0.9, px); continue; }
+    if (m.kraken) { drawKrakenModel(ctx, m, col, Math.pow(1 - age, 1.2) * 0.9, px, t); continue; }
     // the snapshot glides along the heading it had at the hit (dead reckoning) until a newer one replaces it
     const canGlide = S.driftMax > 0; // snapshots are still images; only an active Echo Lock follows the creature
     const dr = m.lock || !canGlide ? 0 : Math.min(t - m.t, S.driftMax), mx = m.x + (m.vx || 0) * dr, my = m.y + (m.vy || 0) * dr;
