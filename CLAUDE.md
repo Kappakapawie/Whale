@@ -508,10 +508,11 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` x body scale
   x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`).
 - **Kelp strands** (`CONFIG.kelp`, `updateKelp`/`drawKelp`/`kelpSolids`/`stonefishHide` in life.js): long kelp in the
-  upper ocean - small forests growing up from shallow seabeds, single strands with a float bulb drifting in open water.
-  They ABSORB SONAR: solids of kind `absorb` swallow the rays that hit them (no echo, no hit - sonar.js), leaving holes
-  in your picture. Stonefish slip into the nearest strand when you come close and are out of reach (`hidden`) until you
-  have been gone `calmTime` s, then settle back on the seabed.
+  upper ocean - small forests growing up from shallow seabeds (floors under `anchorFloor`), single strands with a float
+  bulb drifting in open water - mostly at the stonefish's depths (`floatDepth` 60-700 units; only `deepShare` drift down
+  to `deepDepth`). They ECHO on sonar (solid kind `flora`, pale blue) and block the rays behind them. (They used to
+  swallow sonar - kind `absorb`, still supported in sonar.js but unused.) Stonefish slip into the nearest strand when you
+  come close and are out of reach (`hidden`) until you have been gone `calmTime` s, then settle back on the seabed.
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef

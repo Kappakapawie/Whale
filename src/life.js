@@ -1691,8 +1691,8 @@ function drawEnemyPings(ctx, game, px) { // a narrow wave like your own beam, dr
 
 // ================================================================ kelp strands (CONFIG.kelp)
 // Long strands of kelp in the upper ocean: anchored to shallow seabeds (rising toward the light) or drifting free in
-// open water. They ABSORB sonar - a ray that hits one is swallowed (solid kind 'absorb': no echo, no hit), so kelp
-// leaves holes in your sonar picture. Stonefish hide in them when you come close (stonefishHide).
+// open water. They ECHO on sonar (solid kind 'flora') and block the rays behind them, so things hiding behind kelp
+// stay unseen. They grow mostly at the stonefish's depths. Stonefish hide in them when you come close (stonefishHide).
 function updateKelp(game, dt) {
   const K = CONFIG.kelp, V = viewRect(game), t = game.time;
   const list = game.kelp || (game.kelp = []);
@@ -1711,8 +1711,9 @@ function updateKelp(game, dt) {
         if (len > 80) list.push(makeKelp(xx, fl, len, true));
       }
     } else {
-      const y = rand(K.floatDepth[0], Math.min(K.maxDepth, floor - 300));
-      if (y > K.floatDepth[0]) list.push(makeKelp(x, y, rand(K.floatLen[0], K.floatLen[1]), false));
+      const lo = K.floatDepth[0], hi = Math.random() < K.deepShare ? K.deepDepth : K.floatDepth[1]; // mostly the stonefish band
+      const y = rand(lo, Math.min(hi, floor - 300));
+      if (y > lo) list.push(makeKelp(x, y, rand(K.floatLen[0], K.floatLen[1]), false));
     }
   }
   game.kelpSeeded = true;
@@ -1732,7 +1733,7 @@ function makeKelp(x, y, len, anchored) {
   for (let i = 0; i <= K.segments; i++) spine.push([x, y]);
   const k = { x, y, len, anchored, ph: rand(0, TAU), spine, leaves: [] };
   for (let i = 1; i < K.segments; i++) k.leaves.push({ i, side: Math.random() < 0.5 ? -1 : 1, len: rand(20, 42), a: rand(0.4, 1.0) });
-  k.solid = makeSolid('absorb', [], null);
+  k.solid = makeSolid('flora', [], null); // echoes pale blue like other plants
   return k;
 }
 function kelpSolids(game) { return (game.kelp || []).map(k => k.solid); }

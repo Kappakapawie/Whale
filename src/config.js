@@ -803,11 +803,13 @@ const CONFIG = {
   // screen near the surface; they drift with a slow current and tumble out of your way.
   // Kelp strands (life.js updateKelp/drawKelp/stonefishHide): long strands in the upper ocean (to maxDepth units) - over
   // floors shallower than anchorFloor they grow from the seabed in small groups (anchoredLen), in open water they float
-  // free (floatLen, floatDepth). They ABSORB sonar: rays that hit them are swallowed (no echo). perScreenWidth: strands
+  // free (floatLen). They ECHO on sonar (kind 'flora', pale blue) and block the rays behind them. They grow mostly where
+  // stonefish live: forests on seabeds shallower than anchorFloor (stonefish floors: 60-700), and floating strands at
+  // floatDepth (the stonefish band) - only deepShare of them drift deeper, down to deepDepth. perScreenWidth: strands
   // per 1600 units of width. Stonefish within hideReach of one slip into it when you come within hideNotice (+ per size)
   // and stay hidden (uncatchable) until you have been gone calmTime s.
-  kelp: { maxDepth: 1600, anchorFloor: 1500, perScreenWidth: 3, group: [2, 4], groupSpread: 90, anchoredLen: [220, 620],
-          floatLen: [180, 420], floatDepth: [60, 1400], segments: 10, width: 9, sway: 40, swaySpeed: 0.7, drift: 6,
+  kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [2, 4], groupSpread: 90, anchoredLen: [220, 620],
+          floatLen: [180, 420], floatDepth: [60, 700], segments: 10, width: 9, sway: 40, swaySpeed: 0.7, drift: 6,
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
   drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160 },
 
