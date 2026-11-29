@@ -1286,8 +1286,9 @@ function updateGobble(game, dt) {
   let tx, ty;
   if (g.leaving) { tx = g.x + (g.x - w.x); ty = g.y + (g.y - w.y); }
   else { // a slot just above and behind your head, wobbling about
-    tx = w.x + c * L * 0.1 - s * L * 0.38 * (w.vx >= 0 ? 1 : -1) + Math.sin(game.time * 1.3 + g.ph) * L * 0.12;
-    ty = w.y + s * L * 0.1 - Math.abs(c) * L * 0.38 + Math.cos(game.time * 1.1 + g.ph) * L * 0.1;
+    const R = L * G.radius * (1 + G.radiusGrow * Math.max(0, w.size - 1)); // further away the bigger you are
+    tx = w.x + c * L * 0.1 - s * R * (w.vx >= 0 ? 1 : -1) + Math.sin(game.time * 1.3 + g.ph) * R * 0.3;
+    ty = w.y + s * L * 0.1 - Math.abs(c) * R + Math.cos(game.time * 1.1 + g.ph) * R * 0.25;
   }
   const maxV = Math.hypot(w.vx, w.vy) * 1.35 + 90; // keeps up with you, even sprinting
   g.vx += ((tx - g.x) * 3 - g.vx) * Math.min(1, dt * 3 * G.follow); g.vy += ((ty - g.y) * 3 - g.vy) * Math.min(1, dt * 3 * G.follow);

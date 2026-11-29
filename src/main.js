@@ -775,7 +775,7 @@ class Game {
   updateCamera(dt, snap = false) {
     const w = this.whale, D = CONFIG.world.depth, sky = CONFIG.world.skyHeight;
     const k = snap ? 1 : Math.min(1, dt * 5);
-    const G = CONFIG.growth, tz = G.zoomStart / w.size ** (Math.log(G.zoomStart * G.maxSize) / Math.log(G.maxSize)); // close in on the calf, out to 1/maxSize
+    const G = CONFIG.growth, tz = G.zoomStart / w.size ** (Math.log(G.zoomStart * G.maxSize / G.zoomEnd) / Math.log(G.maxSize)); // close in on the calf, out to zoomEnd/maxSize
     this.cam.z += (tz - this.cam.z) * (snap ? 1 : Math.min(1, dt * 1.5));
     const vw = this.cw / this.cam.z, vh = this.ch / this.cam.z;
     const tx = w.x - vw / 2 + w.vx * 0.4;

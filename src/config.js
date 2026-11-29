@@ -79,6 +79,7 @@ const CONFIG = {
     // maxSize (Whale.bodyScale) - a small calf at the start, so you feel the growth; fish stay big next to you.
     bodyStart: 0.6, bodyEnd: 1.9,
     zoomStart: 1.4,          // camera zoom at size 1 (closer, for the small calf); it eases out to 1/maxSize at full size
+    zoomEnd: 1.3,            // camera zoom at full size = zoomEnd / maxSize (1 = the old, furthest view; higher = closer)
     humansAtSize: 1.45,      // whaling ships start hunting once you're about half of max size
     // Bigger = slower and heavier: top speed, acceleration and turning all DROP with size,
     // while the camera zooms out, so the whale feels huge and the ocean feels vast.
@@ -291,7 +292,8 @@ const CONFIG = {
   // Gobble (life.js updateGobble/drawGobble): a small, round, big-eyed fish that sometimes adopts you and follows you
   // around (keeps up even when you sprint), hovering just behind your head. Careless turns can swallow it - it is
   // edible (a tiny snack) and gone for good then. It glows faintly so you can see it in the deep. One at a time.
-  gobble: { chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, glow: [170, 230, 255] },
+  gobble: { chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, radius: 0.45, radiusGrow: 0.7, // radius: its slot distance in body lengths at size 1, x (1 + radiusGrow x (size - 1))
+            glow: [170, 230, 255] },
 
   // The deep crowd: below fromM metres, `share` of all spawns land within `band` metres of your depth (Game.depthNearYou)
   deepCrowd: { fromM: 2500, band: 500, share: 0.75 },

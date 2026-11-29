@@ -275,7 +275,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **The whale starts small and its body grows a lot** (`growth.bodyStart` 0.6 -> `bodyEnd` 1.9, `Whale.bodyScale()`):
   drawing, collision and the mouth go from a small calf to 3.2x that size, so you feel the growth, while the fish stay
   big next to you; stats, sonar and everything else still use `size`. The camera starts close (`growth.zoomStart`)
-  and eases out to 1/maxSize.
+  and eases out to `zoomEnd`/maxSize (1.3: a bit closer than 1/maxSize at full size).
 - **There is always something to hunt.** `Game.updateMealDirector`: if no edible prey worth >= `minWorth` has
   been within `huntRange` x size for `graceTime` (20 s), a random unlocked species (not necessarily the best) is
   spawned out of sight but inside sonar beam reach. Sparse is fine; empty is not.
@@ -377,8 +377,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   dim, hazy glow and a blurred bolt (`drawDeepLightning`, screen space after the darkness, never bright enough to
   light anything).
 - **Gobble** (`CONFIG.gobble`, `updateGobble`/`drawGobble`): now and then a small round big-eyed fish adopts you and
-  follows you around for a few minutes, hovering just above and behind your head and keeping up even when you
-  sprint. It glows faintly. Turn carelessly and your jaw can gobble it up (a tiny snack, and it's gone).
+  follows you around for a few minutes, hovering above and behind your head and keeping up even when you
+  sprint. It keeps further away the bigger you are (`gobble.radius` body lengths x (1 + `radiusGrow` x (size - 1)): ~1 body
+  length at full size). It glows faintly. Turn carelessly and your jaw can gobble it up (a tiny snack, and it's gone).
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
   a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).
