@@ -141,7 +141,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   pops up). It swims there at `speedVsSwim` (0.88) x your swim speed, and when it is close to that spot with a fresh
   ping it SPRINTS (`sprintVsSprint` 0.8 x your sprint, `sprintTime` 1.6 s, cooldown 7 s); at the spot it circles,
   searching, and after `memory` (9 s) without a ping it loses you. Within `feel` x your body it senses you anyway.
-  It doesn't glow and is exempt from the big-animal home depth band (it follows you anywhere below 3600 m). **How to
+  It has its own look (shape `goblinShark` in `SHAPES` + `MODELS3D`): a long flat blade of a snout, the pink jaw thrust
+  out below it full of pale teeth, small dorsals set far back, a long upper tail lobe. It doesn't glow and is exempt from the big-animal home depth band (it follows you anywhere below 3600 m). **How to
   escape: stop pinging it** and watch the glowing haze - it parts the algae with a bigger wake (`algaeWake` 1.6), so
   you can see where it swims without sonar. A first-time hint says so. Keep pinging it and it runs you down.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled

@@ -35,6 +35,17 @@ const MODELS3D = {
     fins: [{ p: 'v', pts: [[-41, -3], [-50, -25], [-47, 0], [-50, 10], [-40, 3]] }, { p: 'v', pts: [[-2, -12], [-6, -27], [-13, -11]] },
            { p: 'v', pts: [[-24, -9], [-27, -15], [-31, -8]] }, { p: 'h', y: 8, pts: [[18, 0], [4, 26], [8, 0]], mirror: true }],
     wave: 'z', eye: [38, -3] },
+  // Goblin shark: the long flattened snout (a wide thin blade) out in front, the protruding jaw slung under it full of
+  // teeth, a soft pink body, small dorsals set far back and a long upper tail lobe.
+  goblinShark: { body: [[64, -5.5, -4, 3.5], [54, -6.5, -3.5, 5], [44, -8, -3, 6], [34, -10, -1, 7.5], [24, -13, 6, 9.5],
+                        [10, -14, 11, 10.5], [-4, -13, 12, 10], [-18, -11, 10, 8], [-30, -9, 7, 5.5], [-42, -6, 4, 3], [-52, -4, 2, 1.6]],
+    fins: [{ p: 'v', pts: [[26, 4], [34, 3], [44, 6], [53, 6.5], [54, 8], [46, 10.5], [34, 11], [24, 9]], color: '#d98c96' }, // the jaw, thrust out
+           { p: 'v', pts: [[33, 3.5], [35, 0.5], [37, 3.5], [39, 1], [41, 4], [43, 1.5], [45, 4.5], [47, 2.5], [49, 5], [51, 3.5], [53, 6], [50, 6.5], [40, 5], [33, 5]], color: '#f2ece0' }, // teeth
+           { p: 'v', pts: [[-48, -3], [-72, -15], [-64, -3], [-54, 3], [-48, 2]] }, // long upper tail lobe
+           { p: 'v', pts: [[-5, -12], [-9, -22], [-15, -12]] }, { p: 'v', pts: [[-26, -9], [-29, -16], [-33, -8]] },
+           { p: 'v', pts: [[-24, 9], [-28, 14], [-33, 7]] },
+           { p: 'h', y: 9, pts: [[14, 0], [4, 19], [8, 0]], mirror: true }],
+    wave: 'z', eye: [34, -8], belly: '#e7c4c4' },
   // Manta ray: a flat diamond disc with huge wings that beat, horn-like cephalic fins and a thin tail.
   ray: { body: [[50, -2, 3, 9], [40, -5, 6, 14], [26, -7, 8, 16], [12, -6, 7, 13], [2, -4, 4, 7], [-6, -2, 2, 2.5], [-50, -0.6, 0.6, 0.6]],
     fins: [{ p: 'h', y: 0, pts: [[42, 10], [24, 62], [10, 92], [4, 80], [6, 40], [0, 8]], mirror: true, wing: true },

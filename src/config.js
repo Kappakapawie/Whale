@@ -493,7 +493,7 @@ const CONFIG = {
       { id: 'abyssshark', name: 'Abyssal Shark', shape: 'shark', length: 560, color: '#363c44', minSize: 3, hunter: true, fightGap: 2, hp: 200, zone: 'abyss',
         mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 18000, count: 3, speed: 40, fleeSpeed: 60,
         attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 31, chaseTime: 8, rest: 25 } },
-      { id: 'goblinshark', name: 'Goblin Shark', shape: 'shark', length: 420, color: '#8a6a70', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss', tracker: true, algaeWake: 1.6,
+      { id: 'goblinshark', name: 'Goblin Shark', shape: 'goblinShark', length: 420, color: '#c48a92', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss', tracker: true, algaeWake: 1.6,
         mass: 120, ep: 70, energy: 160, depthMin: 9000, depthMax: 18000, count: 2, speed: 38, fleeSpeed: 58,
         attack: { damage: 18, cooldown: 1.1, range: 900, chaseSpeed: 30, chaseTime: 7, rest: 20 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
