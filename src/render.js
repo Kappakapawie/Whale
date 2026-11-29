@@ -310,6 +310,7 @@ function drawGame(game) {
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
+  drawDeepCall(ctx, game, px); // the call from below: pale arcs rising past you
   drawWarLights(ctx, game, px); // depth-mine lights and explosions
   drawRadGlow(ctx, game, px); // radioactive whale: neon green aura, wider per fish eaten
   drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope

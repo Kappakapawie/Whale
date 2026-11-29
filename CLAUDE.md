@@ -441,6 +441,10 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (`imprintPad`/`imprintMin`, specks pushed out to its edge at `imprintSnap`), so the haze shows a dark silhouette with
   a rim of piled-up specks where each animal is - and the haze is dense (`countMult` 3.5 x the levels) so the holes read.
   They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (up to ~7700 specks; ~1.5 ms per frame for update + draw).
+- **The call from below** (`CONFIG.deepCall`, `updateDeepCall`/`drawDeepCall` in life.js, `Sfx.whaleCall`): near your
+  dive limit (deeper than `nearLimit` 85% of it) you sometimes (every 25-55 s) hear something from deeper than you can
+  swim: a long low whale call, then a train of clicks whose pale sonar arcs rise up past you from far below - your
+  outline lights faintly as they wash over you. Atmosphere only: nothing follows and it never shows what called.
 - **Below 3000 m** (`CONFIG.deepSun`, `CONFIG.deepLightning`, life.js): a big glowing particle - a small dim SUN -
   appears near you and drifts in slow swirls with motes circling it; it is a real light (`collectLights`) and parts
   the algae (`updateDeepSun`/`drawDeepSun`). Far in the background, ominous lightning flickers now and then: a very

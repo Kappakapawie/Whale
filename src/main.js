@@ -1140,7 +1140,8 @@ class Game {
     this.updateGore(dt);
     updateEnemyPings(this, dt);
     updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
-    updateWarships(this, dt); // warships after you once you attacked a balloon
+    updateWarships(this, dt);
+    updateDeepCall(this, dt); // at your dive limit: a call and clicks from far below // warships after you once you attacked a balloon
     updateKelp(this, dt); // kelp strands that swallow sonar
     this.updateDay(dt);
     this.soakZone(dt);

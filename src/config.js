@@ -522,6 +522,13 @@ const CONFIG = {
              cannonRange: 2600, cannonCooldown: 4.5, cannonSpread: 0.025, shellSpeed: 1150, shellLife: 5, cannonDamage: 45,
              surfaceShotDepth: 60 },
 
+  // The call from below (life.js updateDeepCall/drawDeepCall, Sfx.whaleCall): deeper than nearLimit x your dive limit,
+  // every `every` s (the first after `first` s there) something calls from far below you (below x size, up to side x
+  // size sideways): a long low whale call (callTime s), then `clicks` clicks clickGap s apart whose pale sonar arcs
+  // (coneDeg wide, speed x size) rise up past you; as they reach you your outline lights faintly (litTime). Atmosphere only.
+  deepCall: { nearLimit: 0.85, first: [6, 14], every: [25, 55], below: [900, 1600], side: 500, callTime: 2.4, clicks: 6,
+              clickGap: 0.22, coneDeg: 70, speed: 700, litTime: 1.2, color: '170,210,255' },
+
   // Zones - the core loop: arrive weak, adapt, rule, dive deeper and be weak again. The ocean has three zones by depth
   // (`top` in world units; the cosmic realm is a fourth). In a zone you are not adapted to, your stats are cut by
   // penalty x (1 - adaptation): slower, weaker bite, more damage taken and air used - and the zone's predators hunt

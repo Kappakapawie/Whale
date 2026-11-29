@@ -1736,3 +1736,39 @@ function stonefishHide(f, dt, game) {
   }
   return false;
 }
+
+// ================================================================ the call from below (CONFIG.deepCall)
+// Down at the edge of your dive limit you sometimes hear something from deeper than you can ever swim: a long, low
+// whale call, then a few clicks - and their sonar waves sweep up past you (pale arcs drawn after the darkness, your
+// outline lighting up faintly as they pass). Pure atmosphere: nothing follows, it never shows what called.
+function updateDeepCall(game, dt) {
+  const D = CONFIG.deepCall, w = game.whale;
+  if (w.deepLitT > 0) w.deepLitT -= dt;
+  const calls = game.deepCalls || (game.deepCalls = []);
+  for (const c of calls) if (!c.lit && w.alive && (game.time - c.t) * c.speed >= dist(c.x, c.y, w.x, w.y)) { c.lit = true; w.deepLitT = D.litTime; }
+  game.deepCalls = calls.filter(c => (game.time - c.t) * c.speed < c.r);
+  if (!w.alive || game.cosmic) return;
+  const near = w.y * CONFIG.metersPerUnit > w.stats.maxDepth * D.nearLimit;
+  game.deepCallT = (game.deepCallT ?? rand(D.first[0], D.first[1])) - (near ? dt : 0);
+  if (!near || game.deepCallT > 0) return;
+  game.deepCallT = rand(D.every[0], D.every[1]);
+  const x = w.x + rand(-1, 1) * D.side * w.size, y = w.y + rand(D.below[0], D.below[1]) * w.size, d = dist(x, y, w.x, w.y);
+  const dir = Math.atan2(w.y - y, w.x - x), speed = D.speed * w.size;
+  for (let i = 0; i < D.clicks; i++) // the clicks: a train of arcs rising toward you, after the call
+    game.deepCalls.push({ x, y, t: game.time + D.callTime + i * D.clickGap, speed, dir, half: D.coneDeg * Math.PI / 360, r: d * 1.6 + 400 * w.size });
+  game.sfx.whaleCall && game.sfx.whaleCall(D.callTime, D.clicks, D.clickGap);
+}
+function drawDeepCall(ctx, game, px) {
+  const D = CONFIG.deepCall, c0 = D.color, w = game.whale;
+  for (const c of game.deepCalls || []) {
+    const R = (game.time - c.t) * c.speed, f = R / c.r;
+    if (R <= 0 || f >= 1) continue;
+    const a = 0.55 * Math.sin(Math.min(1, f * 4) * Math.PI / 2) * (1 - f);
+    ctx.strokeStyle = `rgba(${c0},${a.toFixed(3)})`; ctx.lineWidth = 2 * px;
+    ctx.beginPath(); ctx.arc(c.x, c.y, R, c.dir - c.half, c.dir + c.half); ctx.stroke();
+  }
+  if (w.deepLitT > 0) { // the sound washes over you
+    ctx.save(); ctx.strokeStyle = `rgba(${c0},${(0.6 * w.deepLitT / D.litTime).toFixed(3)})`; ctx.shadowColor = `rgba(${c0},0.6)`; ctx.shadowBlur = 10;
+    drawWhaleModel(ctx, w, 'outline', px); ctx.restore();
+  }
+}
