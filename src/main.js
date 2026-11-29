@@ -572,6 +572,27 @@ class Game {
     }
   }
 
+  // Echo Hunter (upgrade 'hunter', CONFIG.echoHunter): your mouse on the echo of a fully learned creature while you
+  // swim toward it = extra speed (whale.hunterK). Only the sonar picture counts (the newest hologram, or the live
+  // model of an Echo-Locked one), so it gives nothing away.
+  updateEchoHunter() {
+    const w = this.whale, H = CONFIG.echoHunter, lv = w.stats.hunterBoost || 0;
+    w.hunterK = 0; if (lv <= 0 || !w.alive) return;
+    const sp = Math.hypot(w.vx, w.vy); if (sp < w.stats.maxSpeed * H.minSpeed) return;
+    const m = this.mouseWorld(), pad = H.hoverPad / this.cam.z, t = this.time, seen = new Set();
+    for (const md of this.sonar.models.slice().reverse()) {
+      const o = md.owner;
+      if (!o || o.dead || md.kraken || seen.has(o) || t < md.t || t > md.t + md.life) continue;
+      seen.add(o);
+      if (!this.isCreature(o) || this.isVeiled(o) || (w.scans[this.speciesKey(o)] || 0) < this.scanNeed(o, 'full')) continue;
+      const L = this.locks.get(o), live = L && L.start <= t && t <= L.until;
+      const x = live ? o.x : md.x, y = live ? o.y : md.y, r = (o.length || 100 * o.scale) * 0.55 + pad;
+      if (dist(m.x, m.y, x, y) > r) continue;
+      const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy) || 1;
+      if ((w.vx * dx + w.vy * dy) / (sp * d) >= H.followDot) { w.hunterK = 1; return; }
+    }
+  }
+
   // Echo color class. Creatures are only ever green (in your diet) or yellow (anything else).
   echoClass(solid) {
     if (solid.kind === 'terrain') return 'terrain';
@@ -596,11 +617,13 @@ class Game {
     const M = CONFIG.sonar.model, w = this.whale;
     if (count) owner.lockPlan(CONFIG.creatures.reactionTime); // can't react to the click instantly
     const id = this.speciesKey(owner), mythic = this.isMythic(owner), sub = owner instanceof Submarine;
-    const n = (w.scans[id] || 0) + (count ? 1 : 0);
+    const def = owner.sp || owner.def, solo = def && (owner instanceof Prey || owner instanceof Fauna) && !(def.group > 1);
+    const n0 = w.scans[id] || 0, n = n0 + (count ? (solo ? M.soloMult : 1) : 0); // creatures that live alone learn faster
     w.scans[id] = n;
-    if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
-    if (count && n === this.scanNeed(owner, 'lock') && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
-    if (count && n === this.scanNeed(owner, 'full') && !mythic && !sub) {
+    const reached = need => count && n0 < need && n >= need;
+    if (reached(M.scansForModel) && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
+    if (reached(this.scanNeed(owner, 'lock')) && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
+    if (reached(this.scanNeed(owner, 'full')) && !mythic && !sub) {
       const name = this.creatureName(owner);
       this.say(`Sonar image complete: ${name} - keep clicking to learn Echo Lock`, 3, '#9fe8ff');
     }
@@ -868,6 +891,7 @@ class Game {
   finishPrey(p, struggle, strength = 0) {
     const w = this.whale, sp = p.sp, k = biteLoudness(strength); // easy prey: a soft gulp, no shake
     p.dead = true; p.held = false; this.sfx.chomp(k);
+    { const key = this.speciesKey(p); w.scans[key] = (w.scans[key] || 0) + CONFIG.sonar.model.eatScans; } // you get to know what you eat
     this.spawnGore(p.x, p.y, p.radius, this.echoClass(p.solid), p.vx, p.vy);
     addShake(this, k);
     if (sp.hunter) { // a predator: you tear it apart, but it is not food
@@ -954,7 +978,7 @@ class Game {
     if (this.cosmic || !w.alive) return;
     if (lv > 0 && prevY > 0 && w.y <= 0 && w.vy < -B.minExitSpeed && this.breachCool <= 0) {
       w.vy -= B.boost * (1 + (lv - 1) * B.boostPerLevel) * Math.sqrt(w.size);
-      this.breachCool = B.cooldown;
+      this.breachCool = B.cooldown; w.breachAir = true; // breathes in harder while airborne (breach.airBonus)
       this.splash(w.x, w.size, 50);
     }
     for (const sh of this.ships) {
@@ -1055,6 +1079,7 @@ class Game {
     // prey whose flee speed follows yours (swordfish: always a bit quicker than you, whatever you do - ambush it)
     const yourSpeed = Math.max(w.stats.maxSpeed, Math.hypot(w.vx || 0, w.vy || 0));
     for (const sp of CONFIG.species) if (sp.fleeVsYou) sp.fleeSpeed = yourSpeed * sp.fleeVsYou;
+    this.updateEchoHunter();
     w.update(dt, this, this.input);
     updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);

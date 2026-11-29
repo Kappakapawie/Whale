@@ -19,23 +19,30 @@ function grabNeed(game, p) {
   return { mode, bites, ratio, strength, struggle };
 }
 
+// How much it takes to kill: its own hp plus `bites` base bites, x grab.hpMult (fights in your jaws are long - Crushing
+// Bite chains are what shortens them).
+function preyMaxHp(sp, need) { return ((sp.hp || 0) + need.bites * CONFIG.whale.bite) * CONFIG.grab.hpMult; }
+
 // Clearly bigger than you (boot mode): its hide is too tough - the WEAK SPOT is the only place a bite hurts it. Bite
 // there (just about on it is enough) and you wound it and slip off unharmed; bite anywhere else and it does nothing to
-// it and throws you off, hurting you (more the bigger it is). Echo Hunter shows the weak spot as a crosshair.
+// it and throws you off, hurting you (more the bigger it is). Echo Intention shows the weak spot as a crosshair.
 function bootOff(game, p, need) {
   const w = game.whale, sp = p.sp, G = CONFIG.grab, P = CONFIG.perfection;
-  if (p.maxHp === undefined) { p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite; p.hp = p.maxHp; }
+  if (p.maxHp === undefined) { p.maxHp = preyMaxHp(sp, need); p.hp = p.maxHp; }
   p.regrabT = G.regrabTime; p.fleeT = Math.max(p.fleeT, 1);
   game.sfx.chomp(0.8); game.localEcho(p);
-  if (weakHit(game, p)) {
-    p.hp -= w.stats.bite * P.weakMult;
-    game.popup(p.x, p.y - p.radius - 36, 'WEAK SPOT!', '#ffe9a0');
+  if (weakHit(game, p)) { // weak-spot bites chain like Crushing Bites: hit it again within weakChainTime for 2x, 3x, 4x
+    p.weakChain = game.time - (p.weakAt || -99) < G.weakChainTime ? (p.weakChain || 0) + 1 : 1; p.weakAt = game.time;
+    const m = chainMult(p.weakChain);
+    p.hp -= w.stats.bite * P.weakMult * m;
+    game.popup(p.x, p.y - p.radius - 36, `WEAK SPOT!${m > 1 ? ` x${m}` : ''}`, '#ffe9a0');
     game.spawnGore(p.x, p.y, p.radius * 0.4, game.echoClass(p.solid), 0, 0, true);
     if (p.hp <= 0) { game.finishPrey(p, !!need.struggle, need.strength); return; }
     const a = Math.atan2(w.y - p.y, w.x - p.x), v = G.bootSpeed * Math.sqrt(w.size) * P.weakPush; // you slip off, unharmed
     w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
     return;
   }
+  p.weakChain = 0; // a bite off the weak spot breaks the chain
   throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax), need.ratio,
            `Thrown off by a ${sp.name.toLowerCase()} far bigger than you.`);
   game.popup(p.x, p.y - p.radius - 20, 'TOO TOUGH - BITE ITS WEAK SPOT', '#ffd166');
@@ -71,12 +78,12 @@ function checkMythicBite(game, dt) {
 function startGrab(game, p, need) {
   const w = game.whale, sp = p.sp;
   if (p.maxHp === undefined) { // wounds stay: a prey that broke loose keeps its lost hp
-    p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite;
+    p.maxHp = preyMaxHp(sp, need);
     p.hp = p.maxHp;
   }
   p.held = true; p.fleeT = 0;
   const G = CONFIG.grab;
-  game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
+  game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0, chain: 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
                 missT: 0, prevPress: game.input.beamHeld,
                 ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1,
@@ -117,10 +124,10 @@ function updateGrab(game, dt) {
   const press = game.input.beamHeld && !g.prevPress; g.prevPress = game.input.beamHeld;
   g.missT -= dt;
   if (g.openings) {
-    if (g.openT > 0) g.openT -= dt; // openings come from your bites (stats.biteDown chance, see biteGrabbed)
+    if (g.openT > 0) { g.openT -= dt; if (g.openT <= 0) resetChain(game, g, 'MISSED THE OPENING - CHAIN BROKEN'); } // openings come from your bites (stats.biteDown chance, see biteGrabbed)
     if (press && g.missT <= 0) {
       if (g.openT > 0) { const k = g.openT / G.openingTime; g.openT = 0; if (powerBite(game, g, k <= G.sweetSpot)) return; }
-      else { g.escape += G.missPenalty; g.missT = 0.6; game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
+      else { g.escape += G.missPenalty; g.missT = 0.6; resetChain(game, g); game.popup(p.x, p.y - p.radius - 10, 'MISSED', '#ffb0b0'); }
     }
   }
   // it thrashes: yanks you around and slows you down (not while it is tired)
@@ -156,13 +163,24 @@ function updateGrab(game, dt) {
   if (g.escape >= 1) breakFree(game, g);
 }
 
-// A power bite in an opening: massive damage, and it loses its grip on escaping.
-// perfect: pressed while the shrinking ring was inside the sweet spot (full power); else an early, weaker bite.
+// Crushing Bite chain: perfect power bites IN A ROW multiply every bite on the prey in your jaws - 2 in a row = 2x, 3 =
+// 3x, 4 (the cap, grab.chainMax) = 4x. A miss, an early bite or letting an opening pass resets it. (Weak-spot bites on
+// huge prey chain the same way - see bootOff.)
+function chainMult(chain) { return chain >= 2 ? Math.min(CONFIG.grab.chainMax, chain) : 1; }
+function resetChain(game, g, why) {
+  if (g.chain >= 2) game.popup(g.prey.x, g.prey.y - g.prey.radius - 44, why || 'CHAIN BROKEN', '#e0b090');
+  g.chain = 0;
+}
+// A power bite in an opening: big damage, and it loses its grip on escaping.
+// perfect: pressed while the shrinking ring was inside the sweet spot (full power, the chain grows); else an early,
+// weaker bite that breaks the chain.
 function powerBite(game, g, perfect) {
   const w = game.whale, p = g.prey, G = CONFIG.grab;
-  const dmg = w.stats.bite * (G.powerBite - 1) * (perfect ? 1 : G.earlyMult);
+  if (perfect) g.chain = (g.chain || 0) + 1; else resetChain(game, g, 'TOO EARLY - CHAIN BROKEN');
+  const m = chainMult(g.chain);
+  const dmg = w.stats.bite * m * (G.powerBite - 1) * (perfect ? 1 : G.earlyMult);
   p.hp -= dmg; g.escape = perfect ? 0 : g.escape * 0.5;
-  game.popup(p.x, p.y - p.radius - 24, `${perfect ? 'PERFECT BITE' : 'TOO EARLY'} -${Math.round(dmg)}`, perfect ? '#ffd166' : '#e0c890');
+  game.popup(p.x, p.y - p.radius - 24, `${perfect ? 'PERFECT BITE' : 'TOO EARLY'} -${Math.round(dmg)}${m > 1 ? `  x${m} BITES` : ''}`, perfect ? '#ffd166' : '#e0c890');
   game.spawnGore(p.x, p.y, p.radius * 0.8, game.echoClass(p.solid), w.vx * 0.4, w.vy * 0.4, true);
   addShake(game, 1);
   return biteGrabbed(game, g); // plus a normal bite
@@ -171,12 +189,15 @@ function powerBite(game, g, perfect) {
 // One bite on the held prey. Returns true when it is dead (eaten, or a predator killed).
 function biteGrabbed(game, g) {
   const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
-  p.hp -= w.stats.bite * (g.weak ? CONFIG.perfection.weakMult : 1);
+  const m = chainMult(g.chain), bite = w.stats.bite * m * (g.weak ? CONFIG.perfection.weakMult : 1);
+  p.hp -= bite;
   g.escape = Math.max(0, g.escape - G.biteKnock);
-  if (g.openings && g.openT <= 0 && Math.random() < w.stats.biteDown) g.openT = G.openingTime; // your teeth find a hold: bite down hard now
+  // your teeth find a hold: bite down hard now - but only when it would make a difference (never in the last few bites)
+  const left = Math.ceil(Math.max(0, p.hp) / Math.max(1e-6, bite));
+  if (g.openings && g.openT <= 0 && left > G.skipOpeningBites && Math.random() < w.stats.biteDown) g.openT = G.openingTime;
   const k = biteLoudness(g.strength);
   game.sfx.chomp(0.3 + 0.7 * k); addShake(game, k);
-  game.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
+  game.popup(p.x, p.y - p.radius, `-${Math.round(bite)}`, m > 1 ? '#ffd166' : '#ffe9a0');
   game.spawnGore(p.x + rand(-1, 1) * p.radius * 0.3, p.y + rand(-1, 1) * p.radius * 0.3, p.radius * G.bloodPerBite,
                  game.echoClass(p.solid), w.vx * 0.5 + rand(-30, 30), w.vy * 0.5 + rand(-30, 30), true);
   if (g.ratio > G.biteHurtFrom) { // big prey fights back hard: every bite costs you health too
@@ -1259,7 +1280,7 @@ function drawPilots(ctx, game, inView) {
   }
 }
 
-// ================================================================ Echo Hunter (upgrade id 'perfection')
+// ================================================================ Echo Intention (upgrade id 'perfection'; formerly Echo Hunter)
 // How likely you are to win a direct fight with this creature, 0..1 (a rough estimate from the grab rules).
 function fightOdds(game, o) {
   const w = game.whale, G = CONFIG.grab, hp = w.health / w.stats.maxHealth;
@@ -1288,7 +1309,7 @@ function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
   if (!o.shapeName) return null;
   return transformShape([P.weakAt], x, y, angle, scale)[0];
 }
-// Echo Hunter only works on prey you have to FIGHT: anything you could eat but not without taking damage - prey above
+// Echo Intention only works on prey you have to FIGHT: anything you could eat but not without taking damage - prey above
 // your diet (a struggle), prey big enough to grab and bite (each bite costs health), prey that throws you off, the
 // boss. Small fish you swallow whole for free get nothing, and so do hunters and mythical creatures (never food).
 function isHunterTarget(game, o) {
@@ -1454,7 +1475,7 @@ function drawDeepLightning(ctx, game, W, H) { // screen space, after the darknes
   ctx.restore();
 }
 
-// Echo Hunter's eye: drawn where the creature's eye is (a bit oversized). A calm oval for prey; a cartoonishly angry
+// Echo Intention's eye: drawn where the creature's eye is (a bit oversized). A calm oval for prey; a cartoonishly angry
 // eye with a heavy brow pushed down over it for anything hostile (it will attack you).
 function isHostile(game, o) {
   const w = game.whale;
@@ -1563,11 +1584,9 @@ function trackerUpdate(o, dt, game) {
   const [gx, gy] = trackerGuess(game, o, located ? T.lead : 0);
   if (located) { // it has you: follows, and gains
     o.steer(gx, gy, T.speedLocated * Math.max(w.stats.maxSpeed, Math.hypot(o.kvx, o.kvy)), dt, 3);
-  } else if (dist(o.x, o.y, gx, gy) > o.length * 0.6) { // heading to where it thinks you are
-    o.steer(gx, gy, T.speedSearch * w.stats.maxSpeed, dt, 2.5);
-  } else { // there, and you aren't: circle, searching
-    const a = game.time * 0.9 + (o.phase || 0);
-    o.steer(gx + Math.cos(a) * o.length, gy + Math.sin(a) * o.length * 0.6, T.searchSpeed * w.stats.maxSpeed, dt, 2.2);
+  } else { // always heading for the spot it is trying to scan (where it thinks you are) - slowing as it gets there
+    const near = clamp(dist(o.x, o.y, gx, gy) / (o.length * 2), T.searchSpeed / T.speedSearch, 1);
+    o.steer(gx, gy, T.speedSearch * w.stats.maxSpeed * near, dt, 2.5);
   }
   bite();
   return true;

@@ -77,7 +77,7 @@ const CONFIG = {
   // Growth: size = 1 + (maxSize - 1) * sqrt(massEaten / massForMax).
   // Size scales the whale's body, speed, lungs, sonar range and the camera zoom.
   growth: {
-    depthPerSize: 1.0,       // max dive depth x (1 + depthPerSize x (size - 1))
+    depthPerSize: 0.6,       // max dive depth x (1 + depthPerSize x (size - 1)): 2200 m at size 3 - Pressure Tolerance matters early
     maxSize: 3, massForMax: 6000,   // slow growth: ~size 1.6 by tier 6, ~2.9 by the giant squid
     // The body you see (drawing, collision, mouth) grows from bodyStart x the base model at size 1 to bodyEnd x at
     // maxSize (Whale.bodyScale) - a small calf at the start, so you feel the growth; fish stay big next to you.
@@ -118,7 +118,8 @@ const CONFIG = {
     biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
     momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
-    perfection: 0,          // Echo Hunter (upgrade, id 'perfection'): fight-odds faces + weak points on big creatures (CONFIG.perfection)
+    perfection: 0,          // Echo Intention (upgrade, id 'perfection'): fight-odds faces + weak points on big creatures (CONFIG.perfection)
+    hunterBoost: 0,         // Echo Hunter (upgrade, id 'hunter'): extra speed share while chasing a fully learned prey's echo (CONFIG.echoHunter)
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
   },
@@ -126,13 +127,17 @@ const CONFIG = {
   // Upgrades. Each level costs 1 upgrade point (points are scarce - see `points`). Quests also hand out free levels
   // ('bonus levels'). Every multi-level upgrade has max 4: the first `upgradeSplit.buy` (2) are BOUGHT with points and
   // the other `upgradeSplit.quest` (2) can ONLY come from quest rewards (Whale.buyMax/questMax). One-level upgrades
-  // (Echo Hunter) can come from either. `cost` is unused now.
+  // (Echo Intention) can come from either. `cost` is unused now.
   // `mult` multiplies the stat per level, `add` adds per level. `stat` may be a list.
   // `requires`: this upgrade can never have more levels (bought + quest bonus) than the named upgrade has.
   // Echo Lock and Echo Memory are capped by Echo Focus.
   // Skill tree: 8 MAIN skills, each with skills nested under it (`requires`): a nested skill can never have more levels
   // (bought + quest bonus) than its main skill (Whale.upgradeCap / canBuy).
   upgradeSplit: { buy: 2, quest: 2 },
+  // Echo Hunter (upgrade 'hunter', Game.updateEchoHunter): while your mouse is on the echo/hologram of a creature whose
+  // species you know FULLY (its full-image scans) and you swim toward it (followDot = cos of the angle), you get
+  // +hunterBoost speed (10% a level). hoverPad: screen px of slack around its body. Uses only what your sonar showed.
+  echoHunter: { hoverPad: 30, followDot: 0.6, minSpeed: 0.3 },
   upgrades: [
     // Few but strong levels (max 4: 2 bought + 2 from quests): points are scarce, so every level should be felt.
     { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 4, cost: 5 },
@@ -157,10 +162,11 @@ const CONFIG = {
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 4, cost: 5, requires: 'rapid' },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 4, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 4, cost: 6 },
-    { id: 'perfection', name: 'Echo Hunter',     desc: 'Prey you must fight to eat shows its eye on sonar - calm, or angry if it will attack you - and a weak point', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
+    { id: 'perfection', name: 'Echo Intention',  desc: 'Prey you must fight to eat shows its eye on sonar - calm, or angry if it will attack you - and a weak point', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
+    { id: 'hunter',     name: 'Echo Hunter',     desc: '+10% speed while you chase prey you know fully (100% scanned) with your mouse on its echo', stat: 'hunterBoost', add: 0.1, max: 4, cost: 6, requires: 'focus' },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 4, cost: 4, requires: 'focus',
       also: [{ stat: 'lockTime', add: 3 }] },
-    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 4, cost: 6 },
+    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+30% max dive depth', stat: 'maxDepth', mult: 1.3, max: 4, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'pressure' },
     { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 4, cost: 6, requires: 'pressure' },
   ],
@@ -168,7 +174,7 @@ const CONFIG = {
   sonar: {
     speed: 800, // world units per second at size 1 (scales with size so it looks the same on screen)
     beam:  { range: 1400, coneDeg: 23,  rays: 150, cooldown: 1.45, loudness: 1700 },
-    burst: { range: 380,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
+    burst: { range: 285,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
     echoLife: 6,        // seconds an echo stays visible
     lockWindow: 4,      // Echo Lock: the second beam hit must come within this many seconds of the first
     // Sonar knowledge: every click that hits a creature counts as one scan of its species. With more scans,
@@ -181,7 +187,9 @@ const CONFIG = {
     // scansForPath: from here the snapshot also shows the committed path arrow; scansForFull: fully learned - no echo
     // lines, Echo Lock, off-screen indicator. So there is a long stretch of an accurate but outdated 3D image + arrow.
     // scansForLock: Echo Lock on that species is LEARNED (no skill) - as long again as all the steps before it
-    model: { minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, scansForLock: 400, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
+    // eatScans: eating (or killing) a creature counts as this many scans of its species; soloMult: species that live
+    // alone (no `group`) learn this many times faster per scan
+    model: { eatScans: 5, soloMult: 2, minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, scansForLock: 400, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
@@ -255,7 +263,7 @@ const CONFIG = {
   // Space / click then for a power bite (powerBite x your bite, resets its escape). Pressing outside an opening is a
   // miss: it gains missPenalty escape.
   grab: { instantRatio: 0.34, bootRatio: 1.5, bootSpeed: 260, bootPerRatio: 0.18, bootMin: 0.05, bootMax: 0.6, mythicBoot: 0.85,
-          openingMinStrength: 0.8, openingTime: 1.3,
+          openingMinStrength: 0.3, openingTime: 1.3,
           // the opening is a ring that shrinks to nothing over openingTime: press while it is inside the sweet spot
           // (sweetSpot of its start size) for the full power bite; earlier gives earlyMult of it; at zero it's gone
           sweetSpot: 0.3, earlyMult: 0.4, powerBite: 4, missPenalty: 0.2,
@@ -268,15 +276,20 @@ const CONFIG = {
           easyStrength: 0.5,
           // prey too big to swallow fights harder: bites = max(minBites, ceil(bitesPerBody x ratio^bitesExp)), and each of
           // your bites ALSO costs you biteHurt x ratio of max health (from ratio biteHurtFrom)
-          biteHurt: 0.018, biteHurtFrom: 0.3 },
+          biteHurt: 0.018, biteHurtFrom: 0.3,
+          // Crushing Bite chain (life.js chainMult): perfect power bites in a row multiply every bite - 2 = 2x .. chainMax.
+          // hpMult: everything in your jaws takes this much longer to kill (balanced assuming every opening is hit perfectly).
+          // skipOpeningBites: no opening is offered when this few bites would finish it anyway. weakChainTime: weak-spot
+          // bites within this many s of each other chain too.
+          chainMax: 4, hpMult: 2.2, skipOpeningBites: 3, weakChainTime: 6 },
 
-  // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on
+  // Echo Intention (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on
   // prey you have to fight - anything you can't eat without taking damage (struggles, grabs, throw-offs, the boss). Their hologram shows an eye (calm in the
   // Echo Lock colour, or angry with a heavy brow (angryColor) if it will attack you). REALLY BIG prey (too big to grab,
   // grab.bootRatio) also shows a pulsing WEAK SPOT crosshair (weakAt: shape units, facing +x): it is the ONLY place a
   // bite hurts such a creature (weakMult x your bite), and a bite there (within weakReach x its length) costs you nothing
   // - you slip off (weakPush). A bite anywhere else does nothing to it and throws you off, hurting you. The weak spot
-  // works even without Echo Hunter - you just can't see it. (weakBoot, weakMythic, showBelow, faces: unused.)
+  // works even without Echo Intention - you just can't see it. (weakBoot, weakMythic, showBelow, faces: unused.)
   perfection: { // works only on prey you must FIGHT to eat (isHunterTarget: anything but a free single gulp)
                 eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakPush: 0.5, weakMinLength: 0, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
                 // The eye is the user's own art (assets/*.png, black silhouettes tinted in-game): eyeHeight = the eye
@@ -393,13 +406,13 @@ const CONFIG = {
     // plentiful, so going deeper means more and bigger prey (and more darkness, pressure and air risk).
     // The deep tiers reach down into the open ocean (to ~3500 m for the giant squid), so the deep water is never empty.
     { id: 'sardine',   name: 'Sardine',        shape: 'fish',      length: 14,  color: '#c9d6df', minSize: 1.0,      // 0.2 m (drawn bigger to read)
-      mass: 2,   ep: 1,   energy: 4,   depthMin: 20,   depthMax: 300,  count: 3, group: 6, speed: 28, fleeSpeed: 52, move: 'darter' }, // early prey: slower than your swim (65)
+      mass: 2,   ep: 1,   energy: 4,   depthMin: 20,   depthMax: 300,  count: 5, group: 6, speed: 28, fleeSpeed: 52, move: 'darter' }, // early prey: slower than your swim (65)
     { id: 'mackerel',  name: 'Mackerel',       shape: 'fish',      length: 22,  color: '#7fa6a0', minSize: 1.0,      // 0.4 m (drawn bigger to read)
-      mass: 4,   ep: 2,   energy: 7,   depthMin: 60,   depthMax: 700,  count: 3, group: 4, speed: 30, fleeSpeed: 56, move: 'darter' },
+      mass: 4,   ep: 2,   energy: 7,   depthMin: 60,   depthMax: 700,  count: 5, group: 4, speed: 30, fleeSpeed: 56, move: 'darter' },
     { id: 'squid',     name: 'Squid',          shape: 'squid',     length: 30,  color: '#c7a27c', minSize: 1.15,     // 0.6 m
-      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 6, speed: 26, fleeSpeed: 58, move: 'jet' },
+      mass: 8,   ep: 3,   energy: 13,  depthMin: 400,  depthMax: 1600, count: 10, speed: 26, fleeSpeed: 58, move: 'jet' },
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
-      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 9, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' }, // plenty of deep octopuses
+      mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 14, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' }, // plenty of deep octopuses
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
       mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'bigsquid',
       attack: { damage: 8, cooldown: 1.2, range: 300, chaseSpeed: 30, chaseTime: 4, rest: 25 } }, // humboldt squid are aggressive
@@ -586,7 +599,7 @@ const CONFIG = {
   // cooldown s. While breaching, hitting a ship (your body touches its hull, speed > minImpact) deals
   // damage x level x clamp(speed / refSpeed, 0.5, 2) and slows you down; each ship can be hit once per hitCooldown.
   // A sunk ship raises your WANTED level. Without the upgrade you just bump off ships.
-  breach: { minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
+  breach: { airBonus: 0.5, /* a breach leap breathes in 50% faster */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
             hitCooldown: 0.8, sinkTime: 6 },
 
   ship: {

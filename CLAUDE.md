@@ -86,7 +86,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   trade-off between information and exposure.
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
   (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
-  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it) and the burst starts small (`range` 380); Sonar Reach scales both by the same factor.
+  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it) and the burst (right click) is short (`range` 285); Sonar Reach scales both by the same factor.
   The early prey (sardine, mackerel, squid, octopus) swims and flees SLOWER than you (flee 50-58 vs your 65), so the
   first catches are easy; from the Humboldt squid on, prey outruns your swim and you hunt with sprints.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
@@ -161,8 +161,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   the darkness, `Sfx.enemyPing`) at where it PREDICTS you are: your last known position moved on by your last known
   velocity, including the beam's travel time (`predictMax`). If the beam reaches you, you are LOCATED: your outline
   lights up in the ping colour (`whale.pingLitT`, `litTime`) and its memory refreshes. Located (within `fresh` s) it
-  chases at `speedLocated` (1.15) x your speed - it gains on you, even when you sprint. When its pings miss it swims to
-  its guess at `speedSearch` x your swim and circles there; `memory` (8) s after it last located you it gives up ("?").
+  chases at `speedLocated` (1.15) x your speed - it gains on you, even when you sprint. When its pings miss it ALWAYS heads for the spot it is
+  trying to scan (its guess) at `speedSearch` x your swim, slowing as it gets there; `memory` (8) s after it last located you it gives up ("?").
   **How to lose it: stop pinging it and break your line** - turn, zigzag, stop or dive so its predicted ping misses
   (tested: swimming straight gets caught, a 2 s zigzag loses it in ~11 s). It is ALWAYS hostile - ruling the Abyss
   doesn't scare it - bites when it touches you, and while aware it follows you up to `chaseUpTo` (2000 m). It always
@@ -242,6 +242,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   so only an ambush catches one - but they only run `skittish.run` s, then calm down and ignore you for
   `skittish.calm` s, so you stalk them again instead of chasing forever. (An intended exception to "prey flee speeds
   stay below your sprint".)
+- **The small fish are plentiful**: the first four tiers spawn more (sardine and mackerel 5 schools, squid 10, octopus
+  14) so there's always something easy to eat.
 - **Lively fish.** Solitary fish cruise, forage (stop-and-go pecking) and rest; schools cruise, mill and rest
   (`CONFIG.fishLife`).
 - **The deep is alive all the way down** (to ~7200 m, below any dive limit): rattails, gulper eels, atolla jellies,
@@ -260,6 +262,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   While pursuing, a big animal LEAVES its home depth band and follows you up and down (`keepDepth`: only its hard
   depthMin/depthMax still hold; it settles where the chase ended) - a giant squid climbs ~450 units after you. The big
   squids' bursts use their chase speed while attacking.
+- **Scan bonuses** (`sonar.model.eatScans`/`soloMult`): eating or killing a creature counts as 5 scans of its species,
+  and species that live alone (no `group`, e.g. squid, octopus, hunters, the big tiers) learn 2x per scan.
 - **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
   (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
   accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
@@ -317,7 +321,13 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
     `openingTime` s: a gold ring shrinks around it to nothing, with a dashed sweet spot (`sweetSpot`). Space / click
     while the ring is inside the sweet spot is a PERFECT power bite (`powerBite` x bite, resets its escape); earlier
     is a weak one (`earlyMult`); once the ring is gone the chance has passed. Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
-    click is the power bite, not sonar.
+    click is the power bite, not sonar. **Crushing Bite chains** (`chainMult`/`resetChain`, `grab.chainMax`): perfect
+    power bites IN A ROW multiply EVERY bite on the prey in your jaws - 2 in a row = 2x, 3 = 3x, 4 = 4x (the cap). A
+    miss, an early bite, an opening that runs out or the prey breaking free resets it. Openings come for any prey of
+    strength >= `openingMinStrength` (0.3), but never when `skipOpeningBites` (3) bites would finish it anyway - you only
+    see one when it makes a difference. Fights are long (`grab.hpMult` 2.2 x the hp - balanced assuming every opening
+    is hit perfectly). Fight bot (`t61`-style sim, size 2, prey your length): ~21 s without power bites, ~11 s with
+    perfect chains, ~4.5 s with perfect chains and Crushing Bite maxed.
   - ratio >= `bootRatio` (clearly bigger; not the final boss): only its WEAK SPOT can be hurt - a bite there wounds it
     and you slip off unharmed; anywhere else it throws you off (`throwOff`), costing `bootPerRatio` x (ratio - 0.8) of
     max health, and it takes no damage (see Echo Hunter). Biting a MYTHICAL creature costs
@@ -337,7 +347,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
+  (Echo Intention, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
   uses it now.) The Evolve screen opens anywhere (U / Tab) so you can READ the skills -
@@ -353,7 +363,11 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
-- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `isHunterTarget`/`drawPerfection`/
+- **Echo Hunter** (upgrade id `hunter` under Echo Focus, 4 levels: +10% speed each, `stats.hunterBoost`, `CONFIG.echoHunter`,
+  `Game.updateEchoHunter`): while your MOUSE is on the echo/hologram of a creature whose species you know FULLY (its
+  full-image scans) and you swim toward it, you swim/sprint faster (a green ECHO HUNTER tag shows). Only the sonar
+  picture counts (the newest snapshot, or the live model of an Echo-Locked one), so it leaks nothing.
+- **Echo Intention** (formerly called Echo Hunter; upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `isHunterTarget`/`drawPerfection`/
   `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js) works ONLY on prey you have to FIGHT: anything you can't eat
   without taking damage (`grabNeed` is not a free single gulp: prey above your diet = a struggle, prey big enough to
   grab and bite, prey that throws you off, the bosses). Hunters you fight (Goblin Shark, Abyssal Shark, Frilled Hunter) get the ANGRY eye too (unless you rule their zone - the Goblin Shark always). Even without Echo Hunter, an ECHO-LOCKED creature that will attack you shows the angry eye. Free gulps and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
@@ -368,7 +382,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   ANYWHERE ELSE does nothing to it and throws you off, hurting you; the WEAK SPOT (`weakAt`, mid-flank) is the only place
   a bite wounds it (`weakMult` 3 x your bite), and a bite on or just about on it (`weakReach` x its length) costs you
   NOTHING - you slip off (`weakPush`). The weak spot always exists (`weakHit`, `bootOff`); Echo Hunter shows it as a
-  pulsing crosshair on the hologram. A first-time hint explains it.
+  pulsing crosshair on the hologram (Echo Intention). A first-time hint explains it. Weak-spot bites CHAIN like Crushing
+  Bites: hits within `grab.weakChainTime` (6 s) of each other do 2x, 3x, then 4x (a bite off the spot breaks it).
 - **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
   you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
   way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.
@@ -485,8 +500,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Real-world scales.** Depth: 1 unit = `metersPerUnit` (0.4 m); reachable seabeds go to ~2600 m (deep sea); the
   open ocean and trenches are bottomless (floors ~9-10 km, never reachable). Bodies use `bodyMetersPerUnit` (0.026 m), so the whale is a 4.7 m calf at size 1 and a 14 m
   adult at size 3, and every species has its real length and real depth range (see comments in `CONFIG.species`;
-  the food chain is ordered by real size). Max dive depth grows with size (1000 m -> 3000 m, Pressure Tolerance
-  upgrade); deeper than that the pressure hurts.
+  the food chain is ordered by real size). Max dive depth grows with size (1000 m -> 2200 m: `growth.depthPerSize` 0.6, so you hit it early) and Pressure
+  Tolerance (+30% a level) is what takes you deeper; below it the pressure hurts.
 
 ## How to run
 
@@ -583,7 +598,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   like a sonar hit, but no scan is counted and no noise is made.
 - Holograms keep a frozen position and pose but keep their swim cycle (they swim in place).
 - **Breach Strike** (stat `breachPower`, upgrade `breach`, `CONFIG.breach`, `Game.updateBreach`): crossing the surface
-  going up launches you high out of the water (level 3 at full size: ~1000 units), at most once per `cooldown`. While
+  going up launches you high out of the water and you breathe in `airBonus` (50%) faster while airborne (`whale.breachAir`) (level 3 at full size: ~1000 units), at most once per `cooldown`. While
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.

@@ -952,6 +952,7 @@ function drawHUD(ctx, game) {
     const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
     if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boosts[Math.min(Math.round(s.momentum), CONFIG.momentum.boosts.length) - 1] * 100)}%`, L, game.wanted > 0 ? 198 : 162, HUD.cyan); ctx.globalAlpha = 1; }
+    if (w.hunterK > 0) hudLabel(ctx, `ECHO HUNTER +${Math.round(s.hunterBoost * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (w.momentumK > 0 ? 18 : 0), '#bfffd0');
     bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);

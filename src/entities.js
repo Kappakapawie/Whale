@@ -203,7 +203,8 @@ class Whale {
     // the surface only slows you while you stay up there: diving down is never held back
     const surfaceSlow = atSurface && iy <= 0 ? s.surfaceSpeedMult : 1;
     const mult = (this.sprinting ? s.sprintMultiplier : 1) * surfaceSlow * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
-               * (1 + (MO.boosts[Math.min(lv, MO.boosts.length) - 1] || 0) * this.momentumK);
+               * (1 + (MO.boosts[Math.min(lv, MO.boosts.length) - 1] || 0) * this.momentumK)
+               * (1 + (s.hunterBoost || 0) * (this.hunterK || 0)); // Echo Hunter: chasing a fully known prey's echo
     this.atSurface = atSurface;
 
     if (inWater) {
@@ -263,9 +264,9 @@ class Whale {
     } else if (this.y < s.breathDepth) {
       if (this.underwater && this.oxygen < s.maxOxygen * 0.95) game.spout(this);
       this.underwater = false;
-      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt);
+      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt * (this.breachAir ? 1 + CONFIG.breach.airBonus : 1)); // a breach leap: deeper breaths
     } else {
-      if (this.y > s.breathDepth + 50 * this.size) this.underwater = true;
+      if (this.y > s.breathDepth + 50 * this.size) { this.underwater = true; this.breachAir = false; }
       this.oxygen -= (this.sprinting ? s.sprintOxygenDrain : s.oxygenDrain) * dt;
     }
     this.energy -= (this.sprinting ? s.sprintEnergyDrain : s.energyDrain) * dt;
