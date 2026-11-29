@@ -166,8 +166,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   hunts you for `subHelpTime` s, wanted or not, and doesn't count toward the patrol subs). The balloon has a WEAK POINT
   (its mouth, `harvest.weakAt`, a pulsing ring - `balloonWeakPoint`): bite and hold it for `harvest.time` (6) s - it
   never hurts you, though the divers keep shooting - to drink its energy: food, `harvest.heal` and `harvest.mystery`
-  MYSTERY POINT(s) (`whale.mystery`, shown bottom right as ◆). Mystery points are for a future set of upgrades - not
-  spendable yet. The
+  MYSTERY POINT(s) (`whale.mystery`, shown bottom right as ◆), spent on the Sentient mystery upgrades. The
   envelope holds COSMIC ENERGY - glowing rings rising from the mouth to the crown (`energy`: period, colours, sparkles,
   a soft halo), drawn after the darkness so you see it in the deep; it drains while you harvest and is gone after.
   Both the balloon and the divers can be ECHO-LOCKED, learned quickly (`scans`: full image 30, lock 60 -
@@ -388,7 +387,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Intention, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
+  (Echo Intention, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike), plus the Sentient
+  category (mystery upgrades, paid in ◆: Second Chance). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
   uses it now.) The Evolve screen opens anywhere (U / Tab) so you can READ the skills -
@@ -425,6 +425,14 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   NOTHING - you slip off (`weakPush`). The weak spot always exists (`weakHit`, `bootOff`); Echo Hunter shows it as a
   pulsing crosshair on the hologram (Echo Intention). A first-time hint explains it. Weak-spot bites CHAIN like Crushing
   Bites: hits within `grab.weakChainTime` (6 s) of each other do 2x, 3x, then 4x (a bite off the spot breaks it).
+- **Sentient + Second Chance** (`CONFIG.upgrades` entries with `mystery: true`; `CONFIG.secondChance`, `secondChance`/
+  `secondChanceLeft` in life.js). SENTIENT is a new skill-tree category (`category: true`, max 0: a heading, not a skill -
+  it caps nothing) holding ALL mystery upgrades. They cost MYSTERY POINTS (◆, `mysteryCost`; `Whale.wallet`/`canAfford`),
+  never come from quests (`canQuestGive`), and are left out of `Game.progress` and the save presets. They show up in the
+  three Evolve choices like any skill (lilac, price in ◆). **Second Chance** (id `secondchance`, 1 level, 1 ◆): an extra
+  life - a blow that would kill you (after Last Chance is spent) revives you at full health with air/food topped up,
+  venom cleared and a short invulnerability; it recharges `cooldown` (600 s = 10 min) after use. The HUD shows SECOND
+  CHANCE READY or the countdown under the bars.
 - **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
   you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
   way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.

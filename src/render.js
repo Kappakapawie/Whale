@@ -940,7 +940,7 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
 }
 
 function canAffordAny(w) {
-  return CONFIG.upgrades.some(u => w.canBuy(u) && w.points >= w.costOf(u));
+  return CONFIG.upgrades.some(u => w.canBuy(u) && w.canAfford(u));
 }
 
 function drawHUD(ctx, game) {
@@ -952,15 +952,17 @@ function drawHUD(ctx, game) {
     const lowAir = w.oxygen / s.maxOxygen < 0.25;
     // --- top left: four thin stat lines, no numbers
     const BW = 220, L = 28;
-    ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, game.wanted > 0 ? 184 : 148, 6); ctx.fill(); // backing for contrast
+    ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, (game.wanted > 0 ? 184 : 148) + (s.secondChance > 0 ? 20 : 0), 6); ctx.fill(); // backing for contrast
     bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, BARS.air, 'AIR', lowAir && blinkOn);
     const poisoned = w.poisonT > 0; // stonefish venom: the health bar turns sickly green and blinks
     bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? BARS.venom : BARS.health, poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
     const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
-    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boosts[Math.min(Math.round(s.momentum), CONFIG.momentum.boosts.length) - 1] * 100)}%`, L, game.wanted > 0 ? 198 : 162, HUD.cyan); ctx.globalAlpha = 1; }
-    if (w.hunterK > 0) hudLabel(ctx, `ECHO HUNTER +${Math.round(s.hunterBoost * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (w.momentumK > 0 ? 18 : 0), '#bfffd0');
+    if (s.secondChance > 0) { const left = secondChanceLeft(game, w); // the Sentient extra life: ready, or recharging
+      hudLabel(ctx, left > 0 ? `SECOND CHANCE ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'SECOND CHANCE READY', L, game.wanted > 0 ? 194 : 158, left > 0 ? '#8f7fae' : '#d8b8ff'); }
+    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boosts[Math.min(Math.round(s.momentum), CONFIG.momentum.boosts.length) - 1] * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (s.secondChance > 0 ? 20 : 0), HUD.cyan); ctx.globalAlpha = 1; }
+    if (w.hunterK > 0) hudLabel(ctx, `ECHO HUNTER +${Math.round(s.hunterBoost * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (s.secondChance > 0 ? 20 : 0) + (w.momentumK > 0 ? 18 : 0), '#bfffd0');
     bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);
@@ -1250,12 +1252,12 @@ function drawUpgradeMenu(ctx, game) {
   const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
   if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, y0 + 60); }
   choices.forEach((u, i) => {
-    const cost = w.costOf(u), x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points >= cost && atSurface;
+    const cost = w.costOf(u), x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.canAfford(u) && atSurface;
     const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
     ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
     ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
     ctx.textAlign = 'left';
-    ctx.font = 'bold 12px system-ui'; ctx.fillStyle = parent ? '#9ed9e3' : '#ffd166';
+    ctx.font = 'bold 12px system-ui'; ctx.fillStyle = u.mystery ? '#d8b8ff' : parent ? '#9ed9e3' : '#ffd166';
     ctx.fillText(parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
     ctx.font = 'bold 20px system-ui'; ctx.fillStyle = can ? '#e8f4ff' : '#6f8294'; ctx.fillText(u.name, x + 16, y0 + 52);
     ctx.font = '13px system-ui'; ctx.fillStyle = can ? '#a9c8dc' : '#5f7080';
@@ -1277,7 +1279,7 @@ function drawUpgradeMenu(ctx, game) {
       while (txt.length > 4 && ctx.measureText(txt).width > cw - 32) txt = txt.slice(0, -2).trimEnd() + '…';
       if (txt.endsWith('……')) txt = txt.replace(/…+$/, '…');
       ctx.fillText(txt, x + 16, y0 + ch - 50); }
-    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillStyle = w.points >= cost ? (atSurface ? '#ffd166' : '#a08a50') : '#c07a6a'; ctx.fillText(`${cost} pt${cost === 1 ? '' : 's'}`, x + cw - 16, y0 + ch - 28); // the price of the next rank
+    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillStyle = w.canAfford(u) ? (u.mystery ? '#d8b8ff' : atSurface ? '#ffd166' : '#a08a50') : '#c07a6a'; ctx.fillText(u.mystery ? `${cost} ◆` : `${cost} pt${cost === 1 ? '' : 's'}`, x + cw - 16, y0 + ch - 28); // the price of the next rank
     game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
   // the skill tree (overview, not clickable)
@@ -1291,12 +1293,12 @@ function drawUpgradeMenu(ctx, game) {
     const row = (u, yy, indent, bold) => {
       const hov = mx > x + 4 && mx < x + tw - 4 && my > yy - 8 && my < yy + 9;
       if (hov) { hoverU = u; ctx.fillStyle = 'rgba(127,227,240,0.12)'; ctx.fillRect(x + 6, yy - 8, tw - 12, 17); }
-      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc';
+      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = u.mystery ? (bold ? '#d8b8ff' : '#c2a8e8') : bold ? '#e8f4ff' : '#a9c8dc';
       ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
       const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0, bm = w.buyMax(u);
       for (let k = 0; k < u.max; k++) { // gold = bought, blue = from quests; the quest-only boxes are outlined
         const qk = k >= bm && u.max > 1, filled = qk ? k - bm < ql : k < bl;
-        if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
+        if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : u.mystery ? '#d8b8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
         else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw - 55.5 + k * 12, yy - 3.5, 8, 8); }
       }
     };
@@ -1313,9 +1315,11 @@ function drawSkillTip(ctx, game, u, mx, my) {
   const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
   const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
   const lines = [[u.name, 'bold 14px system-ui', '#e8f4ff'], [u.desc + (u.max > 1 ? ' (per level)' : ''), '13px system-ui', '#cfe3f0'],
-    u.max > 1 ? [`Bought ${lv}/${w.buyMax(u)} with points  ·  quest levels ${bonus}/${u.max - w.buyMax(u)} (only from quest rewards)`, '12px system-ui', '#ffd166']
+    u.category ? [`A category of mystery upgrades - you have ${w.mystery} ◆`, '12px system-ui', '#d8b8ff']
+    : u.mystery ? [`Level ${Math.min(1, lv)}/${u.max}  ·  costs ${w.costOf(u)} ◆ mystery point (never from quests)`, '12px system-ui', '#d8b8ff']
+    : u.max > 1 ? [`Bought ${lv}/${w.buyMax(u)} with points  ·  quest levels ${bonus}/${u.max - w.buyMax(u)} (only from quest rewards)`, '12px system-ui', '#ffd166']
               : [`Level ${Math.min(1, lv + bonus)}/1 (buy it, or get it from a quest)`, '12px system-ui', '#ffd166']];
-  if (parent) lines.push([`Under ${parent.name}: can't have more levels than it (${w.totalLevel(parent.id)} now)`, '12px system-ui', '#9ed9e3']);
+  if (parent && !parent.category) lines.push([`Under ${parent.name}: can't have more levels than it (${w.totalLevel(parent.id)} now)`, '12px system-ui', '#9ed9e3']);
   if (u.requiresFull) lines.push([`Needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed first`, '12px system-ui', '#9ed9e3']);
   if (kids.length) lines.push([`Opens up: ${kids.map(k => k.name).join(', ')}`, '12px system-ui', '#9ed9e3']);
   if (!game.canEvolve()) lines.push(['Surface to buy it', '12px system-ui', '#8fa6b8']);

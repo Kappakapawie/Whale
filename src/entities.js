@@ -150,19 +150,24 @@ class Whale {
   upgradeCap(u) {
     // requiresFull: these skills must be at their max level first (bought + bonus)
     if (u.requiresFull && u.requiresFull.some(id => this.totalLevel(id) < CONFIG.upgrades.find(x => x.id === id).max)) return 0;
-    return u.requires ? Math.min(u.max, this.totalLevel(u.requires)) : u.max;
+    const par = u.requires && CONFIG.upgrades.find(x => x.id === u.requires);
+    return u.requires && !par.category ? Math.min(u.max, this.totalLevel(u.requires)) : u.max; // (a category heading caps nothing)
   }
   // multi-level upgrades: the first upgradeSplit.buy levels are bought with points, the rest only come from quests
   buyMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.buy) : u.max; }
   questMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.quest) : u.max; }
-  canBuy(u) { return (this.levels[u.id] || 0) < this.buyMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
-  canQuestGive(u) { return (this.bonusLevels[u.id] || 0) < this.questMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  canBuy(u) { return !u.category && (this.levels[u.id] || 0) < this.buyMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  canQuestGive(u) { return !u.mystery && (this.bonusLevels[u.id] || 0) < this.questMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
   // each bought rank costs more: rank 1 = 1 point, rank 2 = 2 (CONFIG.upgradeCost: base + perRank x ranks bought)
-  costOf(u) { const C = CONFIG.upgradeCost; return C.base + C.perRank * (this.levels[u.id] || 0); }
+  costOf(u) { const C = CONFIG.upgradeCost; return u.mystery ? u.mysteryCost : C.base + C.perRank * (this.levels[u.id] || 0); }
+  // mystery upgrades (Sentient) are paid in mystery points (◆), the rest in upgrade points
+  wallet(u) { return u.mystery ? this.mystery : this.points; }
+  canAfford(u) { return this.wallet(u) >= this.costOf(u); }
   buy(u) {
     const lv = this.levels[u.id] || 0, cost = this.costOf(u);
-    if (!this.canBuy(u) || this.points < cost) return false;
-    this.points -= cost; this.levels[u.id] = lv + 1;
+    if (!this.canBuy(u) || !this.canAfford(u)) return false;
+    if (u.mystery) this.mystery -= cost; else this.points -= cost;
+    this.levels[u.id] = lv + 1;
     this.recomputeStats();
     return true;
   }
@@ -368,6 +373,7 @@ class Whale {
     this.health -= amount;
     this.lastDamage = reason;
     if (this.health <= 0 && game && lastChance(game, this)) return; // the first death in a while: booted away from danger instead (life.js)
+    if (this.health <= 0 && game && secondChance(game, this)) return; // the Sentient extra life (life.js)
     if (this.health <= 0) { this.health = 0; this.alive = false; }
   }
 }

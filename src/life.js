@@ -1133,6 +1133,21 @@ function radFishUpdate(f, dt, game) {
 }
 
 // ================================================================ last chance
+// Second Chance (Sentient mystery upgrade, CONFIG.secondChance): an extra life that recharges cooldown s after use.
+function secondChanceLeft(game, w) { return Math.max(0, (w.secondChanceReadyT || 0) - game.time); }
+function secondChance(game, w) {
+  const C = CONFIG.secondChance, s = w.stats;
+  if (!(s.secondChance > 0) || secondChanceLeft(game, w) > 0) return false;
+  w.secondChanceReadyT = game.time + C.cooldown;
+  w.health = s.maxHealth * C.health; w.invuln = C.invuln; w.poisonT = 0;
+  w.oxygen = Math.max(w.oxygen, s.maxOxygen * C.air); w.energy = Math.max(w.energy, s.maxEnergy * C.energy);
+  game.flash = Math.max(game.flash || 0, 0.8);
+  game.popup(w.x, w.y - 120 * w.bodyScale(), 'SECOND CHANCE', '#d8b8ff');
+  game.say(`Second Chance! You should be dead - you are not. It returns in ${Math.round(C.cooldown / 60)} minutes.`, 6, '#d8b8ff');
+  game.sfx.whaleCall && game.sfx.whaleCall();
+  return true;
+}
+
 // A blow that would kill you instead boots you away from the danger - once every CONFIG.lastChance.cooldown s.
 function lastChance(game, w) {
   const L = CONFIG.lastChance, s = w.stats;

@@ -62,8 +62,9 @@ class Game {
   progress() {
     const w = this.whale, G = CONFIG.growth, U = CONFIG.upgrades;
     const sizeF = (w.size - 1) / (G.maxSize - 1);
-    const lv = U.reduce((a, u) => a + Math.min(u.max, (w.levels[u.id] || 0) + (w.bonusLevels[u.id] || 0)), 0);
-    return clamp((sizeF + lv / U.reduce((a, u) => a + u.max, 0)) / 2, 0, 1);
+    const UU = U.filter(u => !u.mystery); // (the Sentient mystery upgrades don't count)
+    const lv = UU.reduce((a, u) => a + Math.min(u.max, (w.levels[u.id] || 0) + (w.bonusLevels[u.id] || 0)), 0);
+    return clamp((sizeF + lv / UU.reduce((a, u) => a + u.max, 0)) / 2, 0, 1);
   }
 
   // Day/night: dayT runs 0..1 (0 = midnight, 0.5 = noon). sunElev -1..1; DAYLIGHT.k eases from night to day.
@@ -1179,7 +1180,7 @@ class Game {
     });
     w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForLock);
     // f of ALL upgrade levels, dealt out one level at a time across the upgrades (so 60% and 80% differ)
-    const U = CONFIG.upgrades;
+    const U = CONFIG.upgrades.filter(u => !u.mystery); // (saves never include the Sentient mystery upgrades)
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));
     for (const u of U) w.levels[u.id] = 0;
     w.bonusLevels = {};

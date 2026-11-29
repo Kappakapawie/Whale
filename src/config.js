@@ -119,6 +119,7 @@ const CONFIG = {
     biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
     momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
+    secondChance: 0,        // Second Chance (Sentient mystery upgrade): an extra life, see CONFIG.secondChance
     perfection: 0,          // Echo Intention (upgrade, id 'perfection'): fight-odds faces + weak points on big creatures (CONFIG.perfection)
     hunterBoost: 0,         // Echo Hunter (upgrade, id 'hunter'): extra speed share while chasing a fully learned prey's echo (CONFIG.echoHunter)
     invulnTime: 0.8,
@@ -171,7 +172,16 @@ const CONFIG = {
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+30% max dive depth', stat: 'maxDepth', mult: 1.3, max: 4, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'pressure' },
     { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 4, cost: 6, requires: 'pressure' },
+    // SENTIENT: the category of MYSTERY upgrades - bought with mystery points (◆, whale.mystery: balloon harvests, Gobble's
+    // reef), never from quests, not part of the save presets. `category`: a heading in the tree, not a skill itself (its
+    // nested skills aren't capped by it). mysteryCost: ◆ per rank.
+    { id: 'sentient',   name: 'Sentient',        desc: 'Mystery upgrades, bought with mystery points (◆)', category: true, mystery: true, max: 0 },
+    { id: 'secondchance', name: 'Second Chance', desc: 'An extra life: a blow that would kill you revives you instead. It comes back 10 minutes after it is used', stat: 'secondChance', add: 1, max: 1, mystery: true, mysteryCost: 1, requires: 'sentient' },
   ],
+  // Second Chance (Sentient): when a blow would kill you (and Last Chance is spent) you revive with `health` of your max
+  // health, `air`/`energy` topped up to at least those shares, venom cleared and `invuln` s of invulnerability. It
+  // recharges `cooldown` s (10 min) after it was used.
+  secondChance: { cooldown: 600, health: 1, air: 0.6, energy: 0.6, invuln: 3 },
 
   sonar: {
     speed: 800, // world units per second at size 1 (scales with size so it looks the same on screen)
