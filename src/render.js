@@ -938,7 +938,7 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
 }
 
 function canAffordAny(w) {
-  return w.points > 0 && CONFIG.upgrades.some(u => w.canBuy(u));
+  return CONFIG.upgrades.some(u => w.canBuy(u) && w.points >= w.costOf(u));
 }
 
 function drawHUD(ctx, game) {
@@ -1246,7 +1246,7 @@ function drawUpgradeMenu(ctx, game) {
   const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
   if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, y0 + 60); }
   choices.forEach((u, i) => {
-    const x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points > 0 && atSurface;
+    const cost = w.costOf(u), x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points >= cost && atSurface;
     const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
     ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
     ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
@@ -1273,7 +1273,7 @@ function drawUpgradeMenu(ctx, game) {
       while (txt.length > 4 && ctx.measureText(txt).width > cw - 32) txt = txt.slice(0, -2).trimEnd() + '…';
       if (txt.endsWith('……')) txt = txt.replace(/…+$/, '…');
       ctx.fillText(txt, x + 16, y0 + ch - 50); }
-    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillText(can ? '1 pt' : '—', x + cw - 16, y0 + ch - 28);
+    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillStyle = w.points >= cost ? (atSurface ? '#ffd166' : '#a08a50') : '#c07a6a'; ctx.fillText(`${cost} pt${cost === 1 ? '' : 's'}`, x + cw - 16, y0 + ch - 28); // the price of the next rank
     game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
   // the skill tree (overview, not clickable)

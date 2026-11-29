@@ -135,6 +135,7 @@ const CONFIG = {
   // Skill tree: 8 MAIN skills, each with skills nested under it (`requires`): a nested skill can never have more levels
   // (bought + quest bonus) than its main skill (Whale.upgradeCap / canBuy).
   upgradeSplit: { buy: 2, quest: 2 },
+  upgradeCost: { base: 1, perRank: 1 }, // points for the next bought rank: base + perRank x ranks you already bought (1, then 2)
   // Echo Hunter (upgrade 'hunter', Game.updateEchoHunter): while your mouse is on the echo/hologram of a creature whose
   // species you know FULLY (its full-image scans) and you swim toward it (followDot = cos of the angle), you get
   // +hunterBoost speed (10% a level). hoverPad: screen px of slack around its body. Uses only what your sonar showed.

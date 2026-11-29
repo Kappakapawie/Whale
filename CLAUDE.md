@@ -203,7 +203,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   5, 6, 7, 8, 9 for the first steps (`diet.steps`), then `diet.unlockAfter` (10) of the top
   species in your diet and the next one is added automatically (`Whale.checkDiet`). The player can NOT buy diet.
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
-- **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
+- **Upgrade points are scarce.** Evolve (U): every bought rank costs 1 more than the last (`upgradeCost`: base 1 + perRank 1
+  x ranks already bought - rank 1 costs 1, rank 2 costs 2; `Whale.costOf`, shown on each choice card). Points only come from diet steps
   (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
   (`points.perNewSpecies`: 1 point per new species - it was 2, which flooded the mid-game), quest rewards and the kraken.
 - **Quests supplement upgrades** (`src/quests.js`, `CONFIG.quests`). Always some active: 3 early, at least 5 in the

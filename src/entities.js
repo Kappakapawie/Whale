@@ -155,10 +155,12 @@ class Whale {
   questMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.quest) : u.max; }
   canBuy(u) { return (this.levels[u.id] || 0) < this.buyMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
   canQuestGive(u) { return (this.bonusLevels[u.id] || 0) < this.questMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  // each bought rank costs more: rank 1 = 1 point, rank 2 = 2 (CONFIG.upgradeCost: base + perRank x ranks bought)
+  costOf(u) { const C = CONFIG.upgradeCost; return C.base + C.perRank * (this.levels[u.id] || 0); }
   buy(u) {
-    const lv = this.levels[u.id] || 0;
-    if (!this.canBuy(u) || this.points < 1) return false;
-    this.points -= 1; this.levels[u.id] = lv + 1;
+    const lv = this.levels[u.id] || 0, cost = this.costOf(u);
+    if (!this.canBuy(u) || this.points < cost) return false;
+    this.points -= cost; this.levels[u.id] = lv + 1;
     this.recomputeStats();
     return true;
   }
