@@ -343,6 +343,9 @@ const CONFIG = {
   // reveals that committed path as a dotted arrow (see Game.scanCreature / drawModels).
   creatures: { reactionTime: 1.0, reactionJitter: 0.25 },
 
+  // Fleeing swordfish (species fleeVsYou, Prey.update): its velocity reaches fleeSpeed at accel /s and its swerves stay
+  // within swerveMax rad of straight away from you, so it always keeps its lead (cos(0.3) x 1.12 = ~1.07 x your speed).
+  swordFlee: { swerveMax: 0.3, accel: 6 },
   preyStamina: { endurance: 5, recoverPerSec: 0.08, recoverTo: 0.5, exhaustedSpeed: 0.45 }, // tired prey drops below your swim speed
 
   // How each kind of animal moves (species `move`, Prey.moveStyle in life.js), from their natural behaviour:
@@ -408,10 +411,11 @@ const CONFIG = {
       mass: 45,  ep: 13,  energy: 56,  depthMin: 1600, depthMax: 4800, count: 3, group: 3, speed: 55, fleeSpeed: 280, move: 'burst',
       skittish: { run: 2.5, calm: 6 } },
     { id: 'swordfish', name: 'Swordfish',      shape: 'swordfish', length: 114, color: '#5d6f8c', minSize: 1.9,      // 3 m
-      // swordfish: always quicker than your SWIM - its flee speed follows YOUR sprint speed (fleeVsSprint x it, set every
-      // frame in Game.update), just slow enough that a sprint can catch it. It cruises slowly, so ambush it then.
+      // swordfish: ALWAYS a bit quicker than you, however fast you go - its flee speed follows YOUR speed every frame
+      // (fleeVsYou x the faster of your swim speed and your current speed - sprint, momentum, everything; Game.update),
+      // and it never tires (noTire). A chase never catches it: ambush it while it cruises slowly (speed 28).
       // Skittish, and it zigzags constantly ('sword' move)
-      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 28, fleeSpeed: 180, fleeVsSprint: 0.9, move: 'sword',
+      mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 28, fleeSpeed: 180, fleeVsYou: 1.12, noTire: true, agile: true, move: 'sword',
       skittish: { run: 3, calm: 7 }, attack: { damage: 10, cooldown: 1.6, range: 320, chaseSpeed: 30, chaseTime: 3, rest: 30 } },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
       mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },

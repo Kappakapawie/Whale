@@ -477,7 +477,7 @@ class Prey extends Creature {
     const gs = CONFIG.population.groupSpread;
     this.ox = rand(-gs, gs) * spread; this.oy = rand(-gs, gs) * 0.6 * spread;
     this.fleeT = 0; this.wx = x; this.wy = y; this.wt = 0;
-    this.hp = sp.hp || 0; this.biteT = 0; this.attackT = 0;
+    this.hp = sp.hp || 0; this.biteT = 0; this.attackT = 0; if (sp.agile) this.agile = true; // (swordfish: fast turner, no weight cap)
     this.chaseT = 0; this.restT = 0; // attackers give up after a while
     this.stamina = 1; this.exhausted = false;
     this.noticed = false; this.noticeT = 0;
@@ -588,7 +588,7 @@ class Prey extends Creature {
         this.stamina -= dt / ST.endurance;
         if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
       }
-      const fleeSpeed = (this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed);
+      const fleeSpeed = (this.exhausted && !sp.noTire ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed);
       preyFleeSteer(this, w, fleeSpeed, dt); // darters flash-turn (life.js)
     } else if (this.luredBy && followLure(this, dt, sp.speed)) {
       // drawn toward an anglerfish's light
@@ -630,6 +630,12 @@ class Prey extends Creature {
       if (this.exhausted && this.stamina >= ST.recoverTo) this.exhausted = false;
     }
     preyMoveExtras(this, dt, game, fleeing, attacking || tracked, fleeing && !wasFleeing); // jets, bursts, lunges, ink
+    if (fleeing && sp.fleeVsYou) { // the swordfish: always a bit quicker than you - its swerves never cost it the lead
+      const away = Math.atan2(this.y - w.y, this.x - w.x), FS = CONFIG.swordFlee;
+      const a = away + clamp(angleDiff(away, Math.atan2(this.vy, this.vx)), -FS.swerveMax, FS.swerveMax);
+      const v = Math.hypot(this.vx, this.vy), sp2 = v + (sp.fleeSpeed - v) * Math.min(1, FS.accel * dt);
+      this.vx = Math.cos(a) * sp2; this.vy = Math.sin(a) * sp2;
+    }
     if (!sp.nearFloor) { // stay in the depth band: big deep fish never come up to the surface, even fleeing
       if (this.y < sp.depthMin) { this.vy += (80 + (sp.depthMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
       if (this.y > sp.depthMax) { this.vy -= (80 + (this.y - sp.depthMax) * 2) * dt; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; }

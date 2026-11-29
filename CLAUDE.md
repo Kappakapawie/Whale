@@ -215,10 +215,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Stealth.** Prey that could notice you rolls `Whale.detectChance()`: always in light; in the dark Quiet Clicks
   can make you go unnoticed. Sprinting always gets you noticed. Quiet Clicks also shrink the distance at which prey
   notices you at all (`stealth.quietNotice`: ~0.6x at level 3), so you can creep closer.
-- **Swordfish are an ambush catch**: their flee speed follows YOUR sprint (`fleeVsSprint` 0.9 x your current sprint
-  speed, set every frame in `Game.update`), so they always outswim your swim and a sprint only just catches them -
-  ambush one while it cruises slowly (`speed` 28). Skittish, and they turn all the time: zigzags while cruising,
-  sharp swerves when fleeing (move `sword`).
+- **Swordfish are an ambush catch - only an ambush**: their flee speed follows YOUR speed every frame
+  (`fleeVsYou` 1.12 x the faster of your swim speed and your CURRENT speed - sprint, momentum, everything; `Game.update`),
+  they never tire (`noTire`), and while fleeing their swerves stay within `swordFlee.swerveMax` of straight away from you
+  (velocity eased to the flee speed at `swordFlee.accel`), so they always keep their lead - no chase ever catches one.
+  Get your jaw on one while it cruises slowly (`speed` 28) before it notices you. Skittish (it calms down after a few
+  s, so you can stalk it again), `agile` (no weight cap on turning), zigzags while cruising (move `sword`).
 - **Tuna are skittish sprinters** (species `skittish`): they flee far faster than you can sprint (`fleeSpeed` 280),
   so only an ambush catches one - but they only run `skittish.run` s, then calm down and ignore you for
   `skittish.calm` s, so you stalk them again instead of chasing forever. (An intended exception to "prey flee speeds
@@ -448,7 +450,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   neighbours are always open sea, so deeper water is ~5–15 s away.
 - **Everything must be escapable or catchable.** Attackers chase at max(`attack.chaseSpeed`, 0.85 x your swim
   speed), which stays below the whale's normal swim speed at every size, and give up after `chaseTime`. Prey flee speeds stay below the whale's
-  sprint at the size where they unlock. Check both when tuning speeds.
+  sprint at the size where they unlock (intended exceptions: tuna and swordfish - ambush catches). Check both when tuning speeds.
 - Size also scales sonar wave speed and the spawn/despawn radius. When you add
   something size-dependent, scale it from `whale.size`, not a fixed number.
 - **No natural light below 1000 m** (`light.blackBelow`): the darkness overlay is fully opaque there - only echoes,

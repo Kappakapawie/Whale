@@ -1048,8 +1048,9 @@ class Game {
     const w = this.whale;
     const sizeBefore = w.size;
     const prevY = w.y;
-    // prey whose flee speed follows yours (swordfish: just below your sprint, always above your swim)
-    for (const sp of CONFIG.species) if (sp.fleeVsSprint) sp.fleeSpeed = w.stats.maxSpeed * w.stats.sprintMultiplier * sp.fleeVsSprint;
+    // prey whose flee speed follows yours (swordfish: always a bit quicker than you, whatever you do - ambush it)
+    const yourSpeed = Math.max(w.stats.maxSpeed, Math.hypot(w.vx || 0, w.vy || 0));
+    for (const sp of CONFIG.species) if (sp.fleeVsYou) sp.fleeSpeed = yourSpeed * sp.fleeVsYou;
     w.update(dt, this, this.input);
     updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);
