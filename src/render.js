@@ -1236,7 +1236,7 @@ function drawUpgradeMenu(ctx, game) {
   game.menuRects = [];
   const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);
   const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
-  if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Nothing left to evolve right now.', W / 2, y0 + 60); }
+  if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, y0 + 60); }
   choices.forEach((u, i) => {
     const x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points > 0 && atSurface;
     const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
@@ -1251,8 +1251,14 @@ function drawUpgradeMenu(ctx, game) {
     for (const word of u.desc.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > cw - 32) { ctx.fillText(line, x + 16, ly); ly += 17; line = word; } else line = t; }
     if (line) ctx.fillText(line, x + 16, ly);
     const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
-    for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
-    for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + 16 + (u.max + k) * 16 + 4, y0 + ch - 34, 12, 12); }
+    { // gold boxes: levels bought with points; blue boxes (after a gap): the levels only quests can give
+      const bm = w.buyMax(u), qm = u.max > 1 ? u.max - bm : 0;
+      for (let k = 0; k < bm; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
+      for (let k = 0; k < qm; k++) { const bx = x + 16 + (bm + k) * 16 + 6;
+        if (k < bonus) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(bx, y0 + ch - 34, 12, 12); }
+        else { ctx.strokeStyle = 'rgba(159,232,255,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y0 + ch - 33.5, 11, 11); } }
+      if (qm) { ctx.font = '10px system-ui'; ctx.fillStyle = '#7fb8c8'; ctx.fillText('quest', x + 16 + (bm + qm) * 16 + 12, y0 + ch - 24); }
+    }
     if (u.requiresFull) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed`, x + 16, y0 + ch - 50); }
     if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4';
       let txt = `unlocks levels of ${kids.map(k => k.name).join(', ')}`; // trimmed to the card
@@ -1275,8 +1281,12 @@ function drawUpgradeMenu(ctx, game) {
       if (hov) { hoverU = u; ctx.fillStyle = 'rgba(127,227,240,0.12)'; ctx.fillRect(x + 6, yy - 8, tw - 12, 17); }
       ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc';
       ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
-      const lv = w.totalLevel(u.id);
-      for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? (bold ? '#ffd166' : '#9fe8ff') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
+      const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0, bm = w.buyMax(u);
+      for (let k = 0; k < u.max; k++) { // gold = bought, blue = from quests; the quest-only boxes are outlined
+        const qk = k >= bm && u.max > 1, filled = qk ? k - bm < ql : k < bl;
+        if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
+        else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw - 55.5 + k * 12, yy - 3.5, 8, 8); }
+      }
     };
     row(m, y + 14, 0, true);
     kids.forEach((k, j) => row(k, y + 32 + j * 17, 10, false));
@@ -1291,7 +1301,8 @@ function drawSkillTip(ctx, game, u, mx, my) {
   const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
   const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
   const lines = [[u.name, 'bold 14px system-ui', '#e8f4ff'], [u.desc + (u.max > 1 ? ' (per level)' : ''), '13px system-ui', '#cfe3f0'],
-    [`Level ${lv}/${u.max}${bonus ? ` + ${bonus} bonus from quests` : ''}`, '12px system-ui', '#ffd166']];
+    u.max > 1 ? [`Bought ${lv}/${w.buyMax(u)} with points  ·  quest levels ${bonus}/${u.max - w.buyMax(u)} (only from quest rewards)`, '12px system-ui', '#ffd166']
+              : [`Level ${Math.min(1, lv + bonus)}/1 (buy it, or get it from a quest)`, '12px system-ui', '#ffd166']];
   if (parent) lines.push([`Under ${parent.name}: can't have more levels than it (${w.totalLevel(parent.id)} now)`, '12px system-ui', '#9ed9e3']);
   if (u.requiresFull) lines.push([`Needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed first`, '12px system-ui', '#9ed9e3']);
   if (kids.length) lines.push([`Opens up: ${kids.map(k => k.name).join(', ')}`, '12px system-ui', '#9ed9e3']);

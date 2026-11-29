@@ -339,14 +339,18 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
       glowDot(ctx, p[0], p[1], Math.max(r * 0.2, 2.5 * px), [230, 250, 255], pulse * dark);
     }
   }
+  const GL = CONFIG.glimmerGlow;
   for (const p of game.prey) { // glowing food-chain species (the abyss glimmer chain after the giant squid)
     const G = p.sp.glow;
+    if (!G) continue;
+    if (p.glowRoll === undefined) p.glowRoll = Math.random();
+    if (p.glowRoll > (G.share ?? GL.share)) continue; // only some of them glow, so the abyss isn't cluttered
     if (!G || p.x < x0 - 300 || p.x > x1 + 300 || p.y < y0 - 300 || p.y > y1 + 300) continue;
     const pulse = 0.6 + 0.4 * Math.sin(t * (G.speed || 2) + p.x * 0.01);
     const r = Math.max(G.r * Math.max(0.6, p.scale) * 2.5, 12 * px);
     for (const q of (CONFIG.models3d.enabled ? project3d(p, G.pts, t) : transformShape(G.pts, p.x, p.y, p.angle, p.scale))) {
-      glowDot(ctx, q[0], q[1], r, G.c, pulse * 0.6);
-      glowDot(ctx, q[0], q[1], Math.max(r * 0.2, 2.5 * px), [240, 250, 255], pulse * 0.9);
+      glowDot(ctx, q[0], q[1], r, G.c, pulse * 0.6 * GL.alpha);
+      glowDot(ctx, q[0], q[1], Math.max(r * 0.2, 2.5 * px), [240, 250, 255], pulse * 0.9 * GL.alpha);
     }
   }
   for (const d of game.world.decor) {

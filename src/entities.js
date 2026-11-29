@@ -54,7 +54,7 @@ class Whale {
   recomputeStats() {
     const old = this.stats, s = { ...CONFIG.whale };
     for (const u of CONFIG.upgrades) {
-      const lv = (this.levels[u.id] || 0) + (this.bonusLevels[u.id] || 0);
+      const lv = Math.min(u.max, (this.levels[u.id] || 0) + (this.bonusLevels[u.id] || 0));
       if (!lv) continue;
       for (const k of [].concat(u.stat)) s[k] = u.mult ? s[k] * Math.pow(u.mult, lv) : s[k] + u.add * lv;
       for (const e of u.also || []) s[e.stat] = e.mult ? s[e.stat] * Math.pow(e.mult, lv) : s[e.stat] + e.add * lv; // extra stats per level
@@ -145,7 +145,11 @@ class Whale {
     if (u.requiresFull && u.requiresFull.some(id => this.totalLevel(id) < CONFIG.upgrades.find(x => x.id === id).max)) return 0;
     return u.requires ? Math.min(u.max, this.totalLevel(u.requires)) : u.max;
   }
-  canBuy(u) { return (this.levels[u.id] || 0) < u.max && this.totalLevel(u.id) < this.upgradeCap(u); }
+  // multi-level upgrades: the first upgradeSplit.buy levels are bought with points, the rest only come from quests
+  buyMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.buy) : u.max; }
+  questMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.quest) : u.max; }
+  canBuy(u) { return (this.levels[u.id] || 0) < this.buyMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  canQuestGive(u) { return (this.bonusLevels[u.id] || 0) < this.questMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
   buy(u) {
     const lv = this.levels[u.id] || 0;
     if (!this.canBuy(u) || this.points < 1) return false;

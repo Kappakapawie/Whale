@@ -29,7 +29,8 @@ down makes you weak again.
 **After the boss - the abyss glimmer chain.** (The cosmic realm and the trench ascension were REMOVED at the user's
 request - don't bring them back.) Beating the Giant Squid opens a second food chain of glowing creatures in the
 bottomless abyss (3000-7200 m): Star Minnow -> Comet Eel -> Nebula Ray -> Moon Jelly -> Void Squid -> Starfin -> the
-Star Serpent boss. Before that they already swim down there as glowing mysteries you can't eat yet.
+Star Serpent boss. Before that they already swim down there as glowing mysteries you can't eat yet. Only some of
+them glow (`CONFIG.glimmerGlow`: `share` 35%, Star Minnows 15%, at `alpha` 0.75) so the abyss isn't cluttered.
 (Leftovers: `game.cosmic` is always false; the remaining `cosmic` guards, `CONFIG.cosmic`, the `World` cosmic option
 and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 
@@ -167,7 +168,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (`points.perNewSpecies`: 2 points per new species), quest rewards and the kraken.
 - **Quests supplement upgrades** (`src/quests.js`, `CONFIG.quests`). Always some active: 3 early, at least 5 in the
   midgame. Types: eat N of a species, eat N of tier T or higher, fully scan a species, dive to X m, swim X km,
-  win a struggle, breach. Rewards are free stat levels (`whale.bonusLevels`, may exceed max by `bonusOverMax`) or
+  win a struggle, breach. Rewards are free stat levels (`whale.bonusLevels`, the quest-only levels of a skill) or
   an upgrade point. Shown in the top-right panel. **Quests are easy to finish** so points flow: small counts
   (`eatBase`, `tierNeed`), scan quests ask for `learnScans` (80) scans, short swims (`travelKm`), a 45% chance
   the reward is a point (`pointChance`), new quests after `newQuestDelay` s.
@@ -317,9 +318,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `isHunterTarget`/`drawPerfection`/
-  `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js) works ONLY on BIG PREY: creatures you can eat that are too
-  big to swallow whole (longer than `biggerThan` 0.34 x your body, the same as `grab.instantRatio`) - small fish, things
-  not in your diet yet, hunters and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
+  `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js) works ONLY on prey you have to FIGHT: anything you can't eat
+  without taking damage (`grabNeed` is not a free single gulp: prey above your diet = a struggle, prey big enough to
+  grab and bite, prey that throws you off, the bosses). Free gulps, hunters and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
   eye is (`eyeLocal`: front of the head of its shape), about the size of a real eye: sized from the shape's body
   height/length at the hologram's scale (`eyeOfHeight`/`eyeOfLength`, at least `eyeMinPx` on screen, never more than
   `eyeMaxOfHeight` of the body - it can never be bigger than the model). The eyes are the USER'S OWN ART
@@ -341,8 +342,11 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   blue) and you can snap one up as a small snack (`energy`/`mass`).
 - **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
   in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
-- **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
-  so each scarce point is felt. Quest bonus levels may go `bonusOverMax` (1) beyond max.
+- **Upgrades are few but strong - 2 bought + 2 from quests.** Every multi-level upgrade has `max` 4 levels with a big
+  effect per level (e.g. +40% health): the first `upgradeSplit.buy` (2) are BOUGHT with points, the last
+  `upgradeSplit.quest` (2) ONLY come from quest rewards (`Whale.buyMax`/`questMax`/`canBuy`/`canQuestGive`). One-level
+  upgrades (Echo Hunter) come from either. The Evolve screen shows bought levels gold and quest levels blue (outlined
+  while still open); the saves deal out bought levels first, then quest levels.
 - **The giant squid trails two very long tentacles** (`trailTentacles` on the species, `updateTrailTentacles`/
   `drawTrailTentacles` in life.js): its path is recorded and the tentacles (2.6 body lengths, clubs at the ends) lie
   along it, following every turn it made. They are sonar solids owned by the squid (`Prey.trailSolids`).

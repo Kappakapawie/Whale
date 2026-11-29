@@ -1232,10 +1232,13 @@ function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
   if (!o.shapeName) return null;
   return transformShape([P.weakAt], x, y, angle, scale)[0];
 }
-// Echo Hunter only works on BIG PREY: something you can eat that is bigger than you (perfection.biggerThan x your body).
+// Echo Hunter only works on prey you have to FIGHT: anything you could eat but not without taking damage - prey above
+// your diet (a struggle), prey big enough to grab and bite (each bite costs health), prey that throws you off, the
+// boss. Small fish you swallow whole for free get nothing, and so do hunters and mythical creatures (never food).
 function isHunterTarget(game, o) {
-  const w = game.whale;
-  return o instanceof Prey && !o.dead && !o.sp.hunter && w.canEat(o.sp) && o.length > CONFIG.perfection.biggerThan * 190 * w.bodyScale();
+  if (!(o instanceof Prey) || o.dead || o.sp.hunter) return false;
+  const need = grabNeed(game, o);
+  return !(need.mode === 'instant' && !need.struggle);
 }
 // Is your jaw on this creature's weak point right now (and do you know where it is)?
 function weakHit(game, o) {

@@ -27,7 +27,7 @@ class Quests {
   pickReward() {
     const Q = CONFIG.quests, w = this.game.whale;
     if (Math.random() < Q.pointChance) return { points: 1, text: '+1 upgrade point' };
-    const ok = CONFIG.upgrades.filter(u => w.totalLevel(u.id) < (u.requires ? w.upgradeCap(u) : u.max + Q.bonusOverMax) &&
+    const ok = CONFIG.upgrades.filter(u => w.canQuestGive(u) && // the quest-only levels (upgradeSplit)
                                           !this.list.some(q => q.reward.upgrade === u.id));
     if (!ok.length) return { points: 1, text: '+1 upgrade point' };
     const u = ok[randInt(0, ok.length - 1)];

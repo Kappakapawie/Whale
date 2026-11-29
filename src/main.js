@@ -1136,8 +1136,15 @@ class Game {
     const U = CONFIG.upgrades;
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));
     for (const u of U) w.levels[u.id] = 0;
-    while (left > 0) for (const u of U) if (left > 0 && w.levels[u.id] < u.max) { w.levels[u.id]++; left--; }
-    for (const u of U) if (u.requires) w.levels[u.id] = Math.min(w.levels[u.id], w.levels[u.requires]); // Echo Focus caps them
+    w.bonusLevels = {};
+    for (let guard = 0; left > 0 && guard < 50; guard++) for (const u of U) { // bought levels first, then the quest-only ones
+      if (left <= 0) break;
+      if (w.levels[u.id] < w.buyMax(u)) { w.levels[u.id]++; left--; }
+      else if ((w.bonusLevels[u.id] || 0) < w.questMax(u) && w.levels[u.id] + (w.bonusLevels[u.id] || 0) < u.max) { w.bonusLevels[u.id] = (w.bonusLevels[u.id] || 0) + 1; left--; }
+    }
+    for (const u of U) if (u.requires) { // a nested skill never has more levels than its main skill
+      while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
+    }
     for (const u of U) if (u.requiresFull) w.levels[u.id] = Math.min(w.levels[u.id], w.upgradeCap(u)); // Echo Lock needs Focus + Memory maxed
     w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * CONFIG.diet.unlockAfter, 0);
     // kraken: reveal a matching share of its scan cells (complete at stage 5)

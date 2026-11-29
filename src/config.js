@@ -123,43 +123,46 @@ const CONFIG = {
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
   },
 
-  // Upgrades. Each level costs 1 upgrade point (points are scarce - see `points`). Quests also hand out free
-  // levels ('bonus levels', up to quests.bonusOverMax beyond max). `cost` is unused now.
+  // Upgrades. Each level costs 1 upgrade point (points are scarce - see `points`). Quests also hand out free levels
+  // ('bonus levels'). Every multi-level upgrade has max 4: the first `upgradeSplit.buy` (2) are BOUGHT with points and
+  // the other `upgradeSplit.quest` (2) can ONLY come from quest rewards (Whale.buyMax/questMax). One-level upgrades
+  // (Echo Hunter) can come from either. `cost` is unused now.
   // `mult` multiplies the stat per level, `add` adds per level. `stat` may be a list.
   // `requires`: this upgrade can never have more levels (bought + quest bonus) than the named upgrade has.
   // Echo Lock and Echo Memory are capped by Echo Focus.
   // Skill tree: 8 MAIN skills, each with skills nested under it (`requires`): a nested skill can never have more levels
   // (bought + quest bonus) than its main skill (Whale.upgradeCap / canBuy).
+  upgradeSplit: { buy: 2, quest: 2 },
   upgrades: [
-    // Few but strong levels (max 3): points are scarce, so every level should be felt.
-    { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 3, cost: 5 },
-    { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 3, cost: 6, requires: 'lungs' },
-    { id: 'breath',     name: 'Deep Breath',     desc: '+60% air refill speed', stat: 'oxygenRefill', mult: 1.6, max: 3, cost: 4, requires: 'lungs' },
-    { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
-    { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
-    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 3, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
+    // Few but strong levels (max 4: 2 bought + 2 from quests): points are scarce, so every level should be felt.
+    { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 4, cost: 5 },
+    { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 4, cost: 6, requires: 'lungs' },
+    { id: 'breath',     name: 'Deep Breath',     desc: '+60% air refill speed', stat: 'oxygenRefill', mult: 1.6, max: 4, cost: 4, requires: 'lungs' },
+    { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 4, cost: 4 },
+    { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 4, cost: 8, requires: 'agility' },
+    { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 4, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
     // Sprint Efficiency (id kept as 'sprintdist'): sprint costs less food. (Upgrades may also use `also`: extra stats per
     // level, and `atMax`: stats set at the max level - see Whale.recomputeStats)
-    { id: 'sprintdist', name: 'Sprint Efficiency', desc: '-25% food used while sprinting', stat: 'sprintEnergyDrain', mult: 0.75, max: 3, cost: 5, requires: 'agility' },
-    { id: 'momentum',   name: 'Momentum',        desc: '+60% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
-    { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
-    { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
-    { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 3, cost: 8, requires: 'blubber' },
-    { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 3, cost: 5 },
-    { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 3, cost: 6, requires: 'stomach' },
-    { id: 'jaws',       name: 'Jaws',            desc: '+20% bite damage',      stat: 'bite', mult: 1.2, max: 3, cost: 10 },
-    { id: 'crush',      name: 'Crushing Bite',   desc: '+12% chance per bite to bite down hard (power bite)', stat: 'biteDown', add: 0.12, max: 3, cost: 6, requires: 'jaws' },
-    { id: 'rapid',      name: 'Rapid Clicks',    desc: '-15% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.85, max: 3, cost: 6 },
-    { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 3, cost: 7, requires: 'rapid' },
-    { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
-    { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
-    { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
-    { id: 'perfection', name: 'Echo Hunter',     desc: 'Echoes show each creature\'s eye - calm for prey, angry if it will attack you - and weak points on big creatures', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
-    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus',
+    { id: 'sprintdist', name: 'Sprint Efficiency', desc: '-25% food used while sprinting', stat: 'sprintEnergyDrain', mult: 0.75, max: 4, cost: 5, requires: 'agility' },
+    { id: 'momentum',   name: 'Momentum',        desc: '+60% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 4, cost: 6, requires: 'agility' },
+    { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 4, cost: 6 },
+    { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 4, cost: 5, requires: 'blubber' },
+    { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 4, cost: 8, requires: 'blubber' },
+    { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 4, cost: 5 },
+    { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 4, cost: 6, requires: 'stomach' },
+    { id: 'jaws',       name: 'Jaws',            desc: '+20% bite damage',      stat: 'bite', mult: 1.2, max: 4, cost: 10 },
+    { id: 'crush',      name: 'Crushing Bite',   desc: '+12% chance per bite to bite down hard (power bite)', stat: 'biteDown', add: 0.12, max: 4, cost: 6, requires: 'jaws' },
+    { id: 'rapid',      name: 'Rapid Clicks',    desc: '-15% sonar cooldown',   stat: 'sonarCooldownMult', mult: 0.85, max: 4, cost: 6 },
+    { id: 'reach',      name: 'Sonar Reach',     desc: '+30% sonar range',      stat: 'sonarRangeMult', mult: 1.3, max: 4, cost: 7, requires: 'rapid' },
+    { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 4, cost: 5, requires: 'rapid' },
+    { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 4, cost: 7, requires: 'rapid' },
+    { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 4, cost: 6 },
+    { id: 'perfection', name: 'Echo Hunter',     desc: 'Prey you must fight to eat shows its eye on sonar - calm, or angry if it will attack you - and a weak point', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
+    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 4, cost: 4, requires: 'focus',
       also: [{ stat: 'lockTime', add: 3 }] },
-    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
-    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5, requires: 'pressure' },
-    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 3, cost: 6, requires: 'pressure' },
+    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 4, cost: 6 },
+    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'pressure' },
+    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 4, cost: 6, requires: 'pressure' },
   ],
 
   sonar: {
@@ -215,7 +218,7 @@ const CONFIG = {
   quests: {
     active: { early: 3, mid: 5, late: 5 }, midSize: 1.3, lateSize: 2.6,
     // quests are EASY to finish so you earn more points: small counts, a high chance the reward is a point
-    newQuestDelay: 4, pointChance: 0.45, bonusOverMax: 1, travelKm: [1, 3],
+    newQuestDelay: 4, pointChance: 0.45, travelKm: [1, 3],
     eatBase: 4,      // eat quests ask for max(1, eatBase - floor(tier / 3)) of a species (1 for a fight)
     tierNeed: [1, 2], // "eat N animals of tier T or higher"
     learnScans: 80,  // "scan a <species> N times" (not full mastery any more)
@@ -267,12 +270,12 @@ const CONFIG = {
           // your bites ALSO costs you biteHurt x ratio of max health (from ratio biteHurtFrom)
           biteHurt: 0.018, biteHurtFrom: 0.3 },
 
-  // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on big
-  // prey - creatures you can eat that are longer than biggerThan x your body. Their hologram shows an eye (calm in the
+  // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on
+  // prey you have to fight - anything you can't eat without taking damage (struggles, grabs, throw-offs, the boss). Their hologram shows an eye (calm in the
   // Echo Lock colour, or angry with a heavy brow (angryColor) if it will attack you) and a pulsing WEAK POINT (weakAt:
   // shape units, facing +x; from weakMinLength). Biting with your jaw on it: bites x weakMult, being thrown off costs
   // weakBoot x as much. (weakMythic, showBelow, faces: left over, unused.)
-  perfection: { biggerThan: 0.34, // only BIG prey: creatures you can eat that are too big to swallow whole (longer than biggerThan x your body, = grab.instantRatio)
+  perfection: { // works only on prey you must FIGHT to eat (isHunterTarget: anything but a free single gulp)
                 eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 0, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
                 // The eye is the user's own art (assets/*.png, black silhouettes tinted in-game): eyeHeight = the eye
                 // capsule's height = min(eyeOfHeight x body height, eyeOfLength x body length), at least eyeMinPx screen px but
@@ -417,7 +420,7 @@ const CONFIG = {
     // abyss (3000-7200 m: you need Pressure Tolerance for the deeper ones). The Star Serpent is the last boss.
     { id: 'starminnow', name: 'Star Minnow',  shape: 'fish',      length: 30,  color: '#cfeeff', minSize: 3,
       mass: 60,  ep: 60,  energy: 120, depthMin: 7500, depthMax: 15000, count: 3, group: 7, speed: 45, fleeSpeed: 90,
-      glow: { c: [190, 235, 255], pts: [[0, 0]], r: 6, speed: 3 } },
+      glow: { c: [190, 235, 255], pts: [[0, 0]], r: 6, speed: 3, share: 0.15 } },
     { id: 'cometeel',   name: 'Comet Eel',    shape: 'oarfish',   length: 180, color: '#8fd4ff', minSize: 3,
       mass: 90,  ep: 90,  energy: 160, depthMin: 8000, depthMax: 16250, count: 4, speed: 40, fleeSpeed: 88,
       glow: { c: [120, 210, 255], pts: [[50, 0], [-50, 0]], r: 10, speed: 2 } },
@@ -597,6 +600,9 @@ const CONFIG = {
   // glow: points (local shape coords) that emit light in the dark. group: swims with a leader.
   // spawnChance: chance per population check to spawn one when missing (makes giants rare encounters).
   mythicMax: 1, // mythical creatures near you at the same time
+  // the glowing abyss chain (species with `glow`): only `share` of the individuals glow (a species may set glow.share;
+  // the schooling Star Minnows glow even less), and at `alpha` strength - so the abyss doesn't get cluttered
+  glimmerGlow: { share: 0.35, alpha: 0.75 },
   mythicNoLockLength: 800, // mythical creatures this long or longer can never be echo-locked (Sea Serpent 900, Leviathan 1700)
   fauna: [
     // breathes: [min, max] s it can stay down; then it swims up, blows at the surface for a few seconds and dives again
