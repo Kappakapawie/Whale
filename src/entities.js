@@ -183,19 +183,8 @@ class Whale {
     const iy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
     const inWater = this.y > 0 || this.cosmic; // in space there is no surface and no gravity
     const moving = ix !== 0 || iy !== 0;
-    // Sprint is a burst with a cooldown: hold Shift for up to sprintDuration s, let go to stop early; then it recharges.
-    this.sprintCd = Math.max(0, (this.sprintCd || 0) - dt);
-    const wantSprint = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
-    if (!input.sprint) this.sprintLatch = false;
-    if (this.sprintActive) {
-      if (!(s.sprintUnlimited > 0)) this.sprintLeft -= dt; // Endless Sprint: no time limit
-      if (!wantSprint || this.sprintLeft <= 0) {
-        const used = clamp(1 - this.sprintLeft / s.sprintDuration, 0, 1);
-        this.sprintActive = false; this.sprintLatch = input.sprint;
-        this.sprintCdMax = this.sprintCd = s.sprintCooldown * (0.4 + 0.6 * used);
-      }
-    } else if (wantSprint && this.sprintCd <= 0 && !this.sprintLatch) { this.sprintActive = true; this.sprintLeft = s.sprintDuration; }
-    this.sprinting = !!this.sprintActive;
+    // Sprint: no cooldown - hold Shift while you have the food for it (it burns sprintEnergyDrain, 10x what it was).
+    this.sprinting = !!(input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy);
     // At the surface (breathing) the whale is slow and heavy: coming up for air is a risk.
     const atSurface = !this.cosmic && inWater && this.y < s.breathDepth * 1.6;
     this.poisonT = Math.max(0, (this.poisonT || 0) - dt); // stonefish venom (CONFIG.poison)

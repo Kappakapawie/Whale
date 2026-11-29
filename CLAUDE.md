@@ -80,7 +80,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   trade-off between information and exposure.
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
   (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
-  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s.
+  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it).
   The early prey (sardine, mackerel, squid, octopus) swims and flees SLOWER than you (flee 50-58 vs your 65), so the
   first catches are easy; from the Humboldt squid on, prey outruns your swim and you hunt with sprints.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
@@ -292,7 +292,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   arrow" mechanic was tried and removed at the user's request - don't bring it back.) Feedback scales with the prey's strength (`biteLoudness`): easy prey
   (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
-  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Distance, Momentum), Blubber (Healing, Thick Skin), Big
+  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
   (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
@@ -300,10 +300,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   levelled first (`requiresFull`) - quests never offer it before that (and a stale reward turns into a point). The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
-- **Sprint is an attack burst** (`whale.sprintDuration` 3 s, `sprintCooldown` 7 s). Sprint Distance gives +1 s and
-  -35% cooldown per level, and its LAST level makes sprint endless (upgrade `also` / `atMax` fields, applied in
-  `Whale.recomputeStats`). Sprint Muscles is +0.36 sprint multiplier per level (nerfed by 1/4). Hold Shift to sprint, let go to stop
-  early; it then recharges for sprintCooldown x (0.4 + 0.6 x share used). A thin meter under FOOD shows it.
+- **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
+  mark on the bar). It burns `sprintEnergyDrain` 45/s - 10x what it was - so ~1.5 s from a full bar at size 1. Sprint
+  Efficiency (under Agility, id `sprintdist`) cuts that by 25% per level; Slow Metabolism helps too. Sprint Muscles
+  is +0.36 sprint multiplier per level. (Upgrades can still use `also` / `atMax` fields in `Whale.recomputeStats`.)
 - **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +60% / +80% / +100% speed
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
@@ -379,7 +379,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   stamina (`preyStamina`): it bolts at full speed for a few seconds, then tires and slows down, so the loop is
   stalk → make it bolt → wear it out → close in. Sprinting is a short, very expensive burst
   (`sprintEnergyDrain` ~27x normal) and only possible above `sprintMinEnergy` (1/3 of max, marked on the energy
-  bar), so a full bar gives ~9 s of sprint. Never a way to travel.
+  bar), so a full bar gives ~1.5 s of sprint. Never a way to travel.
 - **Bigger needs more meat.** Energy use and stomach size grow with size^1.5 while each species' energy is fixed,
   so small prey becomes a snack that barely registers. Prey you've outgrown also gives less growth and score
   (`Whale.nutrition`: falls over `nutritionFalloff` size units to `minNutrition`). The food chain panel shows

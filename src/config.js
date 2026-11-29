@@ -95,7 +95,7 @@ const CONFIG = {
     maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 9, breathDepth: 22, // refilling is slow (9/s): Deep Breath matters
     maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 0.55,
     maxEnergy: 100, energyDrain: 0.3,
-    sprintEnergyDrain: 4.5, // ~15x normal use: a full bar lasts ~20 s of sprinting. You hunt by sprinting (swimming is slow), but it's not a way to travel.
+    sprintEnergyDrain: 45,  // 10x what it was (4.5): sprint has no cooldown, but it eats your food fast - ~1.5 s from a full bar to the sprint threshold at size 1
     maxDepth: 1000,         // metres you can dive before the pressure hurts; x size (size 3 = 3000 m)
     pressureDamage: 6,      // health/s when deeper than maxDepth, growing the deeper you go
     sprintMinEnergy: 1 / 3,
@@ -106,9 +106,6 @@ const CONFIG = {
     bite: 10,               // damage per bite against prey with hp (giant squid)
     biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
-    // Sprint is an attack burst, not a mode: hold Shift to sprint for up to sprintDuration s (let go to stop early); then
-    // it recharges for sprintCooldown x (0.4 + 0.6 x the share you used) s.
-    sprintDuration: 3, sprintCooldown: 7, sprintUnlimited: 0, // Endless Sprint (upgrade): no time limit
     momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
@@ -129,10 +126,9 @@ const CONFIG = {
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 3, cost: 4 },
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 3, cost: 8, requires: 'agility' },
     { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 3, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
-    // Sprint Distance: +1 s of sprint and -35% sprint cooldown per level; its LAST level makes sprint endless
-    // (also: extra stats per level, atMax: stats set at the max level - see Whale.recomputeStats)
-    { id: 'sprintdist', name: 'Sprint Distance', desc: '+1 s of sprint, -35% cooldown; level 3: sprint without end', stat: 'sprintDuration', add: 1, max: 3, cost: 5, requires: 'agility',
-      also: [{ stat: 'sprintCooldown', mult: 0.65 }], atMax: { sprintUnlimited: 1 } },
+    // Sprint Efficiency (id kept as 'sprintdist'): sprint costs less food. (Upgrades may also use `also`: extra stats per
+    // level, and `atMax`: stats set at the max level - see Whale.recomputeStats)
+    { id: 'sprintdist', name: 'Sprint Efficiency', desc: '-25% food used while sprinting', stat: 'sprintEnergyDrain', mult: 0.75, max: 3, cost: 5, requires: 'agility' },
     { id: 'momentum',   name: 'Momentum',        desc: '+60% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 3, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 3, cost: 6 },
     { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 3, cost: 5, requires: 'blubber' },
@@ -156,7 +152,7 @@ const CONFIG = {
 
   sonar: {
     speed: 800, // world units per second at size 1 (scales with size so it looks the same on screen)
-    beam:  { range: 1400, coneDeg: 46,  rays: 150, cooldown: 1.45, loudness: 1700 },
+    beam:  { range: 1400, coneDeg: 23,  rays: 150, cooldown: 1.45, loudness: 1700 },
     burst: { range: 650,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
     echoLife: 6,        // seconds an echo stays visible
     lockWindow: 4,      // Echo Lock: the second beam hit must come within this many seconds of the first
