@@ -35,6 +35,17 @@ const MODELS3D = {
     fins: [{ p: 'v', pts: [[-41, -3], [-50, -25], [-47, 0], [-50, 10], [-40, 3]] }, { p: 'v', pts: [[-2, -12], [-6, -27], [-13, -11]] },
            { p: 'v', pts: [[-24, -9], [-27, -15], [-31, -8]] }, { p: 'h', y: 8, pts: [[18, 0], [4, 26], [8, 0]], mirror: true }],
     wave: 'z', eye: [38, -3] },
+  // Goblin shark: the long flattened snout (a wide thin blade) out in front, the protruding jaw slung under it full of
+  // teeth, a soft pink body, small dorsals set far back and a long upper tail lobe.
+  goblinShark: { body: [[64, -5.5, -4, 3.5], [54, -6.5, -3.5, 5], [44, -8, -3, 6], [34, -10, -1, 7.5], [24, -13, 6, 9.5],
+                        [10, -14, 11, 10.5], [-4, -13, 12, 10], [-18, -11, 10, 8], [-30, -9, 7, 5.5], [-42, -6, 4, 3], [-52, -4, 2, 1.6]],
+    fins: [{ p: 'v', pts: [[26, 4], [34, 3], [44, 6], [53, 6.5], [54, 8], [46, 10.5], [34, 11], [24, 9]], color: '#d98c96' }, // the jaw, thrust out
+           { p: 'v', pts: [[33, 3.5], [35, 0.5], [37, 3.5], [39, 1], [41, 4], [43, 1.5], [45, 4.5], [47, 2.5], [49, 5], [51, 3.5], [53, 6], [50, 6.5], [40, 5], [33, 5]], color: '#f2ece0' }, // teeth
+           { p: 'v', pts: [[-48, -3], [-72, -15], [-64, -3], [-54, 3], [-48, 2]] }, // long upper tail lobe
+           { p: 'v', pts: [[-5, -12], [-9, -22], [-15, -12]] }, { p: 'v', pts: [[-26, -9], [-29, -16], [-33, -8]] },
+           { p: 'v', pts: [[-24, 9], [-28, 14], [-33, 7]] },
+           { p: 'h', y: 9, pts: [[14, 0], [4, 19], [8, 0]], mirror: true }],
+    wave: 'z', eye: [34, -8], belly: '#e7c4c4' },
   // Manta ray: a flat diamond disc with huge wings that beat, horn-like cephalic fins and a thin tail.
   ray: { body: [[50, -2, 3, 9], [40, -5, 6, 14], [26, -7, 8, 16], [12, -6, 7, 13], [2, -4, 4, 7], [-6, -2, 2, 2.5], [-50, -0.6, 0.6, 0.6]],
     fins: [{ p: 'h', y: 0, pts: [[42, 10], [24, 62], [10, 92], [4, 80], [6, 40], [0, 8]], mirror: true, wing: true },
@@ -77,17 +88,28 @@ const MODELS3D = {
   angler: { body: [[50, 4, 10, 8], [40, -10, 16, 14], [20, -22, 20, 20], [-5, -24, 18, 18], [-25, -16, 10, 12], [-35, -6, 6, 6]],
     fins: [{ p: 'v', pts: [[-34, -5], [-50, -16], [-46, 2], [-50, 18], [-34, 6]] }, { p: 'h', y: 10, pts: [[10, 0], [0, 18], [2, 0]], mirror: true }],
     lines: [{ from: [20, -22, 0], len: 0, path: [[20, -22], [36, -40], [62, -42]], w: 1.5 }], wave: 'z', eye: [34, -8] },
+  // Ocean sunfish: a tall, flat disc with huge dorsal and anal fins and a stubby frilled 'clavus' instead of a tail
+  sunfish: { body: [[50, -2, 2, 5], [42, -18, 18, 8], [28, -30, 30, 11], [6, -34, 34, 12], [-16, -31, 31, 10], [-32, -22, 22, 6], [-38, -14, 14, 3]],
+    fins: [{ p: 'v', pts: [[-6, -32], [-18, -76], [-30, -30]] }, { p: 'v', pts: [[-6, 32], [-18, 76], [-30, 30]] },
+           { p: 'v', pts: [[-36, -18], [-44, -12], [-46, 0], [-44, 12], [-36, 18]] }, { p: 'h', y: 0, pts: [[22, 0], [14, 10], [16, 0]], mirror: true }],
+    wave: 'none', eye: [38, -6] },
   crab: { body: [[34, -6, 2, 18], [18, -12, 4, 28], [-18, -12, 4, 28], [-34, -6, 2, 18]],
     lines: [{ from: [0, 2, 0], len: 30, n: 8, spread: 30, w: 2.4, legs: true }], wave: 'none' },
   serpent: { body: [[50, -2, 3, 2.5], [46, -5, 5, 4], [36, -5, 5, 4], [0, -4.5, 4.5, 3.5], [-30, -4, 4, 3], [-46, -2, 2, 1.5]],
     fins: [{ p: 'v', pts: [[44, -5], [30, -10], [0, -9], [-30, -8], [-46, -3], [-30, -4], [0, -5], [30, -5]] },
            { p: 'v', pts: [[-46, -2], [-50, -8], [-48, 0], [-50, 6], [-46, 2]] }],
     wave: 'z', eye: [46, -2], waveAmp: 2.2 },
-  leviathan: { body: [[50, 0, 8, 8], [44, -12, 12, 14], [28, -16, 14, 16], [0, -18, 14, 18], [-28, -14, 10, 14], [-42, -6, 4, 6]],
+  // the Leviathan: a huge, evil head with a dropped lower jaw full of teeth (dark red maw), spiked back
+  leviathan: { body: [[46, -6, 2, 8], [40, -13, 5, 13], [30, -17, 8, 16], [14, -19, 12, 18], [-6, -18, 14, 18], [-28, -14, 10, 14], [-42, -6, 4, 6]],
     fins: [{ p: 'h', y: 0, pts: [[-42, 0], [-52, -18], [-47, 0]], mirror: true },
-           { p: 'v', pts: [[32, -15], [28, -24], [22, -16]] }, { p: 'v', pts: [[10, -17], [4, -30], [-2, -18]] },
-           { p: 'v', pts: [[-12, -17], [-18, -27], [-24, -15]] }, { p: 'h', y: 10, pts: [[20, 0], [6, 26], [10, 0]], mirror: true }],
-    wave: 'y', eye: [40, -6] },
+           { p: 'v', pts: [[44, 2], [60, 15], [24, 10]], color: '#3a0608' },                         // the maw
+           { p: 'v', pts: [[22, 9], [56, 17], [64, 20], [60, 25], [48, 24], [18, 16]], color: '#1a1416' }, // lower jaw, hanging open
+           ...[44, 40, 36, 32, 28].map(x => ({ p: 'v', pts: [[x, 1], [x - 1.4, 7 + (x % 8 === 0 ? 2 : 0)], [x - 2.8, 1]], color: '#e8e2d0' })),   // upper fangs
+           ...[56, 51, 46, 41, 36, 31, 26].map(x => ({ p: 'v', pts: [[x, 15.5 + (56 - x) * 0.05], [x - 1.3, 10 + (56 - x) * 0.08], [x - 2.6, 15 + (56 - x) * 0.05]], color: '#e8e2d0' })), // lower teeth
+           { p: 'v', pts: [[32, -17], [28, -27], [22, -17]] }, { p: 'v', pts: [[12, -19], [6, -33], [-2, -19]] },
+           { p: 'v', pts: [[-10, -18], [-16, -30], [-22, -17]] }, { p: 'v', pts: [[-26, -14], [-30, -22], [-34, -12]] },
+           { p: 'h', y: 10, pts: [[10, 0], [-4, 26], [0, 0]], mirror: true }],
+    wave: 'y', eye: [34, -8] },
   sub: { body: [[50, -1, 1, 1], [46, -7, 7, 7], [36, -10, 10, 10], [-36, -9, 9, 9], [-46, -5, 5, 5], [-50, -1, 1, 1]],
     fins: [{ p: 'v', pts: [[16, -9], [14, -22], [2, -22], [-2, -9]] }, { p: 'v', pts: [[-46, -4], [-52, -12], [-50, 0], [-52, 12], [-46, 4]] },
            { p: 'h', y: 0, pts: [[-42, 6], [-50, 14], [-48, 6]], mirror: true }, { p: 'h', y: -18, pts: [[12, 0], [8, 9], [6, 0]], mirror: true }],
@@ -98,6 +120,16 @@ const MODELS3D = {
     wave: 'z', eye: [40, -4] },
 };
 
+// Big animals turn slowly: 1 for small ones, down to 0.3 for the giants (length in body units).
+// Weight (CONFIG.weight): a creature at least `from` long can turn at most rate x (from / length)^exp rad/s - in the
+// screen plane (heading) AND in 3D (yaw) - so a big animal swings round slowly with its whole mass. Orcas and subs are
+// `agile` (exempt). Infinity = no cap.
+function weightRate(c) {
+  const W = CONFIG.weight, len = c.length || 100 * (c.scale || 1);
+  return c.agile || len < W.from ? Infinity : W.rate * Math.pow(W.from / len, W.exp);
+}
+function turnScale(c) { return c.move && c.move.dime ? 1 : clamp(Math.sqrt(90 / (c.length || 100 * c.scale)), 0.3, 1); } // dime: the big squids turn sharply
+
 // ---- per-creature orientation (yaw / roll / pitch) and swim animation, advanced at draw time
 function anim3d(c, t) {
   const v = c.v3 || (c.v3 = { yaw: Math.cos(c.angle) >= 0 ? 0 : Math.PI, roll: 0, phase: Math.random() * 10, t, a: c.angle, seed: Math.random() * 10 });
@@ -106,8 +138,11 @@ function anim3d(c, t) {
   // drift between side and three-quarter views, so you see each animal from several angles
   const wander = CONFIG.models3d.yawWander * Math.sin(t * 0.23 + v.seed) + 0.25 * Math.sin(t * 0.61 + v.seed * 2);
   const target = (facingRight ? 0 : Math.PI) + (facingRight ? wander : -wander);
-  v.yaw += clamp(angleDiff(v.yaw, target), -CONFIG.models3d.yawRate * dt, CONFIG.models3d.yawRate * dt);
+  const yr = Math.min(CONFIG.models3d.yawRate * turnScale(c), weightRate(c) * CONFIG.weight.yawMult); // big animals swing round slowly
+  v.yaw += clamp(angleDiff(v.yaw, target), -yr * dt, yr * dt);
   const turn = angleDiff(v.a, c.angle) / Math.max(dt, 1e-3); v.a = c.angle;
+  // the body bends into turns: nose-down turning makes the tail lag up, and the other way round
+  v.bend = lerp(v.bend || 0, clamp(turn * (Math.cos(c.angle) >= 0 ? 1 : -1), -1.5, 1.5), Math.min(1, dt * 3));
   v.roll = lerp(v.roll, clamp(-turn * 0.35, -0.6, 0.6) + 0.12 * Math.sin(t * 0.7 + v.seed), Math.min(1, dt * 3));
   const sp = Math.hypot(c.vx || 0, c.vy || 0) / Math.max(20, 60 * c.scale);
   v.phase += dt * (1.5 + 5 * clamp(sp, 0, 1.5));
@@ -130,7 +165,7 @@ function m3dTransform(c, v, M, x, y, z) {
 function m3dWave(M, v, x) {
   if (M.wave === 'none' || M.wave === 'flap' || M.wave === 'pulse') return 0;
   const tail = clamp((30 - x) / 80, 0, 1);
-  return Math.sin(v.phase - x * 0.08) * tail * tail * CONFIG.models3d.waveAmp * (M.waveAmp || 1) * v.amp;
+  return Math.sin(v.phase + x * 0.08) * tail * tail * CONFIG.models3d.waveAmp * (M.waveAmp || 1) * v.amp;
 }
 
 function shadeColor(rgb, k) { return `rgb(${Math.min(255, rgb[0] * k) | 0},${Math.min(255, rgb[1] * k) | 0},${Math.min(255, rgb[2] * k) | 0})`; }
@@ -152,11 +187,13 @@ function drawCreature3D(ctx, c, t, opts = {}) {
   const H = opts.holo; // hologram: [r,g,b] echo colour, drawn as a translucent glowing mesh
   const base = hexRgb(opts.color || '#888888'), belly = hexRgb(M.belly || opts.belly || mixHex(opts.color || '#888888', '#ffffff', 0.45));
   const RING = onScreen < MC.lowPx ? MC.lowRing : MC.ring, items = [];
+  const stripes = opts.stripes && !H ? hexRgb(opts.stripes) : null;
   const flap = M.wave === 'flap' ? Math.sin(v.phase * 0.8) * (M.flapAmp || 0.4) * (1 + v.amp) : 0;
   const pulse = M.wave === 'pulse' ? 1 + 0.12 * Math.sin(v.phase * 1.4) : 1;
   // body rings
+  const bendY = x => -(v.bend || 0) * CONFIG.models3d.bend * Math.pow(clamp((30 - x) / 80, 0, 1), 2); // tail lags in a turn
   const rings = M.body.map(([x, top, bot, hw]) => {
-    const cy = (top + bot) / 2, ry = (bot - top) / 2 * pulse, rz = hw * pulse, dz = m3dWave(M, v, x), dy = M.wave === 'y' ? m3dWave(M, v, x) * 0.7 : 0;
+    const cy = (top + bot) / 2, ry = (bot - top) / 2 * pulse, rz = hw * pulse, dz = m3dWave(M, v, x), dy = (M.wave === 'y' ? m3dWave(M, v, x) * 0.7 : 0) + bendY(x);
     const pts = [];
     for (let j = 0; j < RING; j++) {
       const f = j / RING * TAU, ly = cy + dy - ry * Math.cos(f), lz = rz * Math.sin(f) + (M.wave === 'y' ? 0 : dz);
@@ -170,7 +207,7 @@ function drawCreature3D(ctx, c, t, opts = {}) {
       const n = triNormal(a.p, b.p, d.p);
       if (n[2] > 0.02) continue; // back face: the viewer looks along +z, so faces pointing +z are hidden
       const lit = 0.38 + 0.62 * Math.max(0, n[0] * M3D_LIGHT[0] + n[1] * M3D_LIGHT[1] + n[2] * M3D_LIGHT[2]);
-      const col = (a.lower && d.lower) ? belly : base;
+      const col = stripes && (i === 1 || i === 3) ? stripes : (a.lower && d.lower) ? belly : base; // reef fish bands
       items.push({ z: (a.p[2] + b.p[2] + cc.p[2] + d.p[2]) / 4, pts: [a.p, b.p, cc.p, d.p], lit, fill: shadeColor(col, lit * (M.shell && !a.lower ? 0.9 : 1)) });
     }
   }
@@ -179,14 +216,14 @@ function drawCreature3D(ctx, c, t, opts = {}) {
     const sides = F.mirror ? [1, -1] : [1];
     for (const sgn of sides) {
       const pts = F.pts.map(([px, q]) => {
-        if (F.p === 'v') return m3dTransform(c, v, M, px, q, m3dWave(M, v, px));
+        if (F.p === 'v') return m3dTransform(c, v, M, px, q + bendY(px), m3dWave(M, v, px));
         const z = q * sgn, wingLift = F.wing ? -flap * Math.abs(q) * 0.5 : 0;
-        return m3dTransform(c, v, M, px, F.y + wingLift + (M.wave === 'y' ? m3dWave(M, v, px) * 0.7 : 0), z + (M.wave === 'z' ? m3dWave(M, v, px) : 0));
+        return m3dTransform(c, v, M, px, F.y + wingLift + bendY(px) + (M.wave === 'y' ? m3dWave(M, v, px) * 0.7 : 0), z + (M.wave === 'z' ? m3dWave(M, v, px) : 0));
       });
       if (pts.length < 3) continue;
       const n = triNormal(pts[0], pts[1], pts[2]);
       const lit = 0.45 + 0.55 * Math.abs(n[0] * M3D_LIGHT[0] + n[1] * M3D_LIGHT[1] + n[2] * M3D_LIGHT[2]);
-      const fc = F.red ? [200, 60, 60] : base;
+      const fc = F.color ? hexRgb(F.color) : F.red ? [200, 60, 60] : base;
       items.push({ z: pts.reduce((s, p) => s + p[2], 0) / pts.length - 0.01, pts, lit, fill: shadeColor(fc, lit * 0.85) });
     }
   }

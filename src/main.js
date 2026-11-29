@@ -25,22 +25,22 @@ class Game {
     this.world = new World(undefined, () => this.progress());
     this.whale = new Whale(0, 120);
     this.sonar = new Sonar();
-    this.kraken = null; this.krakenFound = false; this.krakenDone = false;
+    this.kraken = null; this.krakenFound = false; this.krakenDone = false; this.krakenSlain = false;
     if (stage > 1) this.applyStage(stage);
     this.prey = []; this.groups = []; this.pods = []; this.orcas = [];
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
-    this.paint = []; // paint-sense lines (cosmic realm)
-    this.fauna = []; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
+    this.fauna = []; this.outposts = []; this.warships = []; this.depthMines = []; this.warAlert = false; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
     this.quests = new Quests(this);
     this.locks = new Map(); this.acquired = new Map(); // Echo Lock state
     this.time = 0; this.flash = 0; this.popTimer = 0;
     this.message = null; this.giantDefeated = false; this.humansAnnounced = false;
     this.finalsBeaten = new Set(); this.wonSpecies = null;
-    this.cosmic = false; this.ascend = null; this.ascendFx = 0; // the ascension to the cosmic realm
+    this.neon = false; this.oceanWorld = null; this.veilForced = false; // the White beyond the Veil (neon.js); `cosmic` (a getter) = you are there
     this.dayT = CONFIG.dayNight.start; this.updateDay(0);
-    this.noMealT = 0; this.lastMealSpawn = null; this.fight = null;
+    this.noMealT = 0; this.lastMealSpawn = null; this.fight = null; this.grab = null; this.shake = 0;
+    this.algae = []; this.drift = []; this.reefFish = null; this.reefSeen = false; // life.js
     this.humanHeat = 0; this.whaleIntel = null; this.heatStage = 0;
     this.cam = { x: 0, y: 0, z: 1 };
     this.world.ensureAround(0, this.despawnRadius());
@@ -52,19 +52,24 @@ class Game {
   viewScale() { return this.whale.size ** CONFIG.growth.viewExp; }
   activeRadius() { return CONFIG.world.activeRadius * this.viewScale(); }
   despawnRadius() { return CONFIG.world.despawnRadius * this.viewScale(); }
+  // the vertical despawn window (units): creatures further above / below you than this are removed
+  despawnDepth() { return Math.max(CONFIG.world.despawnDepth, this.ch / (2 * this.cam.z) + 800); }
+  // can a depth band [lo, hi] have spawns near you at all? (else that species waits until you come closer)
+  bandNearYou(lo, hi) { if (this.cosmic) return true; const V = this.despawnDepth() * CONFIG.world.spawnDepth, y = this.whale.y; return hi > y - V && lo < y + V; }
 
   // How developed the whale is, 0..1: the average of size progress and upgrade levels (bought + quest bonus,
   // capped at max). Drives which map segments appear (CONFIG.segments).
   progress() {
     const w = this.whale, G = CONFIG.growth, U = CONFIG.upgrades;
     const sizeF = (w.size - 1) / (G.maxSize - 1);
-    const lv = U.reduce((a, u) => a + Math.min(u.max, (w.levels[u.id] || 0) + (w.bonusLevels[u.id] || 0)), 0);
-    return clamp((sizeF + lv / U.reduce((a, u) => a + u.max, 0)) / 2, 0, 1);
+    const UU = U.filter(u => !u.mystery); // (the Sentient mystery upgrades don't count)
+    const lv = UU.reduce((a, u) => a + Math.min(u.max, (w.levels[u.id] || 0) + (w.bonusLevels[u.id] || 0)), 0);
+    return clamp((sizeF + lv / UU.reduce((a, u) => a + u.max, 0)) / 2, 0, 1);
   }
 
   // Day/night: dayT runs 0..1 (0 = midnight, 0.5 = noon). sunElev -1..1; DAYLIGHT.k eases from night to day.
   updateDay(dt) {
-    this.dayT = (this.dayT + dt / CONFIG.dayNight.length) % 1;
+    this.dayT = CONFIG.dayNight.fixed ? CONFIG.dayNight.start : (this.dayT + dt / CONFIG.dayNight.length) % 1; // always day
     this.sunElev = Math.sin((this.dayT - 0.25) * TAU);
     let k = clamp((this.sunElev + 0.15) / 0.45, 0, 1); k = k * k * (3 - 2 * k);
     DAYLIGHT.k = this.cosmic ? 1 : k;
@@ -105,72 +110,24 @@ class Game {
     w.adapt[z.id] = Math.min(1, (w.adapt[z.id] || 0) + k / z.meals);
     if (w.adapt[z.id] >= 1) {
       w.apex.add(z.id); w.points += Z.apexPoints; w.zonePenalty = 0; w.recomputeStats();
-      const prey = { shallows: 'The orcas fear you now - and they are food.', deep: 'The Frilled Hunters are your prey now.',
-                     abyss: 'The Abyssal Sharks are your prey now, and the Kraken lets you be.', cosmos: 'The stars are yours.' }[z.id] || '';
+      const prey = { shallows: 'The orcas still hunt you - they always will.', deep: 'The Frilled Hunters fear you now.',
+                     abyss: 'The Abyssal Sharks fear you now - but not the Kraken.', white: 'The neon sea is yours.' }[z.id] || '';
       this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point. ${prey}`, 7, '#ffd166');
       this.sfx.chomp();
     }
   }
 
-  // The food chain of the realm you are in (the ocean, or the cosmic one after the ascension).
-  realmSpecies() { return CONFIG.species.filter(sp => !!sp.cosmic === this.cosmic); }
+  // The food chain (all ocean species now: the cosmic realm was removed).
+  realmSpecies() { return CONFIG.species.filter(sp => !!sp.neon === this.neon); }
+  // The old cosmic-realm guards now mean "beyond the Veil": no ocean life, ships, air or pressure there (neon.js).
+  get cosmic() { return !!this.neon; }
 
-  // ------------------------------------------------------------ the ascension (trench floor -> cosmic realm)
-  // Reaching the floor of a trench segment (~2900 m) gathers the mythical creatures in a ring around you; after
-  // gatherTime there is a flash and you are in outer space for good (one-way).
-  updateAscension(dt) {
-    const w = this.whale, A = CONFIG.ascension;
-    this.ascendFx = Math.max(0, this.ascendFx - dt / A.flashTime);
-    if (this.cosmic || !w.alive) return;
-    const aboveFloor = this.world.floorAt(w.x) - w.y, onTrench = this.world.segAt(w.x).type === 'trench';
-    if (!this.ascend) {
-      if (!onTrench || aboveFloor > A.triggerDist * w.size) return;
-      this.ascend = { t: 0, spawned: 0, said: 0 };
-      return;
-    }
-    const g = this.ascend;
-    // leaving the floor breaks the ritual: the creatures lose interest and drift off
-    if (!onTrench || aboveFloor > A.triggerDist * A.leaveMult * w.size) {
-      for (const f of this.fauna) if (f.orbit) f.orbit = null;
-      this.ascend = null; this.ascendFx = 0;
-      this.say(A.brokenText, 4, '#d8c8ff');
-      return;
-    }
-    g.t += dt;
-    // the mythical creatures arrive one by one out of the dark, from far away
-    const mythic = CONFIG.fauna.filter(d => d.mythic);
-    while (g.spawned < A.ringCount && g.t >= g.spawned * A.arriveEvery) {
-      const i = g.spawned++, def = mythic[i % mythic.length], a = i / A.ringCount * TAU + rand(-0.2, 0.2);
-      const r0 = A.ringRadius * w.size * rand(1.2, 1.5), far = r0 * A.startFar;
-      const f = new Fauna(def, w.x + Math.cos(a) * far, w.y + Math.sin(a) * far * 0.6);
-      f.orbit = { a, r: r0, r0, dir: i % 2 ? 1 : -1 };
-      this.fauna.push(f);
-    }
-    // messages mark the phases of the ritual
-    while (g.said < A.messages.length && g.t >= A.messages[g.said][0]) this.say(A.messages[g.said++][1], 6, '#d8c8ff');
-    const half = A.flashTime * 0.5, fT = g.t - (A.gatherTime - half);
-    if (fT > 0) this.ascendFx = Math.min(1, fT / half); // the flash builds up at the very end
-    if (g.t >= A.gatherTime) this.enterCosmic();
-  }
-
-  enterCosmic() {
-    const w = this.whale;
-    this.cosmic = true; this.ascend = null; this.ascendFx = 1; w.cosmic = true;
-    this.world = new World(undefined, () => this.progress(), { cosmic: true });
-    w.y = 3000; w.vx = 0; w.vy = 0; w.updatePoly();
-    this.prey = []; this.groups = []; this.pods = []; this.orcas = []; this.ships = []; this.harpoons = [];
-    this.fauna = []; this.swimmers = []; this.carcasses = []; this.kraken = null; this.gore = { blobs: [], chunks: [] }; this.subs = []; this.torpedoes = [];
-    this.wanted = 0; this.humanHeat = 0; this.whaleIntel = null; this.fight = null;
-    this.sonar.echoes = []; this.sonar.models = []; this.sonar.pings = []; this.paint = [];
-    const first = CONFIG.species.find(sp => sp.cosmic);
-    w.diet.add(first.id); // the cosmic food chain starts here
-    w.zone = null; // the Cosmos is a new zone: you arrive weak again
-    this.quests = new Quests(this);
-    this.world.ensureAround(w.x, this.despawnRadius());
-    this.managePopulation(true);
-    this.updateCamera(1, true);
-    this.say('You have ascended. The deep opens into the stars.', 6, '#d8c8ff');
-  }
+  // You can only evolve at the surface (anywhere in the cosmic realm, which has none).
+  canEvolve() { const w = this.whale; return w.alive && (this.cosmic || w.y < w.stats.breathDepth * 2.2); }
+  // The menu opens anywhere (to read the skills); buying only works at the surface.
+  openEvolve() { this.state = 'upgrades'; }
+  // Orcas grow bolder over the game: 0 at the start .. 1 late (CONFIG.orca.aggression).
+  orcaAggression() { const G = CONFIG.orca.aggression; return clamp(this.progress() * G.progressShare + Math.min(1, this.time / G.timeRamp) * (1 - G.progressShare), 0, 1); }
 
   say(text, secs = 4, color = '#e8f4ff') { this.message = { text, t: secs, color }; }
 
@@ -178,26 +135,29 @@ class Game {
   // despawnRadius is removed; replacements spawn out of sight (unless `initial`).
   managePopulation(initial = false) {
     const w = this.whale, P = CONFIG.population, D = this.despawnRadius();
-    const far = x => Math.abs(x - w.x) > D;
+    const DV = this.cosmic ? Infinity : this.despawnDepth(), held = this.grab && this.grab.prey;
+    const far = (x, y = w.y) => Math.abs(x - w.x) > D || Math.abs(y - w.y) > DV; // sideways OR above/below
 
-    this.prey = this.prey.filter(p => !far(p.x) || (p.sp.final && p.hp < p.sp.hp));
-    this.groups = this.groups.filter(g => !far(g.x));
+    this.prey = this.prey.filter(p => p === held || !far(p.x, p.y) || (p.sp.final && p.hp < p.sp.hp));
+    this.groups = this.groups.filter(g => !far(g.x, g.y));
+    this.prey = this.prey.filter(p => !p.group || this.groups.includes(p.group) || p === held);
     const podsKeep = this.pods.filter(p => p.alertT > 0 || Math.abs(p.homeX - w.x) < D + 1000);
     if (podsKeep.length !== this.pods.length) {
       this.pods = podsKeep;
       this.orcas = this.orcas.filter(o => this.pods.includes(o.pod));
     }
     this.ships = this.ships.filter(s => Math.abs(s.x - w.x) < D + 1500);
-    this.fauna = this.fauna.filter(f => Math.abs(f.x - w.x) < D);
+    this.fauna = this.fauna.filter(f => !far(f.x, f.y));
     this.swimmers = this.swimmers.filter(s => !s.dead && Math.abs(s.x - w.x) < D);
-    this.carcasses = this.carcasses.filter(c => !c.dead && Math.abs(c.x - w.x) < D);
+    this.carcasses = this.carcasses.filter(c => !c.dead && !far(c.x, c.y));
 
     const halfView = this.cw / (2 * this.cam.z);
     const minD = initial ? 700 : Math.max(1600, halfView + 400);
 
     for (const sp of this.realmSpecies()) {
       if (sp.final && this.finalsBeaten.has(sp.id)) continue;
-      const count = sp.count * (sp.cosmic ? CONFIG.cosmic.countMult : 1);
+      if (!this.bandNearYou(sp.depthMin, sp.depthMax)) continue; // its water is far above / below you
+      const count = sp.count;
       if (sp.group) {
         const groups = this.groups.filter(g => g.sp === sp);
         for (let i = groups.length; i < count; i++) this.spawnGroup(sp, minD);
@@ -220,7 +180,7 @@ class Game {
     const HU = CONFIG.hunters;
     if (!this.cosmic) {
       for (const sp of HU.list) {
-        const want = w.zone === sp.zone ? sp.count : 0; // a zone's hunters live where you are
+        const want = w.zone === sp.zone && this.bandNearYou(sp.depthMin, sp.depthMax) ? sp.count : 0; // a zone's hunters live where you are
         let n = this.prey.filter(p => p.sp === sp).length;
         for (let tries = 0; n < want && tries < 3; tries++) {
           const q = this.spawnPoint(sp, minD, null);
@@ -231,6 +191,7 @@ class Game {
     this.manageKraken();
     this.manageSubs(minD);
     this.manageFauna(minD);
+    if (!this.cosmic) { manageReefFish(this, minD); manageRadFish(this, minD); } // reef fish, radioactive fish (life.js)
     // dead fish drifting down (random species up to a few tiers above your diet)
     const CC = CONFIG.carcass;
     if (this.carcasses.length < CC.count && Math.random() < CC.spawnChance) {
@@ -251,7 +212,7 @@ class Game {
     while (this.ships.length < wantShips) {
       const side = Math.random() < 0.5 ? -1 : 1;
       const baseX = this.whaleIntel ? this.whaleIntel.x : w.x;
-      this.ships.push(new Ship(baseX + side * rand(Math.max(2500, minD), this.activeRadius()), rand(-SC.fanOut, SC.fanOut)));
+      this.ships.push(new Ship(baseX + side * rand(Math.max(2000, minD), Math.max(3200, minD + 1200)), rand(-SC.fanOut, SC.fanOut))); // close enough to find you
       if (!this.humansAnnounced) {
         this.humansAnnounced = true;
         this.say('You have grown big enough to attract whalers. Beware the surface.', 6, '#ffb070');
@@ -260,6 +221,18 @@ class Game {
   }
 
   // ------------------------------------------------------------ spawning
+  // In the deep (below deepCrowd.fromM) most spawns land within deepCrowd.band of YOUR depth, so the bottomless abyss
+  // around you is alive instead of everything being spread over kilometres of water.
+  depthNearYou(lo, hi) {
+    const C = CONFIG.deepCrowd, wy = this.whale.y, band = C.band / CONFIG.metersPerUnit;
+    if (!this.cosmic) { // never outside the vertical window (it would be removed again at once)
+      const V = this.despawnDepth() * CONFIG.world.spawnDepth, l2 = Math.max(lo, wy - V), h2 = Math.min(hi, wy + V);
+      if (h2 > l2) { lo = l2; hi = h2; }
+    }
+    if (this.cosmic || wy * CONFIG.metersPerUnit < C.fromM || Math.random() > C.share) return rand(lo, hi);
+    const a = Math.max(lo, wy - band), b = Math.min(hi, wy + band);
+    return b > a ? rand(a, b) : rand(lo, hi);
+  }
   randomWaterPoint(dMin, dMax, xMin = null, xMax = null, avoid = null, avoidDist = 0, margin = 70) {
     const R = this.activeRadius();
     if (xMin === null) xMin = this.whale.x - R;
@@ -268,7 +241,7 @@ class Game {
       const x = rand(xMin, xMax);
       const hi = Math.min(dMax, this.world.floorAt(x) - margin);
       if (hi <= dMin) continue;
-      const y = rand(dMin, hi);
+      const y = this.depthNearYou(dMin, hi);
       if (this.world.blocked(x, y)) continue;
       if (avoid && dist(x, y, avoid.x, avoid.y) < avoidDist) continue;
       return { x, y };
@@ -289,7 +262,7 @@ class Game {
           const x = rand(w.x - R, w.x + R), floor = this.world.floorAt(x);
           if (floor > sp.depthMax) continue;
           const y = floor - rand(30, 120) - bodyR;
-          if (this.world.blocked(x, y) || dist(x, y, w.x, w.y) < minD) continue;
+          if (this.world.blocked(x, y) || dist(x, y, w.x, w.y) < minD || Math.abs(y - w.y) > this.despawnDepth() * CONFIG.world.spawnDepth) continue;
           p = { x, y };
         }
       }
@@ -314,7 +287,7 @@ class Game {
   // has been within huntRange for `graceTime` seconds, spawn one (a random unlocked species - not
   // necessarily the best one) just out of sight but within reach of the sonar.
   updateMealDirector(dt) {
-    const D = this.cosmic ? { ...CONFIG.mealDirector, ...CONFIG.cosmic.mealDirector } : CONFIG.mealDirector, w = this.whale;
+    const D = CONFIG.mealDirector, w = this.whale;
     if (!w.alive) return;
     const range = D.huntRange * w.size;
     this.updateTopSupply(dt, D, range);
@@ -333,7 +306,7 @@ class Game {
     options = options.map(sp => ({ sp, k: Math.random() * Math.pow(1 + Math.max(0, 4 - (topI - CONFIG.species.indexOf(sp))), 2) }))
                      .sort((a, b) => b.k - a.k).map(o => o.sp);
     const halfView = this.cw / (2 * this.cam.z);
-    const minD = this.cosmic ? D.spawnMinDist * w.size : halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
+    const minD = halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
     for (const sp of options) {
       const ok = sp.group ? this.spawnGroup(sp, minD, maxD) : (() => {
         const p = this.spawnPoint(sp, minD, maxD, true);
@@ -356,14 +329,14 @@ class Game {
     if (this.noTopT < D.topGrace) return;
     this.noTopT = D.topGrace - D.retryTime;
     const halfView = this.cw / (2 * this.cam.z);
-    const minD = this.cosmic ? D.spawnMinDist * w.size : halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
+    const minD = halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
     const ok = top.group ? this.spawnGroup(top, minD, maxD) : (() => { const q = this.spawnPoint(top, minD, maxD, true); if (q) this.prey.push(new Prey(top, q.x, q.y)); return !!q; })();
     if (ok) this.noTopT = 0;
   }
 
   spawnPod(minD) {
     const c = CONFIG.orca;
-    const p = this.randomWaterPoint(100, 900, null, null, this.whale, Math.max(2500, minD));
+    const p = this.randomWaterPoint(100, CONFIG.orca.depthMax - 200, null, null, this.whale, Math.max(2500, minD)); // anywhere orcas dive
     if (!p) return;
     const pod = new Pod(p.x, p.y); pod.pick(this);
     for (let i = 0; i < c.podSize; i++) {
@@ -444,12 +417,13 @@ class Game {
       if (def.coastOnly && this.world.coastNear(x).c < 0.6) continue;
       const floor = this.world.floorAt(x);
       let y;
-      if (def.bottom) y = floor - 6;
+      if (def.bottom) { if (floor > def.depthMax || floor < def.depthMin) continue; y = floor - 6; }
       else {
         const hi = Math.min(def.depthMax, floor - 150 - Math.min(def.length * 0.12, 60));
         if (hi <= def.depthMin) continue;
-        y = rand(def.depthMin, hi);
+        y = this.depthNearYou(def.depthMin, hi);
       }
+      if (Math.abs(y - w.y) > this.despawnDepth() * CONFIG.world.spawnDepth) continue;
       if (dist(x, y, w.x, w.y) < minD || (!def.bottom && this.world.blocked(x, y))) continue;
       return { x, y };
     }
@@ -458,9 +432,10 @@ class Game {
   manageFauna(minD) {
     if (this.cosmic) return; // the ocean's ambient life stays behind
     const w = this.whale, SW = CONFIG.swimmers;
-    const mythicNear = this.fauna.filter(f => f.def.mythic && !f.orbit).length;
+    const mythicNear = this.fauna.filter(f => f.def.mythic).length;
     for (const def of CONFIG.fauna) {
       if (def.mythic && mythicNear >= CONFIG.mythicMax) continue; // keep them rare: one at a time
+      if (!this.bandNearYou(def.depthMin, def.depthMax)) continue; // its water is far above / below you
       const leaders = this.fauna.filter(f => f.def === def && !f.leader).length;
       if (leaders >= def.count) continue;
       if (def.spawnChance && Math.random() > def.spawnChance) continue;
@@ -484,7 +459,7 @@ class Game {
 
   // One kraken roams the abyss. If you get very far from it, it is moved somewhere ahead of you.
   manageKraken() {
-    if (this.cosmic) { this.kraken = null; return; }
+    if (this.cosmic || this.krakenSlain) { this.kraken = null; return; } // a slain kraken never comes back
     const K = CONFIG.kraken, w = this.whale;
     if (this.kraken && Math.abs(this.kraken.x - w.x) < K.despawnDist) return;
     for (let tries = 0; tries < 120; tries++) {
@@ -492,7 +467,7 @@ class Game {
       const x = w.x + side * rand(K.spawnMinDist, K.spawnMaxDist * (1 + tries / 40)); // widen the search if needed
       // only already-decided segments: probing far ahead must not lock in segments at today's progress
       if (Math.abs(x) < K.minDistFromStart || !this.world.isGenerated(x) || this.world.floorAt(x) < K.minFloor) continue;
-      this.kraken = new Kraken(x, this.world.floorAt(x) - K.hover);
+      this.kraken = new Kraken(x, Math.max(K.maxY + 300, this.world.floorAt(x) - K.hover)); // never above 2000 m
       return;
     }
   }
@@ -505,16 +480,24 @@ class Game {
     return best;
   }
 
-  speciesKey(o) { return o instanceof Submarine ? 'sub' : o instanceof Prey ? o.sp.id : o instanceof Fauna ? 'f:' + o.def.id : o instanceof Swimmer ? 'human' : 'orca'; }
+  speciesKey(o) { return o instanceof Balloon ? 'balloon' : o instanceof Diver ? 'diver' : o instanceof Submarine ? 'sub' : o instanceof Prey ? o.sp.id : o instanceof Fauna ? 'f:' + o.def.id : o instanceof Swimmer ? 'human' : 'orca'; }
   isMythic(o) { return o instanceof Fauna && !!o.def.mythic; }
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
-  isCreature(o) { return o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
-  creatureName(o) { return o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
+  // Echo Lock is learned per species by scanning (no skill): after scansForLock clicks on that kind of creature
+  // Echo Lock is impossible only on submarines and the REALLY BIG mythical creatures (length >= mythicNoLockLength:
+  // Sea Serpent, Leviathan); the smaller mythical ones can be locked once learned, though their image stays vague
+  lockProof(o) { return o instanceof Submarine || (this.isMythic(o) && o.def.length >= CONFIG.mythicNoLockLength); }
+  // scans needed for a full image / Echo Lock (the balloon outposts' balloon and divers are learned quickly)
+  scanNeed(o, which) { const S = (o instanceof Balloon || o instanceof Diver) ? CONFIG.outpost.scans : null;
+                       return S ? S[which] : which === 'lock' ? CONFIG.sonar.model.scansForLock : CONFIG.sonar.model.scansForFull; }
+  canLock(o) { return !this.lockProof(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= this.scanNeed(o, 'lock'); }
+  isCreature(o) { return o instanceof Balloon || o instanceof Diver || o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
+  creatureName(o) { return o instanceof Balloon ? 'Balloon' : o instanceof Diver ? 'Diver' : o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
   allSolids() {
-    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...this.carcasses.map(c => c.solid),
-            ...this.world.decor.filter(d => d.solid).map(d => d.solid), ...this.prey.map(p => p.solid), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
+    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...outpostSolids(this), ...kelpSolids(this), ...this.carcasses.map(c => c.solid),
+            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid), ...warshipSolids(this),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
 
@@ -527,7 +510,6 @@ class Game {
     if (!w.alive || w.y < 0 || this.state !== 'playing') return;
     const h = w.head, m = this.mouseWorld();
     const aim = Math.atan2(m.y - h.y, m.x - h.x);
-    if (this.cosmic) { this.throwPaint(type, h.x, h.y, aim); return; } // godly sense: paint instead of sonar
     const res = this.sonar.emit(type, h.x, h.y, aim, this.allSolids(), this.time, {
       classify: solid => this.echoClass(solid),
       skipEcho: solid => { const o = solid.owner; if (o instanceof Kraken) return this.krakenDone;
@@ -538,22 +520,38 @@ class Game {
       lifeMult: s.echoLifeMult, speedMult: w.size,
     });
     if (!res) return;
+    // the goblin shark feels every ping that hits it - even ones this click doesn't resolve - and comes for you
+    for (const [sd] of res.hitSolids) if (sd.owner && sd.owner.sp && sd.owner.sp.tracker) trackerHeard(this, sd.owner);
+    // Only the nearest stats.sonarTargets creatures are resolved by this click (Echo Focus raises it): the rest give
+    // no echo lines, no hologram and no scan.
+    // Off-screen, the sonar only picks up the prey you are hunting (green, echoClass 'edible'): everything else
+    // out there gives nothing (CONFIG.sonar.offscreenOnlyPrey).
+    const V = viewRect(this);
+    const offOk = sd => !CONFIG.sonar.offscreenOnlyPrey || (sd.bx > V.x0 && sd.bx < V.x1 && sd.by > V.y0 && sd.by < V.y1) || this.echoClass(sd) === 'edible';
+    const near = [...res.hitSolids].filter(([sd]) => sd.owner && this.isCreature(sd.owner)).sort((a, b) => a[1] - b[1]);
+    const keep = new Set(near.filter(([sd]) => offOk(sd)).slice(0, Math.round(s.sonarTargets)).map(([sd]) => sd.owner));
+    if (near.length > keep.size) {
+      for (const [sd] of near) if (!keep.has(sd.owner)) res.hitSolids.delete(sd);
+      const t0 = this.time;
+      this.sonar.echoes = this.sonar.echoes.filter(e => !(e.owner && this.isCreature(e.owner) && !keep.has(e.owner) && e.t >= t0));
+    }
     this.sfx.click(type === 'beam');
     this.echoGore(res, h.x, h.y);
     let krakenD = null;
     for (const [solid, d] of res.hitSolids) {
-      if (solid.kind === 'terrain' || solid.kind === 'cable') continue;
+      if (solid.kind === 'terrain' || solid.kind === 'cable' || solid.kind === 'flora' || solid.kind === 'hazard' || solid.kind === 'pilot') continue;
       if (solid.owner instanceof Kraken) { krakenD = krakenD === null ? d : Math.min(krakenD, d); continue; }
       this.sfx.echo(2 * d / res.speed, 1 - d / res.range, solid.kind);
       this.scanCreature(solid.owner, this.time + d / res.speed, s.echoLifeMult);
     }
     // Echo Lock (upgrade): a fully learned creature hit by the beam twice within lockWindow gets locked -
-    // its model follows it live for stats.lockTime seconds.
-    if (type === 'beam' && s.lockTime > 0) {
+    // its model follows it live for stats.lockTime seconds (Echo Memory). Echo Lock's level decides which fish can
+    // be locked at all (canLock).
+    if (type === 'beam') {
       for (const [solid, d] of res.hitSolids) {
         const o = solid.owner;
-        if (!this.isCreature(o)) continue;
-        if (this.isVeiled(o) || (w.scans[this.speciesKey(o)] || 0) < CONFIG.sonar.model.scansForFull) continue; // mythical/subs: never locked
+        if (!this.isCreature(o) || !this.canLock(o)) continue;
+        if (this.lockProof(o) || (w.scans[this.speciesKey(o)] || 0) < this.scanNeed(o, 'full')) continue; // subs + the giant mythical ones: never locked
         const prev = this.acquired.get(o), reveal = this.time + d / res.speed;
         if (prev !== undefined && this.time - prev < CONFIG.sonar.lockWindow) {
           if (!this.locks.has(o)) this.popup(o.x, o.y - 40 * o.scale, 'ECHO LOCK', '#bfffd0');
@@ -577,13 +575,40 @@ class Game {
     }
   }
 
+  // Echo Hunter (upgrade 'hunter', CONFIG.echoHunter): your mouse on the echo of a fully learned creature while you
+  // swim toward it = extra speed (whale.hunterK). Only the sonar picture counts (the newest hologram, or the live
+  // model of an Echo-Locked one), so it gives nothing away.
+  updateEchoHunter() {
+    const w = this.whale, H = CONFIG.echoHunter, lv = w.stats.hunterBoost || 0;
+    w.hunterK = 0; if (lv <= 0 || !w.alive) return;
+    const sp = Math.hypot(w.vx, w.vy); if (sp < w.stats.maxSpeed * H.minSpeed) return;
+    const m = this.mouseWorld(), pad = H.hoverPad / this.cam.z, t = this.time, seen = new Set();
+    for (const md of this.sonar.models.slice().reverse()) {
+      const o = md.owner;
+      if (!o || o.dead || md.kraken || seen.has(o) || t < md.t || t > md.t + md.life) continue;
+      seen.add(o);
+      if (!this.isCreature(o) || this.isVeiled(o) || (w.scans[this.speciesKey(o)] || 0) < this.scanNeed(o, 'full')) continue;
+      const L = this.locks.get(o), live = L && L.start <= t && t <= L.until;
+      const x = live ? o.x : md.x, y = live ? o.y : md.y, r = (o.length || 100 * o.scale) * 0.55 + pad;
+      if (dist(m.x, m.y, x, y) > r) continue;
+      const dx = x - w.x, dy = y - w.y, d = Math.hypot(dx, dy) || 1;
+      if ((w.vx * dx + w.vy * dy) / (sp * d) >= H.followDot) { w.hunterK = 1; return; }
+    }
+  }
+
   // Echo color class. Creatures are only ever green (in your diet) or yellow (anything else).
   echoClass(solid) {
     if (solid.kind === 'terrain') return 'terrain';
     if (solid.kind === 'cable') return 'cable';
+    if (solid.kind === 'flora') return 'flora';
+    if (solid.kind === 'hazard') return 'hazard';
+    if (solid.kind === 'pilot') return 'old'; // pilot fish: a small snack
     const o = solid.owner;
-    if (o instanceof Swimmer || o instanceof Carcass) return 'edible';
-    return o instanceof Prey && this.whale.canEat(o.sp) ? 'edible' : 'inedible';
+    // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
+    // swimmers and stonefish are seafloor blue; everything else is yellow
+    if (o instanceof Swimmer || o instanceof Diver || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
+    if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
+    return o.sp === this.whale.topSpecies() ? 'edible' : 'old';
   }
 
   // Each sonar hit on a creature is one scan of its species. Familiarity (scans / scansForFull) controls
@@ -595,15 +620,19 @@ class Game {
     const M = CONFIG.sonar.model, w = this.whale;
     if (count) owner.lockPlan(CONFIG.creatures.reactionTime); // can't react to the click instantly
     const id = this.speciesKey(owner), mythic = this.isMythic(owner), sub = owner instanceof Submarine;
-    const n = (w.scans[id] || 0) + (count ? 1 : 0);
+    const def = owner.sp || owner.def, solo = def && (owner instanceof Prey || owner instanceof Fauna) && !(def.group > 1);
+    const n0 = w.scans[id] || 0, n = n0 + (count ? (solo ? M.soloMult : 1) : 0); // creatures that live alone learn faster
     w.scans[id] = n;
-    if (count && n === M.scansForFull && !mythic && !sub) {
+    const reached = need => count && n0 < need && n >= need;
+    if (reached(M.scansForModel) && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
+    if (reached(this.scanNeed(owner, 'lock')) && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
+    if (reached(this.scanNeed(owner, 'full')) && !mythic && !sub) {
       const name = this.creatureName(owner);
-      this.say(`Sonar image complete: ${name}`, 3, '#9fe8ff');
+      this.say(`Sonar image complete: ${name} - keep clicking to learn Echo Lock`, 3, '#9fe8ff');
     }
     if (n < M.minScans && !sub) return; // (a submarine always shows its level-1 blob)
     // mythical creatures can never be fully learned: their image stays vague and a bit wrong, however often you ping them
-    const f = sub ? CONFIG.subs.echoLevel : Math.min(mythic ? M.mythicMaxF : 1, n / M.scansForFull);
+    const f = sub ? CONFIG.subs.echoLevel : Math.min(mythic ? M.mythicMaxF : 1, n / M.scansForModel); // image accuracy: fast
     const err = Math.max(1 - f, mythic ? M.mythicMinError : 0); // submarines: always a level-1 echo
     const len = owner.length || 110 * owner.scale;
     this.sonar.models.push({
@@ -616,7 +645,7 @@ class Game {
       vx: owner.vx || 0, vy: owner.vy || 0, // the heading at the hit: the snapshot keeps gliding along it (dead reckoning)
       pose: owner.v3 ? { yaw: owner.v3.yaw, roll: owner.v3.roll, phase: owner.v3.phase, amp: owner.v3.amp } : null, // 3D pose at the hit
       // Fully scanned: the sonar also reveals the path it is committed to for the next second.
-      path: f >= 1 ? owner.predictPath(Math.min(owner.planT, CONFIG.creatures.reactionTime)) : null,
+      path: !mythic && !sub && n >= M.scansForPath ? owner.predictPath(Math.min(owner.planT, CONFIG.creatures.reactionTime)) : null,
     });
   }
 
@@ -632,7 +661,8 @@ class Game {
     }
     this.sonar.models.push({
       owner: k, kraken: true, shape: 'krakenBody', kind: 'inedible', f: this.krakenDone ? 1 : f,
-      x: k.x, y: k.y, angle: k.angle, scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
+      x: k.x, y: k.y, angle: k.angle, sx: k.sx, yaw: k.yaw, tilt: k.tiltEff, done: this.krakenDone, spreadY: k.spreadY(), scale: k.scale, animT: k.t, known: new Set(w.krakenKnown),
+      lash: k.strike && k.strike.phase !== 'wind' ? Object.fromEntries(Kraken.strikeArms().map(i => [i, { pts: k.armWorld[i].pts.map(p => p.slice()), half: k.armWorld[i].half.slice() }])) : null,
       t: revealT, life: CONFIG.sonar.echoLife * lifeMult,
     });
   }
@@ -647,13 +677,17 @@ class Game {
       if (e.code === 'Space') { this.input.beamHeld = true; e.preventDefault(); }
       if (e.code === 'KeyE') this.input.burstHeld = true;
       if (e.code === 'KeyM') this.sfx.toggleMute();
+      if (this.state === 'upgrades' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { // pick one of the three choices
+        const r = this.menuRects[+e.code.slice(5) - 1];
+        if (r && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
+      }
       if (e.code === 'KeyF') this.showChain = !this.showChain; // full food chain panel
       if (e.code === 'Enter' && this.state === 'title') this.state = 'playing';
       if (e.code === 'KeyR' && (this.state === 'dead' || this.state === 'won')) { this.reset(); this.state = 'playing'; }
       if (e.code === 'KeyC' && this.state === 'won') this.state = 'playing';
       if (e.code === 'KeyU' || e.code === 'Tab') {
         e.preventDefault();
-        if (this.state === 'playing') this.state = 'upgrades';
+        if (this.state === 'playing') this.openEvolve();
         else if (this.state === 'upgrades') this.state = 'playing';
       }
       if (e.code === 'KeyP' || e.code === 'Escape') {
@@ -682,6 +716,8 @@ class Game {
       if (this.state === 'upgrades') { this.clickMenu(e.clientX, e.clientY); return; }
       if (this.state === 'paused') { if (e.button === 0) this.clickSoundMenu(e.clientX, e.clientY); return; }
       if (this.state !== 'playing') return;
+      const er = this.evolveRect; // the EVOLVE button (only shown at the surface)
+      if (e.button === 0 && er && this.canEvolve() && e.clientX >= er.x && e.clientX <= er.x + er.w && e.clientY >= er.y && e.clientY <= er.y + er.h) { this.openEvolve(); return; }
       if (e.button === 0) this.input.beamHeld = true;
       if (e.button === 2) this.input.burstHeld = true;
     });
@@ -702,6 +738,7 @@ class Game {
       else if (r.action === 'mute') this.sfx.toggleMute();
       else if (r.action === 'continue') this.state = 'playing';
       else if (r.action === 'unstuck') this.unstuck();
+      else if (r.action === 'veil') veilTest(this);
       else if (r.stage) this.loadStage(r.stage);
       return;
     }
@@ -716,7 +753,7 @@ class Game {
     for (const r of this.menuRects) {
       if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
       if (r.close) { this.state = 'playing'; return; }
-      if (this.whale.buy(r.upgrade)) this.sfx.chomp();
+      if (r.upgrade && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; } // new choices after each pick (surface only)
       return;
     }
   }
@@ -725,7 +762,7 @@ class Game {
   updateCamera(dt, snap = false) {
     const w = this.whale, D = CONFIG.world.depth, sky = CONFIG.world.skyHeight;
     const k = snap ? 1 : Math.min(1, dt * 5);
-    const tz = 1 / (w.size ** CONFIG.growth.zoomExp);
+    const G = CONFIG.growth, tz = G.zoomStart / w.size ** (Math.log(G.zoomStart * G.maxSize / G.zoomEnd) / Math.log(G.maxSize)); // close in on the calf, out to zoomEnd/maxSize
     this.cam.z += (tz - this.cam.z) * (snap ? 1 : Math.min(1, dt * 1.5));
     const vw = this.cw / this.cam.z, vh = this.ch / this.cam.z;
     const tx = w.x - vw / 2 + w.vx * 0.4;
@@ -740,7 +777,9 @@ class Game {
       const sp = g.sp, reach = Math.max(1, sp.length / 60);
       g.t -= dt; g.flee -= dt;
       const wd = dist(g.x, g.y, w.x, w.y);
-      const inRange = w.alive && w.canHunt(sp) && wd < 200 + CONFIG.growth.preyNoticePerSize * w.size;
+      const ST0 = CONFIG.stealth, quiet = ST0.quietNotice + (1 - ST0.quietNotice) * w.stats.sonarLoudnessMult;
+      g.calmT = (g.calmT || 0) - dt; // skittish schools (tuna) calm down after a short run
+      const inRange = w.alive && w.canHunt(sp) && !(g.calmT > 0) && wd < (200 + CONFIG.growth.preyNoticePerSize * w.size) * quiet;
       if (inRange) {
         g.noticeT = (g.noticeT || 0) - dt;
         if (g.noticeT <= 0) { g.noticed = Math.random() < w.detectChance(); g.noticeT = CONFIG.stealth.rerollTime; }
@@ -751,6 +790,7 @@ class Game {
         g.wy = clamp(g.y + (g.y - w.y) / wd * 300, sp.depthMin + 20,
                      Math.max(sp.depthMin + 20, Math.min(sp.depthMax, this.world.floorAt(g.wx) - CONFIG.terrainAvoid.waypointClearance)));
         g.flee = 2; g.t = 4;
+        if (sp.skittish) { g.flee = sp.skittish.run; g.calmT = sp.skittish.run + sp.skittish.calm; }
       }
       // lively schools: cruise / mill (circle a spot) / rest (hang in the water)
       const L = CONFIG.fishLife;
@@ -783,95 +823,113 @@ class Game {
   }
 
   // Eating: the prey must touch the whale's mouth zone (a capsule along the jaw, CONFIG.mouth).
-  // Prey with hp (giant squid, fights) needs several bites.
+  // Small prey in your diet is gulped down whole. Anything bigger - or above your diet - is GRABBED and held while
+  // you bite it; it thrashes, can break loose and fights back (life.js: grabNeed / startGrab / updateGrab).
   updateEating() {
     const w = this.whale;
     if (!w.alive) return;
     const h = w.head;
     for (const p of this.prey) {
-      if (p.dead) continue;
+      if (p.dead || p.held || this.grab || p.regrabT > 0) continue; // your jaws hold one animal at a time
       const touching = w.canReach(p.x, p.y, p.radius) || pointInPoly(h.x, h.y, p.poly);
       if (!touching) continue;
-      const sp = p.sp;
-      // Struggle: anything above your diet can be fought. The higher the tier, the more bites and damage.
-      const struggle = w.struggleFor(sp);
-      if (sp.hp || struggle) {
-        if (p.maxHp === undefined) {
-          p.maxHp = (sp.hp || 0) + (struggle ? struggle.bites * CONFIG.whale.bite : 0);
-          p.hp = p.maxHp;
-          if (struggle) this.say(`You attack a ${sp.name} — a ${struggle.label}!`, 2.5, '#ffd166');
-        }
-        this.fight = { prey: p, t: 3, label: struggle ? struggle.label : 'fight' };
-        if (p.biteT > 0) continue;
-        p.hp -= w.stats.bite; p.biteT = 0.5;
-        if (p.hp > 0) this.localEcho(p); // the bite lights it up like a sonar hit
-        this.sfx.chomp(); this.popup(p.x, p.y - p.radius, `-${Math.round(w.stats.bite)}`, '#ffe9a0');
-        if (struggle) {
-          const hurt = struggle.damage * w.stats.maxHealth * w.stats.damageTaken;
-          w.damage(hurt, `Died fighting a ${sp.name.toLowerCase()}.`, this, true);
-          this.flash = Math.max(this.flash, 0.6); this.sfx.hurt();
-          this.popup(w.head.x, w.head.y - 40 * w.size, `-${Math.round(hurt)} health`, '#ffb0b0');
-        }
-        if (p.hp > 0 || !w.alive) continue;
+      const need = grabNeed(this, p);
+      // big animals and fights above your diet only start when YOU swim into them (an attacker bumping you is no bite)
+      const sp = Math.hypot(w.vx, w.vy), toward = ((p.x - w.x) * w.vx + (p.y - w.y) * w.vy) / ((dist(p.x, p.y, w.x, w.y) || 1) * (sp || 1));
+      const intent = sp > 20 && toward > 0.4;
+      if (need.mode === 'boot') { if (intent) bootOff(this, p, need); continue; } // far bigger than you: one bite, then it throws you off
+      if (need.struggle && need.mode === 'grab' && !intent) continue;
+      if (need.mode === 'grab') {
+        startGrab(this, p, need); this.grab.biteT = CONFIG.grab.biteInterval;
+        biteGrabbed(this, this.grab); // the first bite as you seize it
+        continue;
       }
-      p.dead = true; const { r, first, epGain, unlocked } = w.eat(sp); this.sfx.chomp();
-      this.gainAdapt(sp.hunter ? 'predator' : struggle ? 'fight' : 'meal');
-      this.spawnGore(p.x, p.y, p.radius, this.echoClass(p.solid), p.vx, p.vy);
-      this.quests.onEat(sp, !!struggle);
-      const scoreText = Math.max(1, Math.round(epGain));
-      if (first) {
-        this.popup(p.x, p.y, `FIRST ${sp.name.toUpperCase()}! +${scoreText} (x${CONFIG.growth.firstCatchBonus})`, '#ffd166');
-      } else {
-        this.popup(p.x, p.y, r < 0.3 ? `+${scoreText} · barely a snack` : `+${scoreText}`, r < 0.3 ? '#7f97a8' : '#9fe8ff');
+      if (need.struggle) { // you are 3x its size: eaten at once, but a higher tier still costs a little
+        const hurt = need.struggle.damage * w.stats.maxHealth * w.stats.damageTaken;
+        w.damage(hurt, `Died fighting a ${p.sp.name.toLowerCase()}.`, this, true);
       }
-      for (const nx of unlocked) {
-        const pts = CONFIG.points.perDietStep + (w.isSquid(nx) ? CONFIG.points.squidBonus : 0);
-        this.say(`Your diet grows: you can now hunt ${nx.name}! +${pts} upgrade point${pts > 1 ? 's' : ''}${w.isSquid(nx) ? ' (squid bonus!)' : ''}`, 5, '#ffd166');
-      }
-      if (sp.final) {
-        this.finalsBeaten.add(sp.id); if (!sp.cosmic) this.giantDefeated = true;
-        this.wonSpecies = sp; this.state = 'won';
-        this.saveBest();
-      }
+      this.finishPrey(p, !!need.struggle, need.strength); // gulped whole: quiet
     }
     this.prey = this.prey.filter(p => !p.dead);
     // human swimmers: edible, but every one raises your wanted level
     for (const s of this.swimmers) {
       if (s.dead || !w.canReach(s.x, s.y, s.radius)) continue;
       s.dead = true; this.sfx.chomp();
-      this.spawnGore(s.x, s.y, s.radius, 'edible'); this.gainAdapt('snack');
+      this.spawnGore(s.x, s.y, s.radius, 'old'); this.gainAdapt('snack');
       const SW = CONFIG.swimmers;
       w.energy = Math.min(w.stats.maxEnergy, w.energy + SW.energy); w.score += SW.score; w.eaten++;
       this.popup(s.x, s.y - 30, 'A HUMAN...', '#ffd166');
       this.raiseWanted();
     }
     this.swimmers = this.swimmers.filter(s => !s.dead);
+    // stonefish: edible, but venomous - eating one poisons you (CONFIG.poison)
+    for (const f of this.fauna) {
+      if (!f.def.venom || f.dead || f.hidden || !w.canReach(f.x, f.y, f.bodyRadius())) continue; // (hidden in kelp: out of reach)
+      const P = CONFIG.poison;
+      f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'old', 0, 0, true);
+      w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
+      w.poisonT = P.duration;
+      if (f.def.radioactive) { // radioactive fish: poison - and enough of them make you glow
+        const T = CONFIG.toxic; w.radEaten = (w.radEaten || 0) + 1; w.poisonReason = 'Killed by radiation poisoning.';
+        if (w.radEaten === T.glowAfter) this.say('Radioactive fish - you are POISONED... and you start to GLOW neon green.', 5, '#b8ff6a');
+        else this.say(`Radioactive fish - POISONED, and your glow grows (${w.radEaten} eaten)`, 3, '#c8f06a');
+      } else {
+        w.poisonReason = 'Killed by stonefish venom.';
+        this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
+      }
+      this.popup(f.x, f.y - 20, 'POISONED', '#c8f06a');
+    }
     // dead fish: anyone can eat them, any tier
     for (const c of this.carcasses) {
       if (c.dead) continue;
       if (!w.canReach(c.x, c.y, c.radius) && !pointInPoly(h.x, h.y, c.poly)) continue;
       c.dead = true; this.sfx.chomp();
-      this.spawnGore(c.x, c.y, c.radius * 0.7, 'edible'); this.gainAdapt('snack');
+      this.spawnGore(c.x, c.y, c.radius * 0.7, 'old'); this.gainAdapt('snack');
       w.scavenge(c.sp, Math.max(0.1, c.meat));
       this.popup(c.x, c.y - 20, `Scavenged a dead ${c.sp.name}`, '#bfe3c0');
     }
     this.carcasses = this.carcasses.filter(c => !c.dead);
-    // ruler of the Shallows: orcas are food
-    if (w.apex.has('shallows')) {
-      const OM = CONFIG.zones.orcaMeal;
-      for (const o of this.orcas) {
-        if (o.dead || !w.canReach(o.x, o.y, 30 * o.scale)) continue;
-        o.dead = true; this.sfx.chomp(); this.spawnGore(o.x, o.y, 40 * o.scale, 'edible', o.vx, o.vy);
-        w.energy = Math.min(w.stats.maxEnergy, w.energy + OM.energy); w.mass += OM.mass; w.score += OM.ep; w.eaten++;
-        const G = CONFIG.growth, ns = 1 + (G.maxSize - 1) * Math.sqrt(Math.min(1, w.mass / G.massForMax));
-        if (ns !== w.size) { w.size = ns; w.recomputeStats(); w.updatePoly(); }
-        this.popup(o.x, o.y - 40, 'An orca!', '#ffd166');
+  }
+
+  // The prey dies in your jaws. Pure predators (hunters) are killed but never eaten.
+  finishPrey(p, struggle, strength = 0) {
+    const w = this.whale, sp = p.sp, k = biteLoudness(strength); // easy prey: a soft gulp, no shake
+    p.dead = true; p.held = false; this.sfx.chomp(k);
+    { const key = this.speciesKey(p); w.scans[key] = (w.scans[key] || 0) + CONFIG.sonar.model.eatScans; } // you get to know what you eat
+    this.spawnGore(p.x, p.y, p.radius, this.echoClass(p.solid), p.vx, p.vy);
+    addShake(this, k);
+    if (sp.hunter) { // a predator: you tear it apart, but it is not food
+      this.gainAdapt('predator');
+      this.quests.onFightWon();
+      w.score += sp.ep;
+      this.popup(p.x, p.y, `You killed the ${sp.name} - it is no food.`, '#ffd166');
+      return;
+    }
+    const { r, first, epGain, unlocked } = w.eat(sp);
+    this.gainAdapt(struggle ? 'fight' : 'meal');
+    this.quests.onEat(sp, !!struggle);
+    const scoreText = Math.max(1, Math.round(epGain));
+    if (first) {
+      w.points += CONFIG.points.perNewSpecies; // every new species is worth an upgrade point
+      this.popup(p.x, p.y, `FIRST ${sp.name.toUpperCase()}! +${scoreText} (x${CONFIG.growth.firstCatchBonus}) · +${CONFIG.points.perNewSpecies} upgrade point`, '#ffd166');
+    } else {
+      this.popup(p.x, p.y, r < 0.3 ? `+${scoreText} · barely a snack` : `+${scoreText}`, r < 0.3 ? '#7f97a8' : '#9fe8ff');
+    }
+    for (const nx of unlocked) {
+      const pts = CONFIG.points.perDietStep + (w.isSquid(nx) ? CONFIG.points.squidBonus : 0);
+      this.say(`Your diet grows: you can now hunt ${nx.name}! +${pts} upgrade point${pts > 1 ? 's' : ''}${w.isSquid(nx) ? ' (squid bonus!)' : ''}`, 5, '#ffd166');
+    }
+    if (sp.final) {
+      this.finalsBeaten.add(sp.id); if (sp.id === 'giant') this.giantDefeated = true;
+      // a boss never comes back, so it can't be eaten 10 times: beating it opens the next species at once
+      const nx0 = CONFIG.species[CONFIG.species.indexOf(sp) + 1], nx = nx0 && !!nx0.neon === !!sp.neon ? nx0 : null; // (the chains don't run into each other)
+      if (nx && !w.diet.has(nx.id)) { w.diet.add(nx.id); w.points += CONFIG.points.perDietStep;
+        this.say(`You beat the ${sp.name}! Something glimmers in the abyss below: you can now hunt the ${nx.name}. +${CONFIG.points.perDietStep} upgrade point`, 7, '#ffd166');
+        this.popup(w.x, w.y - 120 * w.bodyScale(), `${sp.name.toUpperCase()} DEFEATED`, '#ffd166');
       }
-      if (this.orcas.some(o => o.dead)) {
-        for (const pod of this.pods) pod.members = pod.members.filter(o => !o.dead);
-        this.orcas = this.orcas.filter(o => !o.dead);
-        this.pods = this.pods.filter(pod => pod.members.length > 0);
-      }
+      this.saveBest();
+      if (!nx && sp.id === CONFIG.neon.unlockBy) veilUnlocked(this); // the Star Serpent opens the Veil (neon.js)
+      else if (!nx) { this.wonSpecies = sp; this.state = 'won'; } // only the neon chain's last boss ends the game
     }
   }
 
@@ -880,14 +938,15 @@ class Game {
     const C = CONFIG.subs, w = this.whale, D = this.despawnRadius();
     this.subs = this.subs.filter(s => dist(s.x, s.y, w.x, w.y) < D * 1.2);
     if (this.cosmic) { this.subs = []; return; }
-    const want = this.wanted > 0 ? Math.min(C.maxSubs, Math.ceil(this.wanted * C.perStar)) : (this.subs.length || Math.random() < C.spawnChance ? 1 : 0);
-    if (this.subs.length > want) { // calm again: the extra ones leave once out of sight
-      const far = this.subs.slice().sort((a, b) => dist(b.x, b.y, w.x, w.y) - dist(a.x, a.y, w.x, w.y))[0];
+    const own = () => this.subs.filter(s => !(s.helper > 0)); // (subs called by balloon divers don't count)
+    const want = this.wanted > 0 ? Math.min(C.maxSubs, Math.ceil(this.wanted * C.perStar)) : (own().length || Math.random() < C.spawnChance ? 1 : 0);
+    if (own().length > want) { // calm again: the extra ones leave once out of sight
+      const far = own().sort((a, b) => dist(b.x, b.y, w.x, w.y) - dist(a.x, a.y, w.x, w.y))[0];
       if (dist(far.x, far.y, w.x, w.y) > this.cw / (2 * this.cam.z) + 400) this.subs = this.subs.filter(s => s !== far);
     }
-    for (let tries = 0; this.subs.length < want && tries < 3; tries++) {
+    for (let tries = 0; own().length < want && tries < 3; tries++) {
       const q = this.randomWaterPoint(C.depthMin, C.depthMax, null, null, w, minD, 400);
-      if (q) this.subs.push(new Submarine(q.x, q.y));
+      if (q && dist(q.x, q.y, w.x, w.y) < D) this.subs.push(new Submarine(q.x, q.y)); // (not out where it would be culled at once)
     }
   }
 
@@ -923,8 +982,9 @@ class Game {
     this.breachCool = Math.max(0, (this.breachCool || 0) - dt);
     if (this.cosmic || !w.alive) return;
     if (lv > 0 && prevY > 0 && w.y <= 0 && w.vy < -B.minExitSpeed && this.breachCool <= 0) {
-      w.vy -= B.boost * (1 + (lv - 1) * B.boostPerLevel) * Math.sqrt(w.size);
-      this.breachCool = B.cooldown;
+      const hM = B.heightM[Math.min(B.heightM.length, Math.round(lv)) - 1], h = hM / CONFIG.bodyMetersPerUnit * w.bodyScale() / CONFIG.growth.bodyEnd;
+      w.vy = Math.min(w.vy, -Math.sqrt(2 * CONFIG.whale.airGravity * h)); // a leap of a set height (not stacked on your speed)
+      this.breachCool = B.cooldown; w.breachAir = true; // breathes in harder while airborne (breach.airBonus)
       this.splash(w.x, w.size, 50);
     }
     for (const sh of this.ships) {
@@ -957,71 +1017,13 @@ class Game {
     }
   }
 
-  // ------------------------------------------------------------ paint sense (the cosmic realm's sonar)
-  throwPaint(type, x, y, aim) {
-    const P = CONFIG.paint, S = CONFIG.sonar, w = this.whale, s = w.stats;
-    if (this.sonar.cool[type] > 0) return;
-    this.sonar.cool[type] = this.sonar.maxCool[type] = S[type].cooldown * s.sonarCooldownMult;
-    this.sfx.click(type === 'beam');
-    const n = type === 'beam' ? P.beamSeeds : P.burstSeeds, sp = P.speed * w.size;
-    const fan = P.beamFan * s.sonarConeMult, hit = new Set(); // one shared set: each creature counts once per throw
-    for (let i = 0; i < n; i++) {
-      // beam: a wide band of nearly parallel stripes; burst: a ring around you, flowing outwards
-      const f = i / (n - 1) - 0.5, a = type === 'beam' ? aim + f * fan : i / n * TAU;
-      const off = type === 'beam' ? f * P.beamWidth * w.size : P.burstRing * w.size;
-      const sx = type === 'beam' ? x - Math.sin(aim) * off : x + Math.cos(a) * off;
-      const sy = type === 'beam' ? y + Math.cos(aim) * off : y + Math.sin(a) * off;
-      this.paint.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, pts: [[sx, sy, Math.floor(i / 2) % 2]],
-        t0: this.time, flowing: true, seed: i * 1.7, paint: Math.floor(i / 2) % 2, hit });
-    }
-  }
-
-  updatePaint(dt) {
-    const P = CONFIG.paint, w = this.whale, z = w.size, step = P.step * z, sp = P.speed * z;
-    if (!this.paint.some(l => l.flowing)) { this.paint = this.paint.filter(l => this.time - l.t0 < P.flowTime + P.fadeTime); return; }
-    const reach = sp * P.flowTime + 400 * z; // only creatures the paint can reach
-    const near = this.prey.filter(p => Math.abs(p.x - w.x) < reach && Math.abs(p.y - w.y) < reach);
-    for (const l of this.paint) {
-      if (!l.flowing) continue;
-      const age = this.time - l.t0;
-      if (age > P.flowTime) { l.flowing = false; continue; }
-      // organic wobble + a slow drip downwards, like paint running down a wall
-      const wob = Math.sin(this.time * 3 + l.seed) * P.wobble * dt;
-      const c = Math.cos(wob), s = Math.sin(wob);
-      [l.vx, l.vy] = [l.vx * c - l.vy * s, l.vx * s + l.vy * c + P.drip * z * dt];
-      let colour = l.paint;
-      for (const p of near) { // flow around every creature: it leaves a bubble in the paint
-        const R = p.radius * P.bubble + P.bubbleMin * z, dx = l.x - p.x, dy = l.y - p.y, r = Math.hypot(dx, dy);
-        if (r > R * 2 || r < 1e-3) continue;
-        const nx = dx / r, ny = dy / r, vn = l.vx * nx + l.vy * ny;
-        if (vn < 0) { const k = clamp((2 * R - r) / R, 0, 1); l.vx -= nx * vn * k; l.vy -= ny * vn * k; }
-        if (r < R) { l.x = p.x + nx * R; l.y = p.y + ny * R; }
-        if (r < R * 1.3) {
-          colour = this.echoClass(p.solid) === 'edible' ? 2 : 3;
-          if (!l.hit.has(p)) { l.hit.add(p); this.paintScan(p); }
-        }
-      }
-      const v = Math.hypot(l.vx, l.vy) || 1; l.vx *= sp / v; l.vy *= sp / v; // paint keeps its pace
-      l.x += l.vx * dt; l.y += l.vy * dt;
-      if (this.world.blocked(l.x, l.y)) { l.flowing = false; continue; } // stops on rock
-      const last = l.pts[l.pts.length - 1];
-      if (Math.hypot(l.x - last[0], l.y - last[1]) >= step) l.pts.push([l.x, l.y, colour]);
-    }
-    this.paint = this.paint.filter(l => this.time - l.t0 < P.flowTime + P.fadeTime);
-  }
-
-  // Paint brushing a creature counts as one scan of its species (quests, scan %), at most once per creature per throw.
-  paintScan(p) {
-    const key = this.speciesKey(p);
-    this.whale.scans[key] = Math.min(CONFIG.sonar.model.scansForFull, (this.whale.scans[key] || 0) + 1);
-  }
-
   // ------------------------------------------------------------ gore
   // A kill at (x, y): `radius` = the prey's body radius, `kind` = its echo colour class (edible / inedible).
-  spawnGore(x, y, radius, kind, vx = 0, vy = 0) {
+  // small: a bite wound (one or two smaller blobs instead of a kill's cloud)
+  spawnGore(x, y, radius, kind, vx = 0, vy = 0, small = false) {
     // A kill leaves a few soft blobs of blood (each a cluster of overlapping lobes) that spread, drift and sink.
-    const G = CONFIG.gore, r = Math.max(G.minRadius * this.whale.size, radius);
-    const n = randInt(G.blobs[0], G.blobs[1]);
+    const G = CONFIG.gore, r = Math.max(G.minRadius * this.whale.size * (small ? 0.5 : 1), radius);
+    const n = small ? randInt(1, 2) : randInt(G.blobs[0], G.blobs[1]);
     for (let i = 0; i < n; i++) {
       const a = rand(0, TAU), d = i === 0 ? 0 : r * rand(0.4, 0.9), lobes = [];
       for (let k = 0, m = randInt(3, 5); k < m; k++) lobes.push({ ox: rand(-0.5, 0.5), oy: rand(-0.4, 0.4), s: rand(0.5, 1), ph: rand(0, TAU) });
@@ -1029,6 +1031,13 @@ class Game {
         vy: vy * 0.3 + Math.sin(a) * G.spread * rand(0.3, 1), r: r * (i === 0 ? 1 : rand(0.45, 0.8)), age: rand(-0.15, 0) * i,
         life: G.blobLife * rand(0.8, 1.2), lobes, kind });
     }
+  }
+
+  // A squid's ink: one big dark cloud. It echoes on sonar in the squid's colour - a decoy.
+  spawnInk(x, y, r, kind, vx = 0, vy = 0) {
+    const lobes = [];
+    for (let k = 0; k < 6; k++) lobes.push({ ox: rand(-0.6, 0.6), oy: rand(-0.5, 0.5), s: rand(0.5, 1), ph: rand(0, TAU) });
+    this.gore.blobs.push({ x, y, vx: vx * 0.15, vy: vy * 0.15, r, age: 0, life: CONFIG.gore.blobLife * 1.6, lobes, kind, ink: true });
   }
 
   updateGore(dt) {
@@ -1069,17 +1078,26 @@ class Game {
   }
 
   update(dt) {
+    const w = this.whale, B = CONFIG.breach; // breach slow motion: the world slows while you are in the air after a leap
+    const slowTarget = w.breachAir && w.y < 0 && w.alive ? B.slowMo : 1;
+    this.timeScale = (this.timeScale || 1) + (slowTarget - (this.timeScale || 1)) * Math.min(1, dt * B.slowEase);
+    dt *= this.timeScale;
     this.time += dt;
-    const w = this.whale;
     const sizeBefore = w.size;
     const prevY = w.y;
+    // prey whose flee speed follows yours (swordfish: always a bit quicker than you, whatever you do - ambush it)
+    const yourSpeed = Math.max(w.stats.maxSpeed, Math.hypot(w.vx || 0, w.vy || 0));
+    for (const sp of CONFIG.species) if (sp.fleeVsYou) sp.fleeSpeed = yourSpeed * sp.fleeVsYou;
+    this.updateEchoHunter();
     w.update(dt, this, this.input);
+    updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);
-    if (this.input.beamHeld) this.fireSonar('beam');
+    if (this.input.beamHeld && !this.grab) this.fireSonar('beam'); // with prey in your jaws, Space / click is a power bite
+    checkMythicBite(this, dt);
     if (this.input.burstHeld) this.fireSonar('burst');
 
     this.updateGroups(dt);
-    for (const p of this.prey) p.update(dt, this);
+    for (const p of this.prey) if (!p.held) p.update(dt, this);
     this.updateEating();
     this.quests.update(dt);
     for (const [o, L] of this.locks) if (o.dead || this.time > L.until) {
@@ -1093,6 +1111,8 @@ class Game {
     for (const o of this.orcas) o.update(dt, this);
     if (this.kraken) this.kraken.update(dt, this);
     for (const f of this.fauna) f.update(dt, this);
+    if (this.fauna.some(f => f.dead)) this.fauna = this.fauna.filter(f => !f.dead); // eaten by an anglerfish
+    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt); updateDeepSun(this, dt); updateGobble(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);
@@ -1112,7 +1132,12 @@ class Game {
     this.updateMealDirector(dt);
     this.updateHumans(dt);
 
-    for (const p of this.particles) { p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    // Momentum: a stream of small bubbles behind the tail while you are going fast
+    if (w.momentumK > 0.3 && w.y > 10 && Math.random() < dt * 25 * w.momentumK) {
+      const [tl] = transformShape([[-80, rand(-6, 6)]], w.x, w.y, w.angle, w.bodyScale());
+      this.particles.push({ x: tl[0], y: tl[1], vx: -w.vx * 0.1 + rand(-10, 10), vy: rand(-25, -10), life: rand(0.8, 1.6), max: 1.6, size: rand(1, 2.6) * w.bodyScale(), bubble: true });
+    }
+    for (const p of this.particles) { if (p.bubble) { p.vy -= 10 * dt; p.vx *= Math.exp(-2 * dt); } else p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     this.particles = this.particles.filter(p => p.life > 0);
     for (const p of this.popups) { p.y -= 30 * w.size * dt; p.life -= dt; }
     this.popups = this.popups.filter(p => p.life > 0);
@@ -1120,14 +1145,19 @@ class Game {
     if (this.fight) { this.fight.t -= dt; if (this.fight.t <= 0 || this.fight.prey.dead) this.fight = null; }
 
     this.flash = Math.max(0, this.flash - dt * CONFIG.damageFx.decay);
+    this.shake = Math.max(0, (this.shake || 0) - dt * CONFIG.grab.shakeDecay);
     this.updateGore(dt);
+    updateEnemyPings(this, dt);
+    updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
+    updateWarships(this, dt);
+    updateVeil(this, dt); // the barrier at the bottom and the White beyond it (neon.js)
+    updateDeepCall(this, dt); // at your dive limit: a call and clicks from far below // warships after you once you attacked a balloon
+    updateKelp(this, dt); // kelp strands that swallow sonar
     this.updateDay(dt);
     this.soakZone(dt);
     // whatever died takes its echoes and holograms with it, instantly
     if (this.sonar.echoes.some(e => e.owner && e.owner.dead)) this.sonar.echoes = this.sonar.echoes.filter(e => !e.owner || !e.owner.dead);
     if (this.sonar.models.some(m => m.owner && m.owner.dead)) this.sonar.models = this.sonar.models.filter(m => !m.owner || !m.owner.dead);
-    this.updateAscension(dt);
-    this.updatePaint(dt);
     this.updateCamera(dt);
 
     if (!w.alive && CONFIG.debug.noDeath) this.respawnAtSurface();
@@ -1138,22 +1168,31 @@ class Game {
   // Prototype "saves": stage 1 = new game ... stage 5 = everything up to the giant squid. One fraction f
   // (CONFIG.debug.stages) drives size, diet, eaten counts, upgrade levels, species scans and kraken scan.
   applyStage(stage) {
-    const w = this.whale, f = CONFIG.debug.stages[stage - 1], G = CONFIG.growth, list = CONFIG.species.filter(s => !s.cosmic);
+    const w = this.whale, f = CONFIG.debug.stages[stage - 1], G = CONFIG.growth, list = CONFIG.species.slice(0, CONFIG.species.findIndex(s => s.id === 'giant') + 1); // (the glimmer chain after the giant squid is not part of the saves)
     w.size = 1 + (G.maxSize - 1) * f;
     w.mass = G.massForMax * f * f; // inverse of size = 1 + (max-1) * sqrt(mass / massForMax)
-    const top = Math.round(f * (list.length - 2)); // never past the oarfish: the giant squid stays the boss fight
+    const top = Math.max(CONFIG.diet.start.length - 1, Math.round(f * (list.length - 2))); // never past the oarfish: the giant squid stays the boss fight
     w.diet = new Set(list.slice(0, top + 1).map(s => s.id));
     w.eaten = 0;
     list.forEach((sp, i) => {
       if (i < top) { w.eatenBy[sp.id] = CONFIG.diet.unlockAfter; w.eaten += CONFIG.diet.unlockAfter; }
-      w.scans[sp.id] = Math.round(f * CONFIG.sonar.model.scansForFull);
+      w.scans[sp.id] = Math.round(f * CONFIG.sonar.model.scansForLock);
     });
-    w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForFull);
+    w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForLock);
     // f of ALL upgrade levels, dealt out one level at a time across the upgrades (so 60% and 80% differ)
-    const U = CONFIG.upgrades;
+    const U = CONFIG.upgrades.filter(u => !u.mystery); // (saves never include the Sentient mystery upgrades)
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));
     for (const u of U) w.levels[u.id] = 0;
-    while (left > 0) for (const u of U) if (left > 0 && w.levels[u.id] < u.max) { w.levels[u.id]++; left--; }
+    w.bonusLevels = {};
+    for (let guard = 0; left > 0 && guard < 50; guard++) for (const u of U) { // bought levels first, then the quest-only ones
+      if (left <= 0) break;
+      if (w.levels[u.id] < w.buyMax(u)) { w.levels[u.id]++; left--; }
+      else if ((w.bonusLevels[u.id] || 0) < w.questMax(u) && w.levels[u.id] + (w.bonusLevels[u.id] || 0) < u.max) { w.bonusLevels[u.id] = (w.bonusLevels[u.id] || 0) + 1; left--; }
+    }
+    for (const u of U) if (u.requires) { // a nested skill never has more levels than its main skill
+      while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
+    }
+    for (const u of U) if (u.requiresFull) w.levels[u.id] = Math.min(w.levels[u.id], w.upgradeCap(u)); // Echo Lock needs Focus + Memory maxed
     w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * CONFIG.diet.unlockAfter, 0);
     // kraken: reveal a matching share of its scan cells (complete at stage 5)
     const K = CONFIG.kraken, keys = [];
@@ -1193,7 +1232,7 @@ class Game {
         const x = w.x + rand(-d, d), y = w.y + rand(-d, d) * 0.6;
         if (!fits(x, y)) continue;
         w.x = x; w.y = y; w.vx = 0; w.vy = 0; w.invuln = CONFIG.debug.unstuckInvuln;
-        w.updatePoly(); this.fight = null; this.updateCamera(0, true);
+        w.updatePoly(); releaseGrab(this); this.fight = null; this.updateCamera(0, true);
         this.state = 'playing'; this.say('Unstuck: moved to open water.', 3, '#ffd166');
         return true;
       }
@@ -1210,7 +1249,7 @@ class Game {
     w.alive = true; w.health = s.maxHealth; w.oxygen = s.maxOxygen; w.energy = Math.max(w.energy, s.maxEnergy * 0.7);
     w.y = s.breathDepth * 0.5; w.vx = 0; w.vy = 0;
     w.invuln = CONFIG.debug.respawnInvuln; w.lastDamage = '';
-    this.fight = null;
+    releaseGrab(this); this.fight = null;
     this.updateCamera(0, true);
   }
 

@@ -71,7 +71,17 @@ class Sfx {
     const f = kind === 'prey' ? 4200 : kind === 'predator' ? 1200 : 2400;
     this.noise(0.02, 0.002, f, 3, 0.15 + 0.5 * strength, delay, 'bandpass', 'sonar');
   }
-  chomp() { this.tone(220, 80, 0.15, 0.35, 'triangle'); }
+  // A big whale's tail beat: a deep, soft whoomp you feel more than hear (k 0..1).
+  enemyPing(k = 1) { if (k <= 0) return; this.noise(0.05, 0.004, 900, 2.2, 0.8 * k, 0, 'bandpass', 'danger'); this.tone(420, 260, 0.18, 0.05 * k, 'sine', 0.02, 'danger', 0.01); } // the Goblin Shark's answering ping
+  whaleCall(callTime = 2.4, clicks = 6, gap = 0.22) { // far below you: a long low moan, then a train of clicks
+    this.tone(95, 62, callTime, 0.07, 'sine', 0, 'effects', 0.6);
+    this.tone(190, 128, callTime * 0.85, 0.025, 'triangle', 0.15, 'effects', 0.6);
+    this.tone(70, 88, callTime * 0.6, 0.03, 'sine', callTime * 0.45, 'effects', 0.3);
+    for (let i = 0; i < clicks; i++) this.noise(0.025, 0.004, 1400, 1.8, 0.35, callTime + i * gap, 'bandpass', 'sonar');
+  }
+  beat(k = 1) { this.tone(70, 38, 0.32, 0.12 * k, 'sine', 0, 'effects', 0.04); }
+  // k: how big the bite is (0 = a soft little gulp of easy prey, 1 = a full chomp)
+  chomp(k = 1) { k = clamp(k, 0, 1); this.tone(lerp(320, 220, k), 80, lerp(0.08, 0.15, k), lerp(0.08, 0.35, k), 'triangle'); }
   // Taking damage: a soft, muffled underwater bump (sine + low rumble), not a harsh buzz.
   hurt() {
     this.tone(130, 62, 0.32, 0.22, 'sine', 0, 'danger', 0.015);

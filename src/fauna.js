@@ -16,13 +16,16 @@ Object.assign(SHAPES, {
           [-50, 6], [-12, 6], [-10, 12], [-6, 18], [0, 24], [14, 22], [26, 14]],
   angler: [[50, 6], [40, -10], [20, -22], [-5, -24], [-25, -16], [-35, -6], [-50, -16], [-46, 2], [-50, 18], [-35, 10],
            [-10, 18], [20, 20], [40, 16], [48, 12]],
+  sunfish: [[50, 0], [44, -16], [30, -30], [-8, -34], [-22, -75], [-32, -32], [-44, -14], [-46, 0], [-44, 14], [-32, 32], [-22, 75],
+            [-8, 34], [30, 30], [44, 16]],
   crab: [[40, 0], [50, -10], [42, -14], [30, -6], [20, -14], [-20, -14], [-30, -6], [-42, -14], [-50, -10], [-40, 0],
          [-30, 8], [-36, 14], [-20, 8], [20, 8], [36, 14], [30, 8]],
   // mythical creatures (and the Star Serpent): long and thin, frilled, horned
   serpent: [[50, 0], [46, -5], [38, -6], [30, -3], [20, -5], [10, -3], [0, -5], [-10, -3], [-20, -5], [-30, -3], [-40, -4],
             [-50, -8], [-46, 0], [-50, 4], [-40, 3], [-30, 3], [-20, 4], [-10, 3], [0, 4], [10, 3], [20, 4], [30, 3], [38, 5], [46, 4]],
-  leviathan: [[50, 2], [44, -10], [34, -14], [30, -22], [24, -15], [10, -18], [4, -28], [-4, -18], [-20, -16], [-24, -24],
-              [-30, -14], [-42, -8], [-50, -18], [-46, 0], [-50, 16], [-40, 6], [-20, 12], [0, 14], [20, 13], [38, 9]],
+  leviathan: [[48, -4], [44, -10], [34, -14], [30, -22], [24, -15], [10, -18], [4, -28], [-4, -18], [-20, -16], [-24, -24],
+              [-30, -14], [-42, -8], [-50, -18], [-46, 0], [-50, 16], [-40, 6], [-20, 12], [0, 14], [18, 16], [48, 24], [58, 24],
+              [62, 20], [42, 8]], // the dropped jaw: mouth corner at [42, 8]
   dragon: [[50, 2], [42, -6], [30, -8], [22, -14], [12, -10], [-10, -9], [-18, -18], [-24, -8], [-40, -5], [-50, -14],
            [-46, 0], [-50, 10], [-38, 4], [-10, 8], [0, 16], [8, 8], [30, 7], [44, 5]],
   swimmer: [[50, 0], [46, -5], [40, -6], [36, -3], [30, -3], [10, -4], [-20, -3], [-50, -2], [-50, 2], [-20, 4],
@@ -42,17 +45,10 @@ class Fauna extends Creature {
 
   update(dt, game) {
     const d = this.def, w = game.whale, t = game.time;
-    if (this.orbit) { // the gathering at the trench floor: circle the whale on a ring, facing along it
-      const o = this.orbit, A = CONFIG.ascension, k = game.ascend ? clamp(game.ascend.t / A.gatherTime, 0, 1) : 0;
-      o.a += A.ringSpeed * o.dir * dt; o.r = lerp(o.r0, o.r0 * A.ringTighten, k * k); // the ring closes in slowly
-      const tx = w.x + Math.cos(o.a) * o.r, ty = w.y + Math.sin(o.a) * o.r * 0.6;
-      const d = dist(this.x, this.y, tx, ty), step = Math.min(d, A.arriveSpeed * w.size * dt);
-      if (d > 1) { this.x += (tx - this.x) / d * step; this.y += (ty - this.y) / d * step; }
-      // swim toward the ring while arriving, then face along it
-      this.angle = d > o.r0 * 0.25 ? Math.atan2(ty - this.y, tx - this.x) : o.a + o.dir * Math.PI / 2;
-      this.updatePoly();
-      return;
-    }
+    if (d.reef) { reefFishUpdate(this, dt, game); return; } // coral reef fish (life.js)
+    if (d.radioactive && this.site) { radFishUpdate(this, dt, game); return; } // radioactive fish around a dump site
+    if (d.lure && anglerUpdate(this, dt, game)) return;     // anglerfish: luring / striking (life.js)
+    if (d.venom && !d.radioactive && stonefishHide(this, dt, game)) return; // stonefish slip into kelp to hide
     if (d.bottom) { // crawl along the seabed, stop and go
       this.pauseT -= dt;
       if (this.pauseT <= 0) { this.pauseT = rand(1, 4); if (Math.random() < 0.3) this.dir *= -1; this.crawl = Math.random() < 0.6; }
@@ -69,8 +65,12 @@ class Fauna extends Creature {
       return;
     }
     const dd = dist(this.x, this.y, w.x, w.y);
+    if (d.breathes && this.breathe(dt, game)) return; // whales: up for air now and then
+    if (d.basks && this.bask(dt, game)) return;       // sunfish: lying on its side near the surface
     if (d.shy && w.alive && dd < 200 + 160 * w.size) {
       this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), d.speed * 1.8, dt, 3);
+    } else if (this.luredBy && followLure(this, dt, d.speed * 1.5)) {
+      // drawn toward an anglerfish's light
     } else if (this.leader && !this.leader.dead) {
       this.steer(this.leader.x + this.ox, this.leader.y + this.oy, d.speed * 1.3, dt, 2);
     } else {
@@ -83,13 +83,63 @@ class Fauna extends Creature {
       }
       this.steer(this.wx, this.wy + (d.drift ? Math.sin(t * 0.8 + this.phase) * 30 : 0), d.speed, dt, d.drift ? 0.6 : 1.2);
     }
+    if ((this.shapeName === 'squid' || this.shapeName === 'octopus') && !d.drift) jetPulse(this, dt, CONFIG.moves.jet); // squids/octopuses: bursts
     if (this.y < d.depthMin) this.vy += 30 * dt;
     if (this.y > d.depthMax) this.vy -= 30 * dt;
     this.avoidTerrain(dt, game, clamp(100 + this.length * 0.3, 100, 400));
     this.integrate(dt, game, this.bodyRadius());
+    if (!d.breathes && !d.basks) this.keepDepth(d.depthMin, d.depthMax); // (breathing whales and basking sunfish come up on purpose)
     if (d.drift) { this.angle = -Math.PI / 2 + Math.sin(t * 1.3 + this.phase) * 0.15; this.updatePoly(); } // jellies: bell up
   }
 }
+
+// Air-breathing giants (def.breathes): when their air runs out they swim to the surface, blow a few times and dive.
+Fauna.prototype.breathe = function (dt, game) {
+  const d = this.def;
+  if (this.air === undefined) this.air = rand(d.breathes[0], d.breathes[1]) * Math.random();
+  this.air -= dt;
+  if (this.diveY && this.air > 0 && !this.atAir) { // after the blows: a long, steep dive into the deep
+    if (this.y < this.diveY - 30 && this.y < game.world.floorAt(this.x) - 150) {
+      this.steer(this.x + Math.cos(this.angle) * 160, this.diveY, d.speed * 1.15, dt, 0.7);
+      this.avoidTerrain(dt, game, 120); this.integrate(dt, game, this.bodyRadius());
+      return true;
+    }
+    this.diveY = 0; this.wt = 0;
+  }
+  if (this.air > 0 && !this.atAir) return false;
+  if (this.y > 25) { // swimming up
+    this.steer(this.x + Math.cos(this.angle) * 400, 10, d.speed * 1.2, dt, 0.8);
+    this.avoidTerrain(dt, game, 120); this.integrate(dt, game, this.bodyRadius());
+    return true;
+  }
+  if (!this.atAir) { this.atAir = rand(5, 9); this.blowT = 0; }
+  this.atAir -= dt; this.blowT -= dt;
+  this.steer(this.x + Math.cos(this.angle) * 300, 14, d.speed * 0.5, dt, 1); // cruise along the surface
+  this.integrate(dt, game, this.bodyRadius());
+  if (this.blowT <= 0) { // the blow: a column of spray
+    this.blowT = rand(2, 3.5);
+    const [b] = transformShape([[34, -10]], this.x, this.y, this.angle, this.scale);
+    for (let i = 0; i < 30; i++) game.particles.push({ x: b[0], y: Math.min(b[1], 0), vx: rand(-40, 40), vy: rand(-320, -160),
+      life: rand(0.7, 1.4), max: 1.4, size: rand(2, 4.5) });
+  }
+  if (this.atAir <= 0) { // dive again - deep down this time
+    this.atAir = 0; this.air = rand(d.breathes[0], d.breathes[1]); this.wt = 0;
+    this.diveY = Math.min(d.depthMax, game.world.floorAt(this.x) - 200) * rand(0.6, 0.95);
+  }
+  return this.atAir > 0;
+};
+
+// The sunfish basks: it rises near the surface and lies on its side for a while, barely moving.
+Fauna.prototype.bask = function (dt, game) {
+  const d = this.def;
+  this.baskT = (this.baskT || 0) - dt;
+  if (this.baskT <= -rand(20, 40) && Math.random() < d.basks * dt) this.baskT = rand(15, 30); // start basking
+  if (this.baskT <= 0) { if (this.v3) this.v3.roll = lerp(this.v3.roll, 0, Math.min(1, dt)); return false; }
+  this.steer(this.x + Math.cos(this.angle) * 40, d.depthMin + 10, d.speed * 0.6, dt, 0.5);
+  this.integrate(dt, game, this.bodyRadius());
+  if (this.v3) this.v3.roll = lerp(this.v3.roll, 1.3, Math.min(1, dt * 0.5)); // tipped over on its side
+  return true;
+};
 
 // ---------------------------------------------------------------- dead fish
 // A carcass of a food-chain species: belly up, slowly sinking, then lying on the seabed until eaten or rotted.
@@ -186,12 +236,13 @@ function buildDecor(world, x0, cw, rng) {
                 glassponge: 60 + rng() * 60, whalefall: 120 }[type] * (type === 'kelp' ? Math.min(1, (y - 25) / 480) : 1);
     if (type !== 'seastar' && type !== 'cucumber' && h > y - 30) continue; // never poke out of the water
     const d = { type, x, y, h, seed: rng() * 1000, w: h * (type === 'kelp' ? 0.08 : type === 'whalefall' ? 4 : 0.6) };
-    // simple polygon so sonar can pick it up (tiny things are skipped)
-    if (!['seastar', 'cucumber', 'anemone'].includes(type)) {
-      d.solid = makeSolid('terrain', [[x - d.w, y], [x - d.w * 0.4, y - h], [x + d.w * 0.4, y - h], [x + d.w, y]]);
-    }
+    // a detailed outline so sonar draws its branches, blades and ribs (life.js; tiny things are skipped)
+    d.solids = ['seastar', 'cucumber'].includes(type) ? [] : decorSolids(d, rng);
     out.push(d);
   }
+  buildShallowLife(world, x0, cw, rng, out); // coral reefs (with reef fish) and seagrass meadows
+  buildToxicZone(world, x0, cw, rng, out);   // rare radioactive dump sites (barrels leaking glowing liquid)
+  buildMines(world, x0, cw, rng, out);       // rare sea minefields
   return out;
 }
 
@@ -208,7 +259,19 @@ function drawDecor(ctx, list, x0, x1, t) {
         for (let k = 2; k <= 9; k += 2) { const lx = x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5, ly = y - h * k / 10;
           ctx.beginPath(); ctx.ellipse(lx + 10, ly, 12, 4, 0.5, 0, TAU); ctx.fill(); }
         break; }
-      case 'reef': case 'lophelia': case 'seafan': {
+      case 'coral': drawCoral(ctx, d, t); break;
+      case 'barrel': drawBarrel(ctx, d); break;
+      case 'mine': drawMine(ctx, d, t); break;
+      case 'seagrass': drawSeagrass(ctx, d, t); break;
+      case 'reef': case 'lophelia': {
+        const col = d.type === 'lophelia' ? '#d8d2c4' : ['#e08a6a', '#d0a040', '#a070c0'][Math.floor(d.seed) % 3];
+        ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineCap = 'round';
+        for (const b of d.branches) {
+          ctx.lineWidth = 3; ctx.beginPath(); b.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
+          const e = b[b.length - 1]; ctx.beginPath(); ctx.arc(e[0], e[1], 2.6, 0, TAU); ctx.fill();
+        }
+        break; }
+      case 'seafan': {
         const col = d.type === 'lophelia' ? '#d8d2c4' : d.type === 'seafan' ? '#c07ab0' : ['#e08a6a', '#d0a040', '#a070c0'][Math.floor(seed) % 3];
         ctx.strokeStyle = col; ctx.lineWidth = d.type === 'seafan' ? 1.5 : 3;
         const branches = d.type === 'seafan' ? 9 : 6;
@@ -267,7 +330,7 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
   for (const f of game.fauna) {
     const G = f.def.glow;
     if (!G || f.x < x0 - 200 || f.x > x1 + 200 || f.y < y0 - 200 || f.y > y1 + 200) continue;
-    const dark = Math.max(1 - lightAt(f.y), f.orbit ? 1 : 0);
+    const dark = 1 - lightAt(f.y);
     if (dark < 0.5) continue;
     const pulse = 0.55 + 0.45 * Math.sin(t * (G.speed || 2) + f.phase);
     const pts = CONFIG.models3d.enabled ? project3d(f, G.pts, t) : transformShape(G.pts, f.x, f.y, f.angle, f.scale);
@@ -278,15 +341,18 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
       glowDot(ctx, p[0], p[1], Math.max(r * 0.2, 2.5 * px), [230, 250, 255], pulse * dark);
     }
   }
-  for (const p of game.prey) { // glowing food-chain species (the cosmic ones; hidden by the paint sense)
+  const GL = CONFIG.glimmerGlow;
+  for (const p of game.prey) { // glowing food-chain species (the abyss glimmer chain after the giant squid)
     const G = p.sp.glow;
-    if (game.cosmic && !CONFIG.paint.showFish) break;
+    if (!G) continue;
+    if (p.glowRoll === undefined) p.glowRoll = Math.random();
+    if (p.glowRoll > (G.share ?? GL.share)) continue; // only some of them glow, so the abyss isn't cluttered
     if (!G || p.x < x0 - 300 || p.x > x1 + 300 || p.y < y0 - 300 || p.y > y1 + 300) continue;
     const pulse = 0.6 + 0.4 * Math.sin(t * (G.speed || 2) + p.x * 0.01);
     const r = Math.max(G.r * Math.max(0.6, p.scale) * 2.5, 12 * px);
     for (const q of (CONFIG.models3d.enabled ? project3d(p, G.pts, t) : transformShape(G.pts, p.x, p.y, p.angle, p.scale))) {
-      glowDot(ctx, q[0], q[1], r, G.c, pulse * 0.6);
-      glowDot(ctx, q[0], q[1], Math.max(r * 0.2, 2.5 * px), [240, 250, 255], pulse * 0.9);
+      glowDot(ctx, q[0], q[1], r, G.c, pulse * 0.6 * GL.alpha);
+      glowDot(ctx, q[0], q[1], Math.max(r * 0.2, 2.5 * px), [240, 250, 255], pulse * 0.9 * GL.alpha);
     }
   }
   for (const d of game.world.decor) {
@@ -300,7 +366,7 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
 
 function drawFaunaBodies(ctx, game, inView) {
   for (const f of game.fauna) {
-    if (!inView(f.solid, 40)) continue;
+    if (f.def.reef || !inView(f.solid, 40)) continue; // reef fish are drawn behind the coral (drawReefFish)
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, f, game.time, { color: f.def.color, alpha: f.def.drift ? 0.6 : 1 })) continue;
     ctx.fillStyle = f.def.color; ctx.globalAlpha = f.def.drift ? 0.6 : 1;
     tracePoly(ctx, f.poly); ctx.fill(); ctx.globalAlpha = 1;

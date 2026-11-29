@@ -22,12 +22,12 @@ class Quests {
     return s < Q.midSize ? Q.active.early : s < Q.lateSize ? Q.active.mid : Q.active.late;
   }
 
-  tierOf(sp) { return CONFIG.species.indexOf(sp) + 1; } // 1-based, as shown in the food chain panel
+  tierOf(sp) { return this.game.realmSpecies().indexOf(sp) + 1; } // 1-based, as shown in the food chain panel
 
   pickReward() {
     const Q = CONFIG.quests, w = this.game.whale;
     if (Math.random() < Q.pointChance) return { points: 1, text: '+1 upgrade point' };
-    const ok = CONFIG.upgrades.filter(u => (w.levels[u.id] || 0) + (w.bonusLevels[u.id] || 0) < u.max + Q.bonusOverMax &&
+    const ok = CONFIG.upgrades.filter(u => w.canQuestGive(u) && // the quest-only levels (upgradeSplit)
                                           !this.list.some(q => q.reward.upgrade === u.id));
     if (!ok.length) return { points: 1, text: '+1 upgrade point' };
     const u = ok[randInt(0, ok.length - 1)];
@@ -36,6 +36,15 @@ class Quests {
 
   make() {
     const g = this.game, w = g.whale, Q = CONFIG.quests;
+    // the very first quest of a new game: catch the first squid (one tier above the starting diet - a small fight)
+    if (!this.firstDone && !g.cosmic) {
+      this.firstDone = true;
+      const sq = CONFIG.species.find(sp => w.isSquid(sp) && !w.diet.has(sp.id) && !sp.final);
+      if (sq && w.tierGap(sq) <= 2) {
+        const gap = w.tierGap(sq), n = gap > 0 ? 2 : 4;
+        return { type: 'eatSpecies', sp: sq, need: n, text: `Eat ${n} ${sq.name}${gap > 0 ? ' (a fight!)' : ''}`, have: 0, id: this.nextId++, reward: this.pickReward() };
+      }
+    }
     const species = g.realmSpecies().filter(sp => !sp.final && w.tierGap(sp) >= -2 && w.tierGap(sp) <= 2);
     const used = new Set(this.list.map(q => q.type + ':' + (q.sp ? q.sp.id : q.tier || '')));
     const options = [];
@@ -43,15 +52,15 @@ class Quests {
       const key = 'eatSpecies:' + sp.id;
       if (used.has(key)) continue;
       const gap = w.tierGap(sp);
-      const n = gap > 0 ? 1 : Math.max(2, 6 - Math.floor(this.tierOf(sp) / 2));
+      const n = gap > 0 ? 1 : Math.max(1, Q.eatBase - Math.floor(this.tierOf(sp) / 3));
       options.push({ type: 'eatSpecies', sp, need: n, text: `Eat ${n} ${sp.name}${n > 1 ? '' : ''}${gap > 0 ? ' (a fight!)' : ''}` });
     }
-    let top = 0; CONFIG.species.forEach((s, i) => { if (w.diet.has(s.id)) top = i; });
+    let top = 0; g.realmSpecies().forEach((s, i) => { if (w.diet.has(s.id)) top = i; });
     const tier = Math.max(1, top); // the tier just below the top of your diet: e.g. "eat 2 tier-3 animals"
-    if (!used.has('eatTier:' + tier)) options.push({ type: 'eatTier', tier, need: 2 + randInt(0, 2), text: '' });
+    if (!used.has('eatTier:' + tier)) options.push({ type: 'eatTier', tier, need: randInt(Q.tierNeed[0], Q.tierNeed[1]), text: '' });
     for (const sp of species) {
-      if ((w.scans[sp.id] || 0) >= CONFIG.sonar.model.scansForFull || used.has('learn:' + sp.id)) continue;
-      options.push({ type: 'learn', sp, need: CONFIG.sonar.model.scansForFull, text: `Fully scan a ${sp.name} with sonar` });
+      if ((w.scans[sp.id] || 0) >= Q.learnScans || used.has('learn:' + sp.id)) continue;
+      options.push({ type: 'learn', sp, need: Q.learnScans, text: `Scan a ${sp.name} ${Q.learnScans} times with sonar` });
     }
     if (!g.cosmic && !used.has('dive:')) {
       const m = Math.round(Math.min(w.stats.maxDepth * 0.9, Math.max(300, this.maxDepthM + 250)) / 50) * 50;
@@ -95,6 +104,9 @@ class Quests {
     }
   }
 
+  // a fight won without eating (killing a predator)
+  onFightWon() { for (const q of this.list) if (q.type === 'struggle') q.have++; }
+
   onEat(sp, wasStruggle) {
     for (const q of this.list) {
       if (q.type === 'eatSpecies' && q.sp === sp) q.have++;
@@ -107,6 +119,9 @@ class Quests {
     const g = this.game, w = g.whale;
     this.list = this.list.filter(x => x !== q);
     this.completed++;
+    // a skill reward that isn't allowed any more (e.g. Echo Lock before Focus + Memory are maxed) becomes a point
+    const ru = q.reward.upgrade && CONFIG.upgrades.find(u => u.id === q.reward.upgrade);
+    if (ru && ru.requires && w.totalLevel(ru.id) >= w.upgradeCap(ru)) { q.reward = { points: 1, text: '+1 upgrade point' }; }
     if (q.reward.points) w.points += q.reward.points;
     else { w.bonusLevels[q.reward.upgrade] = (w.bonusLevels[q.reward.upgrade] || 0) + 1; w.recomputeStats(); }
     w.score += 25;

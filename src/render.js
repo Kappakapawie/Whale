@@ -30,9 +30,11 @@ function buildDark(ctx) {
   const D = CONFIG.world.depth, g = ctx.createLinearGradient(0, 0, 0, D), n = 1 - DAYLIGHT.k;
   for (let i = 0; i <= 40; i++) {
     const f = (i / 40) ** 2, y = f * D;
-    const a = Math.min(CONFIG.light.maxDarkness, 1 - lightAt(y));
+    const a = y >= CONFIG.light.blackBelow ? 1 : Math.min(CONFIG.light.maxDarkness, 1 - lightAt(y)); // no light at all down there
     g.addColorStop(f, `rgba(${Math.round(2 * n)},${Math.round(3 + 6 * n)},${Math.round(10 + 22 * n)},${a.toFixed(3)})`);
   }
+  // pitch black exactly from blackBelow down (no gradient stop in between that would let light fade through)
+  g.addColorStop(CONFIG.light.blackBelow / D, `rgba(${Math.round(2 * n)},${Math.round(3 + 6 * n)},${Math.round(10 + 22 * n)},1)`);
   return g;
 }
 
@@ -52,51 +54,66 @@ function skyColors(t) {
 function drawSky(ctx, game, W, H) {
   const z = game.cam.z, horizon = (0 - game.cam.y) * z; // screen y of the water surface
   if (horizon <= 0) return;
-  const hy = Math.min(horizon, H), [top, hor] = skyColors(game.dayT), k = DAYLIGHT.k, t = game.time;
-  const g = ctx.createLinearGradient(0, horizon - CONFIG.world.skyHeight * z, 0, horizon);
-  g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${hor})`);
+  const S = CONFIG.sky, t = game.time, hy = Math.min(horizon, H), band = Math.min(horizon, H * 0.6);
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  // a soft pastel gradient: periwinkle above, lilac in the middle, a warm pearly glow at the horizon
+  const top = horizon - CONFIG.world.skyHeight * z, g = ctx.createLinearGradient(0, Math.min(top, horizon - band * 1.2), 0, horizon);
+  g.addColorStop(0, rgb(S.top)); g.addColorStop(0.55, rgb(S.mid)); g.addColorStop(1, rgb(S.horizon));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
-  const band = Math.min(horizon, H * 0.6);
-  // stars
-  if (k < 0.8) {
-    for (let i = 0; i < 140; i++) {
-      const sx = ((hash(i, 3) * W * 1.5 - game.cam.x * z * 0.02) % W + W) % W, sy = horizon - hash(i, 7) * band;
-      if (sy < 0) continue;
-      ctx.fillStyle = `rgba(230,236,255,${((1 - k / 0.8) * (0.4 + 0.5 * Math.sin(t * (1 + hash(i, 9) * 2) + i))).toFixed(3)})`;
-      ctx.fillRect(sx, sy, 1.5, 1.5);
+  // the sun: a big soft glow with slow, faint rays
+  const sx = W * S.sunX - game.cam.x * z * 0.01 % W, sy = horizon - band * S.sunY;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, S.sunGlow);
+  sg.addColorStop(0, 'rgba(255,250,235,0.7)'); sg.addColorStop(0.1, 'rgba(255,236,210,0.3)'); sg.addColorStop(0.45, 'rgba(255,210,220,0.08)'); sg.addColorStop(1, 'rgba(255,200,220,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, S.sunGlow, 0, TAU); ctx.fill();
+  ctx.fillStyle = 'rgba(255,252,240,0.95)'; ctx.beginPath(); ctx.arc(sx, sy, 18, 0, TAU); ctx.fill();
+  ctx.restore();
+  // real-looking cumulus clouds in parallax layers: a cluster of puffs with a bright sunlit top, a shaded flat base
+  for (let L = 0; L < S.cloudLayers; L++) {
+    const depth = (L + 1) / S.cloudLayers, cell = 340 + 300 * depth, ox = game.cam.x * z * (0.05 + 0.2 * depth) - t * (2 + 5 * depth);
+    for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
+      const h = hash(gx, 21 + L * 7); if (h > 0.7) continue;
+      const cx = gx * cell - ox + h * 160, base = horizon - (0.2 + 0.55 * hash(gx, 33 + L)) * band * (1.1 - depth * 0.3);
+      const sc = (0.55 + 0.8 * hash(gx, 41 + L)) * (0.5 + 0.7 * depth), wid = (90 + 90 * hash(gx, 57)) * sc;
+      if (base < -40) continue;
+      // a body of overlapping puffs: a row along the flat base plus a few big towers on top
+      const puffs = [], n = 7 + Math.floor(hash(gx, 63 + L) * 5), step = wid * 2 / (n - 1);
+      for (let k = 0; k < n; k++) { const u = k / (n - 1), bump = Math.sin(u * Math.PI);
+        const r = step * (0.85 + 0.5 * hash(gx * 3 + k, 11)) * (0.6 + 0.6 * bump);
+        puffs.push([cx - wid + u * wid * 2, base - r * 0.55, r]); }
+      const towers = 2 + Math.floor(hash(gx, 67 + L) * 3);
+      for (let k = 0; k < towers; k++) { const u = 0.25 + 0.5 * hash(gx * 5 + k, 13), r = wid * (0.22 + 0.16 * hash(gx + k * 3, 17));
+        puffs.push([cx - wid + u * wid * 2, base - r * 0.9 - wid * 0.12 * Math.sin(u * Math.PI), r]); }
+      const al = 0.7 + 0.3 * depth;
+      ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.rect(cx - wid * 2, 0, wid * 4, base); ctx.clip(); // flat base
+      ctx.fillStyle = 'rgb(200,194,222)'; // shaded body
+      for (const [x, y, r] of puffs) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+      for (const [x, y, r] of puffs) { // sunlit tops: soft white, lit from above
+        const lg = ctx.createRadialGradient(x + r * 0.15, y - r * 0.35, 0, x + r * 0.15, y - r * 0.35, r * 1.05);
+        lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.6, 'rgba(250,248,252,0.85)'); lg.addColorStop(1, 'rgba(250,248,252,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
     }
   }
-  // sun and moon on opposite arcs across the screen
-  const arc = (phase, el) => [W * (0.1 + 0.8 * phase), horizon - (0.12 + 0.55 * Math.max(0, el)) * band]; // stays below the HUD
-  const sunPhase = ((game.dayT - 0.25 + 1) % 1) * 2, moonPhase = ((game.dayT - 0.75 + 1) % 1) * 2;
-  if (game.sunElev > -0.1 && sunPhase <= 1) {
-    const [x, y] = arc(sunPhase, game.sunElev), warm = 1 - clamp(game.sunElev * 2, 0, 1);
-    const sg = ctx.createRadialGradient(x, y, 0, x, y, 90);
-    sg.addColorStop(0, `rgba(255,${Math.round(240 - 80 * warm)},${Math.round(200 - 120 * warm)},0.9)`); sg.addColorStop(0.2, `rgba(255,${Math.round(220 - 90 * warm)},150,0.45)`);
-    sg.addColorStop(1, 'rgba(255,200,140,0)');
-    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, 90, 0, TAU); ctx.fill();
-    ctx.fillStyle = `rgb(255,${Math.round(248 - 60 * warm)},${Math.round(225 - 110 * warm)})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill();
+  // haze: drifting mist bands lying over the horizon
+  for (let i = 0; i < S.mistBands; i++) {
+    const y = horizon - band * (0.04 + 0.11 * i), hgt = band * (0.1 + 0.05 * i), drift = Math.sin(t * 0.05 + i * 1.9) * 40;
+    const mg = ctx.createLinearGradient(0, y - hgt, 0, y + hgt);
+    mg.addColorStop(0, 'rgba(255,236,240,0)'); mg.addColorStop(0.5, `rgba(255,236,240,${(0.22 - 0.04 * i).toFixed(3)})`); mg.addColorStop(1, 'rgba(255,236,240,0)');
+    ctx.fillStyle = mg; ctx.fillRect(drift - 60, y - hgt, W + 120, hgt * 2);
   }
-  if (-game.sunElev > -0.1 && moonPhase <= 1) {
-    const [x, y] = arc(moonPhase, -game.sunElev);
-    const mg = ctx.createRadialGradient(x, y, 0, x, y, 60);
-    mg.addColorStop(0, 'rgba(210,225,255,0.35)'); mg.addColorStop(1, 'rgba(210,225,255,0)');
-    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(x, y, 60, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#e6ecf8'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill();
-    ctx.fillStyle = `rgb(${top})`; ctx.beginPath(); ctx.arc(x + 5, y - 3, 10, 0, TAU); ctx.fill(); // crescent
-  }
-  // clouds: soft puffs drifting with the wind, tinted by the time of day
-  const dusk = 1 - Math.abs(game.sunElev) * 2.5, cell = 420, ox = game.cam.x * z * 0.25 - t * 6;
-  const cr = Math.round(lerp(lerp(60, 250, k), 255, clamp(dusk, 0, 1) * 0.6)), cgc = Math.round(lerp(lerp(70, 250, k), 170, clamp(dusk, 0, 1) * 0.6)), cb = Math.round(lerp(lerp(110, 255, k), 150, clamp(dusk, 0, 1) * 0.6));
-  for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
-    const h = hash(gx, 21); if (h > 0.8) continue;
-    const cx = gx * cell - ox + h * 200, cy = horizon - (0.35 + 0.5 * hash(gx, 33)) * band, sc = 0.6 + h;
-    if (cy < -60) continue;
-    for (let p = 0; p < 5; p++) {
-      const px2 = cx + (p - 2) * 34 * sc, py = cy + Math.sin(p * 1.7 + gx) * 8 * sc, r = (26 + 14 * Math.sin(p + gx)) * sc;
-      ctx.fillStyle = `rgba(${cr},${cgc},${cb},${(0.16 + 0.22 * k).toFixed(3)})`;
-      ctx.beginPath(); ctx.ellipse(px2, py, r * 1.5, r * 0.75, 0, 0, TAU); ctx.fill();
-    }
+  // seagulls: little birds gliding and flapping across the sky in loose groups
+  ctx.strokeStyle = 'rgba(60,62,80,0.8)'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < S.gulls; i++) {
+    const spd = 18 + 22 * hash(i, 71), dir = hash(i, 73) < 0.5 ? -1 : 1, span = W + 400;
+    const gx = (((hash(i, 75) * span + dir * t * spd - game.cam.x * z * 0.3) % span) + span) % span - 200;
+    const gy = horizon - band * (0.35 + 0.5 * hash(i, 77)) + Math.sin(t * 0.4 + i) * 12;
+    if (gy < 0 || gy > horizon - 8) continue;
+    const flap = hash(i, 79) < 0.5 ? Math.sin(t * 7 + i * 2) : Math.sin(t * 7 + i * 2) * 0.25 + 0.3, ws = (6 + 4 * hash(i, 81)) * Math.max(0.6, z);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(gx - ws, gy - flap * ws * 0.6); ctx.quadraticCurveTo(gx - ws * 0.4, gy - ws * 0.35 - flap * ws * 0.3, gx, gy);
+    ctx.quadraticCurveTo(gx + ws * 0.4, gy - ws * 0.35 - flap * ws * 0.3, gx + ws, gy - flap * ws * 0.6); ctx.stroke();
   }
 }
 
@@ -104,7 +121,8 @@ function drawGame(game) {
   const ctx = game.ctx, W = game.cw, H = game.ch, t = game.time, z = game.cam.z;
   const VW = W / z, VH = H / z, px = 1 / z; // view size in world units; px = one screen pixel
   M3D_VIEW.px = px;
-  const cx = game.cam.x, cy = game.cam.y;
+  const sh = game.shake || 0; // a violent bite shakes the view (screen px)
+  const cx = game.cam.x + (sh ? rand(-sh, sh) * px : 0), cy = game.cam.y + (sh ? rand(-sh, sh) * px : 0);
   const x0 = cx, y0 = cy, x1 = cx + VW, y1 = cy + VH;
   const inView = (s, m = 0) => s.x1 > x0 - m && s.x0 < x1 + m && s.y1 > y0 - m && s.y0 < y1 + m;
 
@@ -115,7 +133,7 @@ function drawGame(game) {
   // --- Sky and water (or, after the ascension, outer space)
   const wy = game.cosmic ? y0 : Math.max(0, y0);
   if (game.cosmic) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); drawCosmos(ctx, game, W, H, t); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
+    drawNeonBack(ctx, game, x0, y0, x1, y1, px, t); // the White beyond the Veil (neon.js)
   } else {
   if (y0 < 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); drawSky(ctx, game, W, H); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
@@ -144,21 +162,24 @@ function drawGame(game) {
   }
 
   // --- Terrain (cosmic rock in space)
-  ctx.fillStyle = game.cosmic ? game.grad.cosmicRock : game.grad.terrain;
+  ctx.fillStyle = game.neon ? CONFIG.neon.rock : game.grad.terrain;
   for (const s of game.world.solids) {
     if (!inView(s)) continue;
     tracePoly(ctx, s.poly); ctx.fill();
   }
 
+  if (game.neon) drawNeonHalos(ctx, game, inView, px); // neon edges on the white floor + a glow around every neon creature
   // --- Creatures, humans
-  const hideFish = game.cosmic && !CONFIG.paint.showFish; // in space you only see the holes fish leave in the paint
   for (const p of game.prey) {
-    if (hideFish || !inView(p.solid, 20)) continue;
+    if (p.tentacles) drawTrailTentacles(ctx, p, t); // (they reach far beyond the body)
+    if (!inView(p.solid, 20)) continue;
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, p, t, { color: p.sp.color })) continue;
     ctx.fillStyle = p.sp.color; tracePoly(ctx, p.poly); ctx.fill();
   }
+  drawReefFish(ctx, game, inView); // behind the coral, so they can hide in it
   drawDecor(ctx, game.world.decor, x0, x1, t);
   drawFaunaBodies(ctx, game, inView);
+  drawPilots(ctx, game, inView); // little fish streaming along the big ones
   for (const o of game.orcas) {
     if (!inView(o.solid, 20)) continue;
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, o, t, { color: '#16181c' })) continue;
@@ -177,6 +198,9 @@ function drawGame(game) {
     if (!inView(sb.solid, 60)) continue;
     if (!(CONFIG.models3d.enabled && drawCreature3D(ctx, sb, t, { color: '#3d444c', belly: '#2b3036' }))) { ctx.fillStyle = '#3d444c'; tracePoly(ctx, sb.poly); ctx.fill(); }
   }
+  drawKelp(ctx, game, px); // kelp strands (they swallow sonar)
+  drawOutposts(ctx, game, inView, t); // anchored balloons and their divers
+  drawWarships(ctx, game); // warships and their depth mines
   for (const tp of game.torpedoes) {
     ctx.fillStyle = '#5a6068'; tracePoly(ctx, tp.poly); ctx.fill();
     ctx.fillStyle = 'rgba(220,240,255,0.35)'; // bubble trail
@@ -185,8 +209,12 @@ function drawGame(game) {
   for (const s of game.ships) drawShip(ctx, s);
   ctx.fillStyle = '#c9c2b0';
   for (const h of game.harpoons) {
-    tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle)); ctx.fill();
-    if (h.y > -10) { // rope back to the surface
+    if (h.shell) { ctx.beginPath(); ctx.arc(h.x, h.y, 9, 0, TAU); ctx.fill(); continue; } // a cannon shell
+    tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle, h.lob ? CONFIG.ship.lobScale : 1)); ctx.fill();
+    if (h.from) { // a diver's speargun line
+      ctx.strokeStyle = 'rgba(220,210,180,0.45)'; ctx.lineWidth = px;
+      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.from.x, h.from.y - 10); ctx.stroke();
+    } else if (h.y > -10) { // rope back to the surface
       ctx.strokeStyle = 'rgba(220,210,180,0.5)'; ctx.lineWidth = px;
       ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x - h.vx * 0.15, -5); ctx.stroke();
     }
@@ -198,6 +226,7 @@ function drawGame(game) {
   if (!blink) drawWhaleModel(ctx, w, 'fill', px);
 
   drawGore(ctx, game, px);
+  if (!game.cosmic) drawDrift(ctx, game, px); // torn-off seagrass floating in the upper water
 
   // Marine snow: slow sinking specks, lit only where there is light (the darkness covers them deeper down)
   const sn = game.cosmic ? 1e9 : 110;
@@ -213,17 +242,27 @@ function drawGame(game) {
   }
 
   // ================= DARKNESS =================
-  if (game.cosmic) { ctx.fillStyle = `rgba(2,0,12,${CONFIG.cosmic.darkness})`; ctx.fillRect(x0, y0, VW, VH); }
+  if (game.neon) drawWhiteout(ctx, game, x0, y0, VW, VH); // beyond the Veil the 'darkness' is a white-out fog
   else {
     if (Math.abs(DAYLIGHT.k - game.grad.darkK) > 0.01) { game.grad.dark = buildDark(ctx); game.grad.darkK = DAYLIGHT.k; }
-    ctx.fillStyle = game.grad.dark; ctx.fillRect(x0, wy, VW, y1 - wy);
+    const lights = collectLights(game, x0, x1, y0, y1);
+    if (!lights.length) { ctx.fillStyle = game.grad.dark; ctx.fillRect(x0, wy, VW, y1 - wy); }
+    else drawLitDarkness(ctx, game, lights, x0, wy, VW, y1 - wy, W, H, z, cx, cy);
   }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); drawDeepLightning(ctx, game, W, H); ctx.restore(); // ominous, dim, far away
 
   // Faint self-outline so the player can find themself in the dark
   const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
   if (selfA > 0.02 && !blink) {
     ctx.strokeStyle = `rgba(150,180,210,${selfA})`;
     drawWhaleModel(ctx, w, 'outline', px);
+  }
+  if (w.pingLitT > 0 && !blink) { // the Goblin Shark's ping just found you: you light up in its colour
+    const c = CONFIG.tracker.pingColor, k = Math.min(1, w.pingLitT / CONFIG.tracker.litTime);
+    ctx.save(); ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; ctx.shadowBlur = 14;
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
+    drawWhaleModel(ctx, w, 'outline', px); drawWhaleModel(ctx, w, 'outline', px * 0.6);
+    ctx.restore();
   }
 
   // Surface line
@@ -257,10 +296,35 @@ function drawGame(game) {
     }
   }
 
+  if (game.grab && game.grab.openT > 0) { // the opening: a gold ring shrinks to nothing - bite while it is in the sweet spot
+    const G = CONFIG.grab, p = game.grab.prey, k = game.grab.openT / G.openingTime, R0 = p.length * 0.6 + 90 * px;
+    const inSweet = k <= G.sweetSpot;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.setLineDash([6 * px, 6 * px]); ctx.lineWidth = 2 * px; // the sweet spot
+    ctx.strokeStyle = `rgba(255,240,200,${inSweet ? 0.9 : 0.45})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R0 * G.sweetSpot, 0, TAU); ctx.stroke();
+    ctx.setLineDash([]); ctx.lineWidth = (inSweet ? 5 : 3) * px; // the shrinking ring
+    ctx.strokeStyle = inSweet ? 'rgba(255,230,120,1)' : 'rgba(255,209,102,0.85)';
+    ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1 * px, R0 * k), 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+  if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
+  drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
+  drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
+  drawDeepCall(ctx, game, px); // the call from below: pale arcs rising past you
+  drawWarLights(ctx, game, px); // depth-mine lights and explosions
+  drawVeil(ctx, game, x0, x1, y0, y1, px, t); // the barrier at the bottom (neon.js)
+  drawRadGlow(ctx, game, px); // radioactive whale: neon green aura, wider per fish eaten
+  drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope
+  drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
+  drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
+  drawDeepSun(ctx, game, px); // a small dim sun swirling in the deepest water
+  drawGobble(ctx, game, px); // your little follower
+  drawEnemyPings(ctx, game, px); // the Goblin Shark pinging you back
+  drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
   drawSonar(ctx, game, px);
-  if (game.cosmic) drawPaint(ctx, game, px);
 
   // Floating "+EP" texts
   ctx.textAlign = 'center'; ctx.font = `bold ${14 * px}px system-ui, sans-serif`;
@@ -276,14 +340,11 @@ function drawGame(game) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  // the ascension: a violet glow builds while the mythical creatures gather, then a white flash into space
-  if (game.ascend) {
-    const k = clamp(game.ascend.t / CONFIG.ascension.gatherTime, 0, 1), a = 0.35 * k * k; // slow at first
-    const ag = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
-    ag.addColorStop(0, `rgba(190,160,255,${(a * 0.5).toFixed(3)})`); ag.addColorStop(1, `rgba(90,50,180,${a.toFixed(3)})`);
-    ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
+  if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
+    const pa = 0.12 + 0.08 * Math.sin(game.time * 4), pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
+    pg.addColorStop(0, 'rgba(120,200,40,0)'); pg.addColorStop(1, `rgba(120,200,40,${pa.toFixed(3)})`);
+    ctx.fillStyle = pg; ctx.fillRect(0, 0, W, H);
   }
-  if (game.ascendFx > 0) { ctx.fillStyle = `rgba(245,240,255,${game.ascendFx.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (game.flash > 0) { // taking damage: a faint red tint at the screen edges only, the centre stays clear
     const D = CONFIG.damageFx, hg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * D.inner, W / 2, H / 2, Math.max(W, H) * 0.72);
     hg.addColorStop(0, 'rgba(150,20,25,0)'); hg.addColorStop(1, `rgba(150,20,25,${(game.flash * D.alpha).toFixed(3)})`);
@@ -293,43 +354,34 @@ function drawGame(game) {
   updateCursor(game);
 }
 
-// ---------------------------------------------------------------- paint sense (the cosmic realm's sonar)
-// Each line is a run of thrown paint: two paints in stripes that blend where they cross ('lighter'), turning green
-// or yellow where they brush a creature. The creature itself is never drawn - only the bubble it leaves.
-function drawPaint(ctx, game, px) {
-  const P = CONFIG.paint, SC = CONFIG.sonar.colors;
-  const cols = [P.colors[0], P.colors[1], SC.edible, SC.inedible];
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = P.width * px * Math.max(1, Math.sqrt(game.whale.size));
-  for (const l of game.paint) {
-    const age = game.time - l.t0, a = age < P.flowTime ? 0.8 : 0.8 * (1 - (age - P.flowTime) / P.fadeTime);
-    if (a <= 0 || l.pts.length < 2) continue;
-    let k = 1;
-    while (k < l.pts.length) {
-      const c = l.pts[k][2], col = cols[c] || cols[0];
-      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${a.toFixed(3)})`;
-      ctx.beginPath(); ctx.moveTo(l.pts[k - 1][0], l.pts[k - 1][1]);
-      while (k < l.pts.length && l.pts[k][2] === c) { ctx.lineTo(l.pts[k][0], l.pts[k][1]); k++; }
-      if (k === l.pts.length && l.flowing) ctx.lineTo(l.x, l.y); // the wet tip
-      ctx.stroke();
-    }
+// The darkness with light sources cut out of it (anglerfish lures): drawn on an offscreen canvas, holes punched with
+// destination-out, then laid over the world. The lit world drawing shows through the holes.
+function drawLitDarkness(ctx, game, lights, x, y, w, h, W, H, z, cx, cy) {
+  let oc = game.darkCanvas;
+  if (!oc) { oc = game.darkCanvas = document.createElement('canvas'); game.darkCtx = oc.getContext('2d'); }
+  if (oc.width !== W || oc.height !== H) { oc.width = W; oc.height = H; }
+  const o = game.darkCtx;
+  if (!game.darkOffGrad || Math.abs(game.darkOffK - DAYLIGHT.k) > 0.01) { game.darkOffGrad = buildDark(o); game.darkOffK = DAYLIGHT.k; }
+  o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, W, H);
+  o.setTransform(z, 0, 0, z, -cx * z, -cy * z);
+  o.globalCompositeOperation = 'source-over';
+  o.fillStyle = game.darkOffGrad; o.fillRect(x, y, w, h);
+  o.globalCompositeOperation = 'destination-out';
+  for (const L of lights) {
+    const g = o.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+    g.addColorStop(0, `rgba(0,0,0,${(0.92 * L.a).toFixed(3)})`); g.addColorStop(0.45, `rgba(0,0,0,${(0.55 * L.a).toFixed(3)})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    o.fillStyle = g; o.beginPath(); o.arc(L.x, L.y, L.r, 0, TAU); o.fill();
   }
+  o.globalCompositeOperation = 'source-over';
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(oc, 0, 0); ctx.restore();
+  // the light itself: a faint green-white haze around each lure
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const L of lights) glowDot(ctx, L.x, L.y, L.r * 0.9, [150, 255, 200], 0.2 * L.a);
   ctx.restore();
+  drawLitCreatures(ctx, game, lights); // whatever swims in the light is lit by it
 }
 
-// ---------------------------------------------------------------- outer space (the cosmic realm)
-// Screen-space backdrop in parallax layers: nebulae, far stars, spiral galaxies, planets and near stars, each
-// layer drifting at its own fraction of the camera's movement, so swimming feels like moving through space.
-const COSMOS_COLORS = [[120, 60, 200], [40, 140, 210], [200, 60, 150], [60, 200, 170], [230, 140, 70]];
-function cosmosLayer(game, W, H, par, cell, fn) {
-  const z = game.cam.z, ox = game.cam.x * z * par, oy = game.cam.y * z * par;
-  for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
-    for (let gy = Math.floor(oy / cell) - 1; gy <= Math.floor((oy + H) / cell) + 1; gy++) {
-      const h = hash(gx * 7 + Math.round(par * 100), gy * 13 - 5);
-      fn(gx * cell - ox + hash(gy, gx) * cell, gy * cell - oy + hash(gx + 2, gy - 9) * cell, h, gx, gy);
-    }
-  }
-}
 function drawCosmos(ctx, game, W, H, t) {
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#0a0620'); bg.addColorStop(1, '#03020c');
@@ -394,8 +446,12 @@ function drawGore(ctx, game, px) {
       const wob = 1 + 0.12 * Math.sin(game.time * 1.3 + L.ph);
       const x = b.x + L.ox * R, y = b.y + L.oy * R, r = R * L.s * wob;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, `rgba(105,6,14,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(90,4,12,${(a * 0.8).toFixed(3)})`);
-      g.addColorStop(1, 'rgba(70,2,8,0)');
+      if (b.ink) { // squid ink: a dense blue-black cloud
+        g.addColorStop(0, `rgba(8,10,22,${(a * 1.4).toFixed(3)})`); g.addColorStop(0.6, `rgba(10,12,26,${a.toFixed(3)})`); g.addColorStop(1, 'rgba(10,12,26,0)');
+      } else {
+        g.addColorStop(0, `rgba(105,6,14,${a.toFixed(3)})`); g.addColorStop(0.55, `rgba(90,4,12,${(a * 0.8).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(70,2,8,0)');
+      }
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
     }
   }
@@ -543,8 +599,33 @@ function drawWhaleModel(ctx, w, mode, px) {
     const i = 12 + k * 1.4 | 0, p = top[i], q = bot[i];
     ctx.beginPath(); ctx.moveTo(p[0], p[1] + 6); ctx.quadraticCurveTo(p[0] - 3, (p[1] + q[1]) / 2, p[0] + 1, q[1] - 6); ctx.stroke();
   }
-  // lower jaw and mouth line
-  ctx.strokeStyle = 'rgba(20,26,32,0.6)'; ctx.lineWidth = 1.4;
+  // age (0 = calf, 1 = full grown) shows on the head: scars, and a narrow lower jaw that hangs open with more teeth
+  const age = clamp((w.size - 1) / (CONFIG.growth.maxSize - 1), 0, 1);
+  // scars: round squid-sucker rings and long scratches on the head, more of them the older you are
+  const nScar = Math.round(lerp(A.scars[0], A.scars[1], age));
+  ctx.lineCap = 'round';
+  for (let k = 0; k < nScar; k++) {
+    const sx = 40 + hash(k, 3.1) * 50, i = Math.max(1, Math.min(10, Math.round((94 - sx) / (174 / N))));
+    const sy = top[i][1] + 4 + hash(k, 7.7) * (bot[i][1] - top[i][1] - 12) * 0.75;
+    ctx.strokeStyle = `rgba(215,222,228,${(0.22 + 0.2 * hash(k, 1.9)).toFixed(3)})`; ctx.lineWidth = 0.7;
+    if (hash(k, 5.3) < 0.55) { ctx.beginPath(); ctx.arc(sx, sy, 0.9 + hash(k, 2.2) * 1.6, 0, TAU); ctx.stroke(); } // sucker ring
+    else { const a = (hash(k, 4.4) - 0.5) * 1.2, l = 5 + hash(k, 6.6) * 11; // scratch
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - l * 0.5 * Math.cos(a), sy - l * 0.5 * Math.sin(a) + 1.5, sx - l * Math.cos(a), sy - l * Math.sin(a)); ctx.stroke(); }
+  }
+  // the narrow lower jaw, hinged at the back of the mouth, hanging open a little (more with age, and while eating)
+  const hang = lerp(A.jawHang[0], A.jawHang[1], age) + (w.jawOpen || 0) * 0.25 + 0.015 * Math.sin(ph * 0.5);
+  const hx = 28, hy = bot[8][1] - 4;
+  ctx.save(); ctx.translate(hx, hy); ctx.rotate(hang);
+  const jl = 58, nT = Math.round(lerp(A.teeth[0], A.teeth[1], age)), tH = lerp(1.6, 3.4, age);
+  ctx.fillStyle = '#f2ede2'; // teeth on top of the jaw, pointing up into the gap
+  for (let k = 0; k < nT; k++) { const tx = 6 + (k + 0.5) * (jl - 10) / nT;
+    ctx.beginPath(); ctx.moveTo(tx - 1, -1.2); ctx.lineTo(tx, -1.2 - tH * (0.8 + 0.4 * hash(k, 9))); ctx.lineTo(tx + 1, -1.2); ctx.fill(); }
+  ctx.fillStyle = alive ? '#5d6670' : '#3a3e44'; // the jaw itself: a long, narrow rod
+  ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(jl, -1.4); ctx.quadraticCurveTo(jl + 3, 0.5, jl - 1, 2.4); ctx.lineTo(4, 3.4); ctx.quadraticCurveTo(-2, 1, 0, -2); ctx.fill();
+  ctx.fillStyle = 'rgba(220,230,238,0.35)'; ctx.fillRect(6, 1.2, jl - 10, 1); // pale underside
+  ctx.restore();
+  // the dark gap of the open mouth under the head
+  ctx.strokeStyle = 'rgba(14,18,22,0.7)'; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(86, bot[1][1] - 4); ctx.quadraticCurveTo(60, bot[4][1] - 3, 28, bot[8][1] - 5); ctx.stroke();
   // eye with a glint
   const ey = top[8][1] + 0.62 * (bot[8][1] - top[8][1]);
@@ -617,7 +698,7 @@ function shapeRibs(name) {
 function drawModels(ctx, game, px) {
   const t = game.time, S = CONFIG.sonar, drawn = new Set();
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = echoBlend(game);
   // Echo-locked creatures: a live model that follows the creature (drawn first, so it wins over snapshots).
   const lockModels = [];
   for (const [o, L] of game.locks) {
@@ -637,11 +718,13 @@ function drawModels(ctx, game, px) {
     if (a < 0.02) continue;
     const c = S.colorCode ? S.colors[m.kind] : S.colors.terrain;
     const col = (al) => `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al).toFixed(3)})`;
-    if (m.kraken) { drawKrakenModel(ctx, m, col, Math.pow(1 - age, 1.2) * 0.9, px); continue; }
+    if (m.kraken) { drawKrakenModel(ctx, m, col, Math.pow(1 - age, 1.2) * 0.9, px, t); continue; }
     // the snapshot glides along the heading it had at the hit (dead reckoning) until a newer one replaces it
     const canGlide = S.driftMax > 0; // snapshots are still images; only an active Echo Lock follows the creature
     const dr = m.lock || !canGlide ? 0 : Math.min(t - m.t, S.driftMax), mx = m.x + (m.vx || 0) * dr, my = m.y + (m.vy || 0) * dr;
     const mpath = m.path && dr ? m.path.map(q => [q[0] + (m.vx || 0) * dr, q[1] + (m.vy || 0) * dr]) : m.path;
+    if (game.whale.stats.perfection > 0) drawPerfection(ctx, game, m, mx, my, a, px); // fight-odds face + weak point
+    else if (m.lock && m.owner instanceof Prey && !m.owner.dead && isHostile(game, m.owner)) drawHunterEye(ctx, game, m.owner, m, mx, my, a, px, m.owner.length || 100); // locked on something that hunts you: always the angry eye
     // well-known creatures: the hologram is their 3D model, in the pose they had when the sound hit (live when locked)
     const pose = m.lock ? m.owner.v3 : m.pose;
     if (CONFIG.models3d.enabled && pose && m.f >= S.model.full3d && MODELS3D[m.shape]) {
@@ -727,7 +810,7 @@ function drawPath(ctx, pts, col, a, px) {
 function drawSonar(ctx, game, px) {
   const S = CONFIG.sonar, t = game.time;
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = echoBlend(game);
   ctx.lineCap = 'round';
 
   for (const p of game.sonar.pings) {
@@ -754,6 +837,7 @@ function drawSonar(ctx, game, px) {
     const dr = S.driftMax > 0 ? Math.min(t - e.t, S.driftMax) : 0; // echoes are still images (driftMax 0)
     const ox = (e.vx || 0) * dr, oy = (e.vy || 0) * dr;
     if (ox || oy) { ctx.save(); ctx.translate(ox, oy); }
+    if (e.kind === 'cable') { drawCableEcho(ctx, e, a, c, px); if (ox || oy) ctx.restore(); continue; }
     if (e.line) {
       ctx.strokeStyle = `rgba(${rgb},${(a * 0.25).toFixed(3)})`; ctx.lineWidth = 7 * px;
       ctx.beginPath(); ctx.moveTo(e.x1, e.y1); ctx.lineTo(e.x2, e.y2); ctx.stroke();
@@ -766,6 +850,52 @@ function drawSonar(ctx, game, px) {
     if (ox || oy) ctx.restore();
   }
   ctx.restore();
+}
+
+// Torpedoes scream through the water: drawn over the darkness with a hot outline and a churning bubble trail.
+function drawTorpedoNoise(ctx, game, px) {
+  if (!game.torpedoes.length) return;
+  const t = game.time;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'round';
+  for (const tp of game.torpedoes) {
+    const c = Math.cos(tp.angle), s = Math.sin(tp.angle), L = 20 * CONFIG.subs.torpedoScale;
+    for (let k = 1; k <= 10; k++) { // churning bubbles behind it
+      const bx = tp.x - c * L * (0.9 + k * 0.35) + Math.sin(t * 13 + k * 2.1) * 3 * px, by = tp.y - s * L * (0.9 + k * 0.35) + Math.cos(t * 11 + k) * 3 * px;
+      ctx.fillStyle = `rgba(200,235,255,${(0.35 * (1 - k / 11)).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(bx, by, Math.max(1.2 * px, (2 + k * 0.6) * CONFIG.subs.torpedoScale * 0.5), 0, TAU); ctx.fill();
+    }
+    glowDot(ctx, tp.x, tp.y, Math.max(L * 1.6, 26 * px), [255, 130, 90], 0.35 + 0.15 * Math.sin(t * 20));
+    ctx.strokeStyle = 'rgba(255,190,150,0.9)'; ctx.lineWidth = 1.6 * px; tracePoly(ctx, tp.poly); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Cable echoes look volatile, as if current runs through them: the line jitters and flickers every frame, with a
+// white-hot core now and then and small sparks forking off (CONFIG.sonar.cableFx).
+function drawCableEcho(ctx, e, a, c, px) {
+  const F = CONFIG.sonar.cableFx, fl = 1 - F.flicker * Math.random() * Math.random();
+  a *= fl;
+  const rgb = `${c[0]},${c[1]},${c[2]}`, J = F.jitter * px;
+  if (!e.line) {
+    ctx.fillStyle = `rgba(${rgb},${a.toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(e.x1 + rand(-J, J), e.y1 + rand(-J, J), 2.5 * px, 0, TAU); ctx.fill();
+    return;
+  }
+  const dx = e.x2 - e.x1, dy = e.y2 - e.y1, l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l, n = F.segments;
+  const pts = [];
+  for (let k = 0; k <= n; k++) { const f = k / n, j = rand(-1, 1) * J * (k === 0 || k === n ? 0.4 : 1); pts.push([e.x1 + dx * f + nx * j, e.y1 + dy * f + ny * j]); }
+  const path = () => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); };
+  ctx.strokeStyle = `rgba(${rgb},${(a * 0.3).toFixed(3)})`; ctx.lineWidth = rand(6, 11) * px; path(); ctx.stroke();
+  ctx.strokeStyle = `rgba(${rgb},${a.toFixed(3)})`; ctx.lineWidth = 2 * px; path(); ctx.stroke();
+  if (Math.random() < 0.3) { ctx.strokeStyle = `rgba(255,245,255,${(a * 0.8).toFixed(3)})`; ctx.lineWidth = 1 * px; path(); ctx.stroke(); }
+  if (Math.random() < F.sparkChance) { // a spark forks off
+    const f = Math.random(), sx = e.x1 + dx * f, sy = e.y1 + dy * f, side = Math.random() < 0.5 ? 1 : -1;
+    ctx.strokeStyle = `rgba(255,235,255,${Math.min(1, a * 1.5).toFixed(3)})`; ctx.lineWidth = 1.2 * px;
+    ctx.beginPath(); ctx.moveTo(sx, sy);
+    let x = sx, y = sy;
+    for (let k = 0; k < 3; k++) { x += (nx * side + rand(-0.8, 0.8) * dx / l) * F.sparkLen * px / 3; y += (ny * side + rand(-0.8, 0.8) * dy / l) * F.sparkLen * px / 3; ctx.lineTo(x, y); }
+    ctx.stroke();
+  }
 }
 
 // HUD style ("Sonar Instrument"): thin cyan lines, Space Mono labels, Space Grotesk text, numbers only where
@@ -790,6 +920,10 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
   ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
 }
+// Classic, readable bar colours: red health, blue air, amber food (darker when too low to sprint), violet size,
+// green zone adaptation (gold when you rule it), yellow-green venom.
+const BARS = { health: '#D9443F', air: '#3E8FD6', food: '#E0A23A', foodLow: '#8A6A34', size: '#8E79D2', zone: '#5FAE5A',
+               zoneRuled: '#D8B443', venom: '#A6C93A' };
 function bar(ctx, x, y, w, frac, color, label, warn) {
   hudFont(ctx, 12, true, true); ctx.fillStyle = warn ? HUD.warn : HUD.text;
   if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
@@ -799,14 +933,14 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
   ctx.fillStyle = 'rgba(255,255,255,0.10)'; roundRect(ctx, bx, y - h / 2, w, h, 4); ctx.fill();
   ctx.strokeStyle = 'rgba(207,239,245,0.25)'; ctx.lineWidth = 1; roundRect(ctx, bx + 0.5, y - h / 2 + 0.5, w - 1, h - 1, 4); ctx.stroke();
   if (f > 0.01) {
-    ctx.save(); ctx.shadowColor = warn ? HUD.warn : color; ctx.shadowBlur = 8;
+    ctx.save(); ctx.shadowColor = warn ? HUD.warn : color; ctx.shadowBlur = 3; // a soft glow, not neon
     ctx.fillStyle = warn ? HUD.warn : color; roundRect(ctx, bx, y - h / 2, Math.max(h, w * f), h, 4); ctx.fill(); ctx.restore();
   }
   return bx;
 }
 
 function canAffordAny(w) {
-  return w.points > 0 && CONFIG.upgrades.some(u => (w.levels[u.id] || 0) < u.max);
+  return CONFIG.upgrades.some(u => w.canBuy(u) && w.canAfford(u));
 }
 
 function drawHUD(ctx, game) {
@@ -818,17 +952,22 @@ function drawHUD(ctx, game) {
     const lowAir = w.oxygen / s.maxOxygen < 0.25;
     // --- top left: four thin stat lines, no numbers
     const BW = 220, L = 28;
-    ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, game.wanted > 0 ? 184 : 148, 6); ctx.fill(); // backing for contrast
-    bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, HUD.cyan, 'AIR', lowAir && blinkOn);
-    bar(ctx, L, 54, BW, w.health / s.maxHealth, '#F2F7F8', 'HP', w.health / s.maxHealth < 0.25 && blinkOn);
+    ctx.fillStyle = HUD.panel; roundRect(ctx, L - 12, 14, BW + 52 + 24, (game.wanted > 0 ? 184 : 148) + (s.secondChance > 0 ? 20 : 0), 6); ctx.fill(); // backing for contrast
+    bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, BARS.air, 'AIR', lowAir && blinkOn);
+    const poisoned = w.poisonT > 0; // stonefish venom: the health bar turns sickly green and blinks
+    bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? BARS.venom : BARS.health, poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
-    const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? HUD.food : '#A88B4A', 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
+    const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
-    bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), '#9C8CFF', 'SIZE');
+    if (s.secondChance > 0) { const left = secondChanceLeft(game, w); // the Sentient extra life: ready, or recharging
+      hudLabel(ctx, left > 0 ? `SECOND CHANCE ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : 'SECOND CHANCE READY', L, game.wanted > 0 ? 194 : 158, left > 0 ? '#8f7fae' : '#d8b8ff'); }
+    if (w.momentumK > 0) { ctx.globalAlpha = w.momentumK; hudLabel(ctx, `MOMENTUM +${Math.round(CONFIG.momentum.boosts[Math.min(Math.round(s.momentum), CONFIG.momentum.boosts.length) - 1] * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (s.secondChance > 0 ? 20 : 0), HUD.cyan); ctx.globalAlpha = 1; }
+    if (w.hunterK > 0) hudLabel(ctx, `ECHO HUNTER +${Math.round(s.hunterBoost * 100)}%`, L, (game.wanted > 0 ? 198 : 162) + (s.secondChance > 0 ? 20 : 0) + (w.momentumK > 0 ? 18 : 0), '#bfffd0');
+    bar(ctx, L, 98, BW, (w.size - 1) / (G.maxSize - 1), BARS.size, 'SIZE');
     // zone: how adapted you are to the zone you're in; gold once you rule it
     const zd = w.zone ? game.zoneDef(w.zone) : null, ruled = zd && w.apex.has(zd.id);
     if (zd) {
-      bar(ctx, L, 120, BW, ruled ? 1 : (w.adapt[zd.id] || 0), ruled ? HUD.food : HUD.green, 'ZONE');
+      bar(ctx, L, 120, BW, ruled ? 1 : (w.adapt[zd.id] || 0), ruled ? BARS.zoneRuled : BARS.zone, 'ZONE');
       hudLabel(ctx, `${zd.name.toUpperCase()} · ${ruled ? 'YOU RULE IT' : 'ADAPTING - YOU ARE WEAK HERE'}`, L, 142, ruled ? HUD.food : HUD.text);
     }
     if (game.wanted > 0) { // GTA-style wanted stars
@@ -855,8 +994,9 @@ function drawHUD(ctx, game) {
 
     ctx.textAlign = 'right';
     hudFont(ctx, 36, true, true); ctx.fillStyle = w.overDepth && blinkOn ? HUD.warn : HUD.ink;
-    const dTxt = game.cosmic ? '∞' : `${Math.round(depthM)}`; ctx.fillText(dTxt, W - 72, 40);
-    ctx.textAlign = 'left'; hudFont(ctx, 15, true); ctx.fillStyle = HUD.label; if (!game.cosmic) ctx.fillText('m', W - 68, 46);
+    if (game.neon) { ctx.save(); ctx.fillStyle = HUD.panel; ctx.fillRect(W - 230, 8, 222, 72); ctx.restore(); } // readable on the White
+    const dTxt = `${Math.round(depthM)}`; ctx.fillText(dTxt, W - 72, 40);
+    ctx.textAlign = 'left'; hudFont(ctx, 15, true); ctx.fillStyle = HUD.label; ctx.fillText('m', W - 68, 46);
     ctx.textAlign = 'right';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
     hudFont(ctx, 11, true); ctx.fillStyle = w.overDepth ? HUD.warn : HUD.label;
@@ -868,10 +1008,21 @@ function drawHUD(ctx, game) {
     if (game.showChain) drawFoodChain(ctx, game);
     else drawHunting(ctx, game);
 
-    // --- bottom right: upgrade points (only when you have some)
+    // --- bottom right: the EVOLVE button - only at the surface (you can only evolve up there); points shown below
+    game.evolveRect = null;
+    if (game.canEvolve()) {
+      const bw = 190, bh = 40, bx = W - 54 - bw, by = H - 84, can = canAffordAny(w);
+      const hover = game.input.mx > bx && game.input.mx < bx + bw && game.input.my > by && game.input.my < by + bh;
+      ctx.fillStyle = hover ? 'rgba(127,227,240,0.28)' : 'rgba(2,14,26,0.75)'; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
+      ctx.strokeStyle = can && blinkOn ? HUD.food : HUD.cyan; ctx.lineWidth = 1.5; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 6); ctx.stroke();
+      ctx.textAlign = 'center'; hudFont(ctx, 15, false, true); ctx.fillStyle = can ? HUD.food : HUD.ink;
+      ctx.fillText('EVOLVE  [U]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
+      game.evolveRect = { x: bx, y: by, w: bw, h: bh };
+    }
+    if (w.mystery > 0) { ctx.textAlign = 'right'; hudLabel(ctx, `◆ ${w.mystery} MYSTERY POINT${w.mystery === 1 ? '' : 'S'}`, W - 54, H - (w.points > 0 ? 48 : 30), '#d8b8ff'); ctx.textAlign = 'left'; }
     if (w.points > 0) {
       ctx.textAlign = 'right';
-      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'} · U`;
+      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'}${game.canEvolve() ? '' : ' · U TO READ · SURFACE TO EVOLVE'}`;
       hudLabel(ctx, txt, W - 54, H - 30, canAffordAny(w) && blinkOn ? HUD.cyan : HUD.text);
       ctx.textAlign = 'left';
     }
@@ -898,6 +1049,19 @@ function drawHUD(ctx, game) {
       const bw = 360, bx = W / 2 - bw / 2, by = H - 46;
       ctx.fillStyle = HUD.track; ctx.fillRect(bx, by, bw, 4);
       ctx.fillStyle = HUD.food; ctx.fillRect(bx, by, bw * Math.max(0, fp.hp) / fp.maxHp, 4);
+      if (game.grab && game.fight.grip !== undefined) { // how firmly you hold it: when this runs out it breaks loose
+        const gp = game.fight.grip;
+        ctx.fillStyle = HUD.track; ctx.fillRect(bx, by + 10, bw, 3);
+        ctx.fillStyle = gp < 0.3 ? HUD.warn : HUD.cyan; ctx.fillRect(bx + bw * (1 - gp) / 2, by + 10, bw * gp, 3);
+        ctx.textAlign = 'center'; hudFont(ctx, 10, true); ctx.fillStyle = HUD.label;
+        ctx.fillText((game.grab.openings ? 'GRIP · SHIFT: SHAKE IT · SPACE IN AN OPENING: POWER BITE' : 'GRIP · SHIFT: SHAKE IT'), W / 2, by + 24);
+        if (game.fight.open) { // an opening: it tires for a moment
+          const pulse = 0.7 + 0.3 * Math.sin(game.time * 30);
+          ctx.font = `bold 26px ${HUD.sans}`; ctx.fillStyle = `rgba(255,209,102,${pulse.toFixed(3)})`;
+          const k = game.grab.openT / CONFIG.grab.openingTime, sweet = k <= CONFIG.grab.sweetSpot;
+          ctx.fillText(sweet ? 'BITE!  [SPACE / CLICK]' : 'BITE WHEN THE RING CLOSES IN', W / 2, by - 70);
+        }
+      }
       ctx.textAlign = 'center';
       hudLabel(ctx, `${fp.sp.name.toUpperCase()} · ${game.fight.label.toUpperCase()}`, W / 2, by - 14, HUD.food);
       ctx.textAlign = 'left';
@@ -905,21 +1069,22 @@ function drawHUD(ctx, game) {
 
     drawLearnedIndicators(ctx, game);
 
-    // Propeller noise indicator (direction only)
-    for (const sh of game.ships) {
-      const d = dist(sh.x, sh.y, w.x, w.y);
-      if (d > CONFIG.ship.hearingRange * w.size || w.y < 0) continue;
-      const sx = (sh.x - game.cam.x) * game.cam.z, sy = (sh.y - game.cam.y) * game.cam.z;
+    // Torpedo noise: an edge arrow toward every torpedo you can hear but not see - and every lobbed harpoon in flight
+    for (const tp of [...game.torpedoes, ...game.harpoons.filter(h => h.lob)]) {
+      const d = dist(tp.x, tp.y, w.x, w.y);
+      if (!tp.lob && d > CONFIG.subs.hearRange * w.size) continue;
+      const sx = (tp.x - game.cam.x) * game.cam.z, sy = (tp.y - game.cam.y) * game.cam.z;
       if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
       const a = Math.atan2(sy - H / 2, sx - W / 2);
       const ex = clamp(W / 2 + Math.cos(a) * W, 40, W - 80), ey = clamp(H / 2 + Math.sin(a) * H, 140, H - 40);
       ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
-      ctx.fillStyle = `rgba(255,165,70,${0.4 + 0.5 * (1 - d / (CONFIG.ship.hearingRange * w.size))})`;
-      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = `rgba(255,110,80,${(0.5 + 0.5 * Math.abs(Math.sin(game.time * 10))).toFixed(3)})`;
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
       ctx.restore();
-      ctx.fillStyle = 'rgba(255,190,120,0.8)'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('propellers', ex, ey + 22); ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(255,170,140,0.9)'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText(tp.shell ? 'SHELL' : tp.lob ? 'HARPOON' : 'TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
     }
+    // (the 'propellers' edge arrow for ships you can hear was removed at the user's request)
 
     // Crosshair with cooldown rings (only while playing; menus use the normal mouse cursor)
     const mx = game.input.mx, my = game.input.my;
@@ -935,7 +1100,7 @@ function drawHUD(ctx, game) {
 
   if (game.state === 'title') overlay(ctx, W, H, 'DEEP ECHO', [
     'You are a young sperm whale. The deep is pitch black — click to see.',
-    `Eat ${CONFIG.diet.unlockAfter} of your top prey to move up the food chain — and finally hunt the Giant Squid.`,
+    `Eat ${CONFIG.diet.steps[0]}-${CONFIG.diet.unlockAfter} of your top prey to move up the food chain — and finally hunt the Giant Squid.`,
     '',
     'WASD / Arrows — swim      Shift — sprint (burns air + energy)',
     'Left click / Space — sonar beam toward mouse      Right click / E — 360° burst',
@@ -953,14 +1118,14 @@ function drawHUD(ctx, game) {
     '',
     'Press R or click to try again',
   ]);
-  else if (game.state === 'won' && game.wonSpecies && game.wonSpecies.cosmic) overlay(ctx, W, H, 'You devoured the stars', [
-    'You ate the Star Serpent. There is nothing left above you, below you or beyond you.',
+  else if (game.state === 'won' && game.wonSpecies && game.wonSpecies.id === 'starserpent') overlay(ctx, W, H, 'You devoured the stars', [
+    'You ate the Star Serpent. Nothing glimmers in the abyss that you have not eaten.',
     `Score ${w.score}   ·   Eaten ${w.eaten}   ·   Time ${Math.floor(w.timeAlive)}s`,
     '',
     'C — keep swimming      R — new game',
   ]);
   else if (game.state === 'won') overlay(ctx, W, H, 'You are the Leviathan', [
-    'You ate the Giant Squid. Nothing in the deep can challenge you now. Somewhere, a trench goes deeper still...',
+    'You ate the Giant Squid. Nothing in the deep can challenge you now. But something glimmers further down...',
     `Score ${w.score}   ·   Eaten ${w.eaten}   ·   Time ${Math.floor(w.timeAlive)}s`,
     '',
     'C — keep swimming      R — new game',
@@ -1000,17 +1165,18 @@ function drawLearnedIndicators(ctx, game) {
 // Bottom left, compact: what you hunt now and how far to the next species. F opens the full food chain.
 function drawHunting(ctx, game) {
   const w = game.whale, top = w.topSpecies(), next = w.nextSpecies(), H = game.ch, x = 28;
-  const n = Math.min(w.eatenBy[top.id] || 0, CONFIG.diet.unlockAfter);
+  const n = Math.min(w.eatenBy[top.id] || 0, w.unlockNeed());
+  if (game.neon) { ctx.fillStyle = HUD.panel; ctx.fillRect(x - 12, H - 76, 380, 64); } // readable on the White
   hudLabel(ctx, 'HUNTING', x, H - 58);
   hudFont(ctx, 18, false, true); ctx.fillStyle = HUD.green; ctx.fillText(top.name, x, H - 36);
   const tw = ctx.measureText(top.name).width;
   hudFont(ctx, 14); ctx.fillStyle = HUD.text;
-  ctx.fillText(next ? `  ·  ${n} / ${CONFIG.diet.unlockAfter} to ${next.name}` : '  ·  top of the food chain', x + tw, H - 36);
+  ctx.fillText(next ? `  ·  ${n} / ${w.unlockNeed()} to ${next.name}` : '  ·  top of the food chain', x + tw, H - 36);
   hudLabel(ctx, 'F · FOOD CHAIN', x, H - 16, 'rgba(158,217,227,0.6)');
 }
 
 function drawFoodChain(ctx, game) {
-  const w = game.whale, list = CONFIG.species, rowH = 17;
+  const w = game.whale, list = game.realmSpecies(), rowH = 17;
   const x = 28, y = game.ch - 30 - (list.length + 1) * rowH;
   ctx.fillStyle = HUD.panel;
   ctx.fillRect(x - 10, y - 30, 312, (list.length + 1) * rowH + 40);
@@ -1030,8 +1196,11 @@ function drawFoodChain(ctx, game) {
     ctx.fillStyle = sp.color; ctx.fillRect(x, yy - 4, 8, 8);
     ctx.fillStyle = edible ? (sp.final ? '#ff9b8a' : '#e8f4ff') : '#5f7080';
     ctx.fillText(`${i + 1}·${sp.name}`, x + 16, yy);
-    const pct = Math.min(100, Math.round(100 * (w.scans[sp.id] || 0) / CONFIG.sonar.model.scansForFull));
-    if (pct > 0) { ctx.fillStyle = pct >= 100 ? '#9fe8ff' : '#4f8aa8'; ctx.fillText(pct >= 100 ? '◉' : `${pct}%`, x + 162, yy); }
+    const M = CONFIG.sonar.model, sc = w.scans[sp.id] || 0, pct = Math.min(100, Math.round(100 * sc / M.scansForFull));
+    const lockPct = Math.round(100 * clamp((sc - M.scansForFull) / (M.scansForLock - M.scansForFull), 0, 1));
+    // scan %, then ◉ (fully learned) with the Echo Lock progress, then ◉L (Echo Lock learned)
+    if (pct > 0) { ctx.fillStyle = sc >= M.scansForLock ? '#bfffd0' : pct >= 100 ? '#9fe8ff' : '#4f8aa8';
+      ctx.fillText(sc >= M.scansForLock ? '◉L' : pct >= 100 ? `◉${lockPct}%` : `${pct}%`, x + 162, yy); }
     ctx.fillStyle = edible ? (sp.final ? '#ff9b8a' : '#e8f4ff') : '#5f7080';
     ctx.textAlign = 'right';
     const r = w.nutrition(sp);
@@ -1044,7 +1213,7 @@ function drawFoodChain(ctx, game) {
     }
     let text = edible ? (r < 0.999 ? `worth ${Math.round(r * 100)}%` : n ? `✓ ${n}` : 'new') : lockText;
     if (isTop && w.nextSpecies()) { // progress towards unlocking the next species
-      text = `${Math.min(n, CONFIG.diet.unlockAfter)}/${CONFIG.diet.unlockAfter} → next`; ctx.fillStyle = '#ffd166';
+      text = `${Math.min(n, w.unlockNeed())}/${w.unlockNeed()} → next`; ctx.fillStyle = '#ffd166';
     }
     ctx.fillText(text, x + 290, yy);
     ctx.textAlign = 'left';
@@ -1052,46 +1221,115 @@ function drawFoodChain(ctx, game) {
 }
 
 // Evolve menu: spend scarce upgrade points (1 point = 1 level). Quest rewards show as bonus levels.
-function drawUpgradeMenu(ctx, game) {
-  const w = game.whale, W = game.cw, H = game.ch, items = CONFIG.upgrades;
-  ctx.fillStyle = 'rgba(0,6,16,0.75)'; ctx.fillRect(0, 0, W, H);
-  const cols = 2, rows = Math.ceil(items.length / cols), colW = Math.min(380, (W - 60) / 2), rowH = 42;
-  const pw = cols * colW + 40, ph = rows * rowH + 100;
-  const px = (W - pw) / 2, py = Math.max(10, (H - ph) / 2);
-  ctx.fillStyle = 'rgba(8,24,40,0.95)'; ctx.fillRect(px, py, pw, ph);
-  ctx.strokeStyle = 'rgba(120,200,240,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(px, py, pw, ph);
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#bfefff'; ctx.font = 'bold 24px system-ui'; ctx.fillText('EVOLVE', px + 20, py + 28);
-  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 ? '#ffd166' : '#9fe8ff';
-  ctx.fillText(`${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  1 point = 1 level  ·  U / Esc to close`, px + 130, py + 30);
-  ctx.font = '12px system-ui'; ctx.fillStyle = '#8fa6b8';
-  ctx.fillText('Points come from growing your diet (squid steps give an extra point) and some quests. Cyan pips = quest rewards.', px + 20, py + 56);
+// Evolve: three random choices from the skills you can level now (game.evolveChoices, rerolled after each pick; skill
+// categories you have nothing in yet are forced in first), and
+// the skill tree below them - 8 main skills, each with its nested skills (which can't pass the main skill's level).
+function evolveChoices(game) {
+  const w = game.whale;
+  if (!game.evolveChoices || game.evolveChoices.some(id => !w.canBuy(CONFIG.upgrades.find(u => u.id === id)))) {
+    const U = CONFIG.upgrades, open = U.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
+    // a skill category (main skill + its nested skills) you have no levels in at all is FORCED into the choices
+    const untouched = open.filter(u => !u.requires && U.every(x => (x.id !== u.id && x.requires !== u.id) || !w.totalLevel(x.id)));
+    const pick = untouched.slice(0, 3);
+    for (const u of open) if (pick.length < 3 && !pick.includes(u)) pick.push(u);
+    game.evolveChoices = pick.sort(() => Math.random() - 0.5).map(u => u.id);
+  }
+  return game.evolveChoices.map(id => CONFIG.upgrades.find(u => u.id === id));
+}
 
+function drawUpgradeMenu(ctx, game) {
+  const w = game.whale, W = game.cw, H = game.ch, U = CONFIG.upgrades;
+  ctx.fillStyle = 'rgba(0,6,16,0.8)'; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillStyle = '#bfefff'; ctx.font = 'bold 28px system-ui'; ctx.fillText('EVOLVE', W / 2, 46);
+  const atSurface = game.canEvolve();
+  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 && atSurface ? '#ffd166' : '#8fa6b8';
+  ctx.fillText(!atSurface ? `${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  READ ONLY - surface to evolve  ·  hover a skill to read it  ·  U / Esc to close`
+             : w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - choose one of three  ·  1 / 2 / 3 or click  ·  hover a skill to read it  ·  U / Esc to close`
+                            : 'No upgrade points - grow your diet and finish quests to earn them  ·  U / Esc to close', W / 2, 74);
   game.menuRects = [];
-  const mx = game.input.mx, my = game.input.my;
-  items.forEach((it, i) => {
-    const c = Math.floor(i / rows), r = i % rows;
-    const x = px + 20 + c * colW, y = py + 76 + r * rowH, rw = colW - 10, rh = rowH - 6;
-    const lv = w.levels[it.id] || 0, bonus = w.bonusLevels[it.id] || 0;
-    const owned = lv >= it.max, afford = !owned && w.points >= 1;
-    const hover = mx > x && mx < x + rw && my > y && my < y + rh;
-    ctx.fillStyle = hover && afford ? 'rgba(80,160,210,0.35)' : 'rgba(255,255,255,0.05)';
-    ctx.fillRect(x, y, rw, rh);
-    for (let k = 0; k < it.max; k++) {
-      ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)';
-      ctx.fillRect(x + rw - 150 + k * 14, y + 7, 10, 10);
-    }
-    for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + rw - 150 + (it.max + k) * 14 + 4, y + 7, 10, 10); }
-    ctx.fillStyle = afford ? '#e8f4ff' : owned ? '#8fd18f' : '#6f8294';
-    ctx.font = 'bold 14px system-ui'; ctx.fillText(it.name, x + 10, y + 12);
-    ctx.font = '12px system-ui'; ctx.fillStyle = afford ? '#a9c8dc' : '#5f7080';
-    ctx.fillText(it.desc, x + 10, y + 27);
-    ctx.textAlign = 'right'; ctx.font = 'bold 13px system-ui';
-    ctx.fillStyle = owned ? '#8fd18f' : afford ? '#ffd166' : '#6f8294';
-    ctx.fillText(owned ? 'MAX' : '1 pt', x + rw - 10, y + 12);
+  const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);
+  const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
+  if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, y0 + 60); }
+  choices.forEach((u, i) => {
+    const cost = w.costOf(u), x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.canAfford(u) && atSurface;
+    const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
+    ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
+    ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
     ctx.textAlign = 'left';
-    game.menuRects.push({ x, y, w: rw, h: rh, upgrade: it });
+    ctx.font = 'bold 12px system-ui'; ctx.fillStyle = u.mystery ? '#d8b8ff' : parent ? '#9ed9e3' : '#ffd166';
+    ctx.fillText(parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
+    ctx.font = 'bold 20px system-ui'; ctx.fillStyle = can ? '#e8f4ff' : '#6f8294'; ctx.fillText(u.name, x + 16, y0 + 52);
+    ctx.font = '13px system-ui'; ctx.fillStyle = can ? '#a9c8dc' : '#5f7080';
+    let line = '', ly = y0 + 80; // wrap the description
+    for (const word of u.desc.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > cw - 32) { ctx.fillText(line, x + 16, ly); ly += 17; line = word; } else line = t; }
+    if (line) ctx.fillText(line, x + 16, ly);
+    const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
+    { // gold boxes: levels bought with points; blue boxes (after a gap): the levels only quests can give
+      const bm = w.buyMax(u), qm = u.max > 1 ? u.max - bm : 0;
+      for (let k = 0; k < bm; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
+      for (let k = 0; k < qm; k++) { const bx = x + 16 + (bm + k) * 16 + 6;
+        if (k < bonus) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(bx, y0 + ch - 34, 12, 12); }
+        else { ctx.strokeStyle = 'rgba(159,232,255,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y0 + ch - 33.5, 11, 11); } }
+      if (qm) { ctx.font = '10px system-ui'; ctx.fillStyle = '#7fb8c8'; ctx.fillText('quest', x + 16 + (bm + qm) * 16 + 12, y0 + ch - 24); }
+    }
+    if (u.requiresFull) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed`, x + 16, y0 + ch - 50); }
+    if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4';
+      let txt = `unlocks levels of ${kids.map(k => k.name).join(', ')}`; // trimmed to the card
+      while (txt.length > 4 && ctx.measureText(txt).width > cw - 32) txt = txt.slice(0, -2).trimEnd() + '…';
+      if (txt.endsWith('……')) txt = txt.replace(/…+$/, '…');
+      ctx.fillText(txt, x + 16, y0 + ch - 50); }
+    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillStyle = w.canAfford(u) ? (u.mystery ? '#d8b8ff' : atSurface ? '#ffd166' : '#a08a50') : '#c07a6a'; ctx.fillText(u.mystery ? `${cost} ◆` : `${cost} pt${cost === 1 ? '' : 's'}`, x + cw - 16, y0 + ch - 28); // the price of the next rank
+    game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
+  // the skill tree (overview, not clickable)
+  const mains = U.filter(u => !u.requires), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
+  let hoverU = null;
+  const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34;
+  ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than its main skill', tx0, ty0 - 14);
+  mains.forEach((m, i) => {
+    const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
+    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
+    const row = (u, yy, indent, bold) => {
+      const hov = mx > x + 4 && mx < x + tw - 4 && my > yy - 8 && my < yy + 9;
+      if (hov) { hoverU = u; ctx.fillStyle = 'rgba(127,227,240,0.12)'; ctx.fillRect(x + 6, yy - 8, tw - 12, 17); }
+      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = u.mystery ? (bold ? '#d8b8ff' : '#c2a8e8') : bold ? '#e8f4ff' : '#a9c8dc';
+      ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
+      const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0, bm = w.buyMax(u);
+      for (let k = 0; k < u.max; k++) { // gold = bought, blue = from quests; the quest-only boxes are outlined
+        const qk = k >= bm && u.max > 1, filled = qk ? k - bm < ql : k < bl;
+        if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : u.mystery ? '#d8b8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
+        else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw - 55.5 + k * 12, yy - 3.5, 8, 8); }
+      }
+    };
+    row(m, y + 14, 0, true);
+    kids.forEach((k, j) => row(k, y + 32 + j * 17, 10, false));
+  });
+  if (hoverU) drawSkillTip(ctx, game, hoverU, mx, my);
+  ctx.textAlign = 'left';
+}
+
+// Tooltip for a skill in the tree: what it does, your level, what it needs and what it opens up.
+function drawSkillTip(ctx, game, u, mx, my) {
+  const w = game.whale, U = CONFIG.upgrades, W = game.cw, H = game.ch;
+  const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
+  const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
+  const lines = [[u.name, 'bold 14px system-ui', '#e8f4ff'], [u.desc + (u.max > 1 ? ' (per level)' : ''), '13px system-ui', '#cfe3f0'],
+    u.category ? [`A category of mystery upgrades - you have ${w.mystery} ◆`, '12px system-ui', '#d8b8ff']
+    : u.mystery ? [`Level ${Math.min(1, lv)}/${u.max}  ·  costs ${w.costOf(u)} ◆ mystery point (never from quests)`, '12px system-ui', '#d8b8ff']
+    : u.max > 1 ? [`Bought ${lv}/${w.buyMax(u)} with points  ·  quest levels ${bonus}/${u.max - w.buyMax(u)} (only from quest rewards)`, '12px system-ui', '#ffd166']
+              : [`Level ${Math.min(1, lv + bonus)}/1 (buy it, or get it from a quest)`, '12px system-ui', '#ffd166']];
+  if (parent && !parent.category) lines.push([`Under ${parent.name}: can't have more levels than it (${w.totalLevel(parent.id)} now)`, '12px system-ui', '#9ed9e3']);
+  if (u.requiresFull) lines.push([`Needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed first`, '12px system-ui', '#9ed9e3']);
+  if (kids.length) lines.push([`Opens up: ${kids.map(k => k.name).join(', ')}`, '12px system-ui', '#9ed9e3']);
+  if (!game.canEvolve()) lines.push(['Surface to buy it', '12px system-ui', '#8fa6b8']);
+  ctx.textAlign = 'left';
+  let tw = 0; for (const [t, f] of lines) { ctx.font = f; tw = Math.max(tw, ctx.measureText(t).width); }
+  const bw = Math.min(W - 20, tw + 24), bh = lines.length * 19 + 14;
+  const bx = clamp(mx + 16, 10, W - bw - 10), by = clamp(my + 16, 10, H - bh - 10);
+  ctx.fillStyle = 'rgba(6,20,34,0.97)'; roundRect(ctx, bx, by, bw, bh, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(127,227,240,0.6)'; ctx.lineWidth = 1; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 8); ctx.stroke();
+  lines.forEach(([t, f, c], i) => { ctx.font = f; ctx.fillStyle = c; ctx.fillText(t, bx + 12, by + 17 + i * 19); });
 }
 
 // Pause screen with the sound menu: a slider per channel (drag or click), a mute toggle and Continue.
@@ -1140,7 +1378,9 @@ function drawSoundMenu(ctx, game) {
   if (tools) {
     const ty = py + 116 + rows.length * rowH;
     ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#c9b37a'; ctx.fillText('TESTING', px + 20, ty + 4);
-    button(px + 20, ty + 16, pw - 40, 30, 'Unstuck: move to open water', { action: 'unstuck' });
+    const hw = (pw - 48) / 2;
+    button(px + 20, ty + 16, hw, 30, 'Unstuck', { action: 'unstuck' });
+    button(px + 28 + hw, ty + 16, hw, 30, 'Go to the Veil (open)', { action: 'veil' });
     ctx.font = '12px system-ui'; ctx.fillStyle = '#8fa6b8'; ctx.fillText('Start from save:', px + 20, ty + 60);
     const n = CONFIG.debug.stages.length, gap = 8, sw = (pw - 40 - gap * (n - 1)) / n;
     CONFIG.debug.stages.forEach((f, i) => button(px + 20 + i * (sw + gap), ty + 70, sw, 36, `${i + 1}`,
@@ -1167,4 +1407,22 @@ function overlay(ctx, W, H, title, lines) {
   ctx.font = '16px system-ui, sans-serif'; ctx.fillStyle = '#d8ecf7';
   lines.forEach((l, i) => ctx.fillText(l, W / 2, top + 56 + i * 24));
   ctx.textAlign = 'left';
+}
+
+// Long-range lobbed harpoons are easy to see: a glowing streak along their flight and a hot tip (after the darkness).
+function drawLobs(ctx, game, px) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const h of game.harpoons) {
+    if (!h.lob || !h.trail || h.trail.length < 2) continue;
+    const n = h.trail.length;
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      ctx.strokeStyle = `rgba(255,200,120,${(0.5 * k).toFixed(3)})`; ctx.lineWidth = (2 + 6 * k) * px;
+      ctx.beginPath(); ctx.moveTo(h.trail[i - 1][0], h.trail[i - 1][1]); ctx.lineTo(h.trail[i][0], h.trail[i][1]); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26 * px);
+    g.addColorStop(0, 'rgba(255,240,200,0.9)'); g.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, 26 * px, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
 }

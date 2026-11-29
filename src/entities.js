@@ -15,7 +15,13 @@ const SHAPES = {
               [-30, 7], [-5, 9], [16, 4]],
   shark: [[50, 3], [40, -7], [20, -11], [6, -12], [-4, -30], [-12, -12], [-34, -8], [-42, -4], [-50, -24], [-45, 0], [-50, 10],
           [-40, 5], [-20, 9], [-4, 10], [2, 17], [10, 11], [32, 10]],
-  ray: [[50, 2], [36, -6], [12, -10], [-14, -8], [-26, -3], [-50, -1], [-50, 1], [-26, 3], [-10, 6], [20, 7], [40, 5]],
+  // goblin shark: a long flat blade of a snout jutting forward, and below it the jaw thrust out (extruded), a soft body
+  // with small dorsal fins set far back and a long upper tail lobe
+  goblinShark: [[64, -5], [50, -7], [36, -10], [22, -13], [8, -14], [-4, -13], [-8, -22], [-14, -12], [-26, -10], [-29, -16],
+                [-33, -9], [-46, -5], [-70, -14], [-62, -3], [-52, 3], [-40, 5], [-28, 9], [-14, 11], [-2, 12], [4, 17], [10, 12],
+                [24, 10], [34, 11], [46, 10], [54, 7], [48, 4], [40, 4], [34, 1], [44, -2], [56, -3]],
+  // the manta as the sonar sees it: the 3D model is tilted toward you (viewRoll), so the spread wings are part of it
+  ray: [[50, 2], [40, -8], [24, -40], [10, -74], [2, -70], [-6, -12], [-50, -1], [-50, 1], [-6, 12], [2, 70], [10, 74], [24, 40], [40, 8]],
   octopus: [[50, 0], [44, -16], [28, -24], [10, -20], [0, -10], [-50, -18], [-18, -3], [-50, 2], [-18, 5], [-46, 20], [0, 12],
             [12, 22], [30, 24], [44, 16]],
   squid: [[46, 0], [31, -12], [5, -14], [-8, -9], [-46, -14], [-18, -4], [-54, 0], [-18, 4], [-46, 14], [-8, 9], [5, 14], [31, 12]],
@@ -32,11 +38,11 @@ function speciesById(id) { return CONFIG.species.find(s => s.id === id); }
 class Whale {
   constructor(x, y) {
     this.levels = {};      // upgrade id -> level
-    this.size = 1; this.mass = 0; this.points = 0; this.eatenBy = {};
+    this.size = 1; this.mass = 0; this.points = 0; this.mystery = 0; this.eatenBy = {}; // mystery: points for a future upgrade set (balloon energy)
     this.bonusLevels = {}; // free upgrade levels from quests
     this.scans = {};       // species id (or 'orca') -> number of sonar scans
     this.krakenKnown = new Set(); // revealed kraken scan cells (see kraken.js)
-    this.diet = new Set([CONFIG.species[0].id]); // species you can eat (grows automatically)
+    this.diet = new Set(CONFIG.diet.start || [CONFIG.species[0].id]); // species you can eat (grows automatically)
     this.adapt = {}; this.apex = new Set(); this.zone = null; this.zonePenalty = 0; // depth zones (CONFIG.zones)
     this.stats = null;
     this.recomputeStats();
@@ -53,9 +59,11 @@ class Whale {
   recomputeStats() {
     const old = this.stats, s = { ...CONFIG.whale };
     for (const u of CONFIG.upgrades) {
-      const lv = (this.levels[u.id] || 0) + (this.bonusLevels[u.id] || 0);
+      const lv = Math.min(u.max, (this.levels[u.id] || 0) + (this.bonusLevels[u.id] || 0));
       if (!lv) continue;
       for (const k of [].concat(u.stat)) s[k] = u.mult ? s[k] * Math.pow(u.mult, lv) : s[k] + u.add * lv;
+      for (const e of u.also || []) s[e.stat] = e.mult ? s[e.stat] * Math.pow(e.mult, lv) : s[e.stat] + e.add * lv; // extra stats per level
+      if (u.atMax && lv >= u.max) Object.assign(s, u.atMax); // e.g. Sprint Distance's last level: endless sprint
     }
     if (this.zonePenalty > 0) { // not adapted to this zone yet: weak
       const p = this.zonePenalty;
@@ -79,19 +87,19 @@ class Whale {
   }
 
   // Diet = which species you may eat. Unlocking the next one is an upgrade bought with EP.
-  // a zone's hunters become food once you rule that zone
-  canEat(sp) { return this.diet.has(sp.id) || (!!sp.hunter && this.apex.has(sp.zone)); }
+  // Pure predators (hunters, orcas) are never food - ruling their zone only makes them fear you.
+  canEat(sp) { return !sp.hunter && this.diet.has(sp.id); }
+  rules(sp) { return !!sp.hunter && this.apex.has(sp.zone); } // you rule this predator's zone: it flees from you
   // Tier = position in the food chain. Gap = how many tiers above the top of your diet a species is.
   tierGap(sp) {
     let top = 0;
-    CONFIG.species.forEach((s, i) => { if (this.diet.has(s.id)) top = i; });
+    CONFIG.species.forEach((s, i) => { if (this.diet.has(s.id) && this.inRealm(s)) top = i; });
     return CONFIG.species.indexOf(sp) - top;
   }
   // Anything can be attacked; tiers above your diet are fights that cost health (see struggleFor).
   canHunt(sp) { return true; }
   // Fight cost for a species `gap` tiers above the top of your diet (null if it is in your diet).
   struggleFor(sp) {
-    if (sp.hunter && this.canEat(sp)) return null; // you rule their zone: no longer a fight
     const gap = sp.hunter ? sp.fightGap : this.tierGap(sp), S = CONFIG.struggle; // hunters: a fixed-size fight
     if (gap <= 0) return null;
     return { gap, bites: S.baseBites + S.bitesPerTier * gap, damage: S.damageBase * Math.pow(S.damageGrowth, gap - 1),
@@ -105,12 +113,20 @@ class Whale {
     const ns = 1 + (G.maxSize - 1) * Math.sqrt(Math.min(1, this.mass / G.massForMax));
     if (ns !== this.size) { this.size = ns; this.recomputeStats(); this.updatePoly(); }
   }
-  topSpecies() { let top = CONFIG.species[0]; for (const s of CONFIG.species) if (this.diet.has(s.id)) top = s; return top; }
+  // the realm: the ocean chain, or the neon chain beyond the Veil (this.cosmic = you are in the White, neon.js)
+  inRealm(s) { return !!s.neon === !!this.cosmic; }
+  topSpecies() { let top = null; for (const s of CONFIG.species) if (this.diet.has(s.id) && this.inRealm(s)) top = s; return top || CONFIG.species.find(s => this.inRealm(s)); }
   // The next species in the CURRENT realm (the ocean chain ends at the giant squid; the cosmic chain starts after
   // the ascension, see Game.enterCosmic).
   nextSpecies() {
     const n = CONFIG.species[CONFIG.species.indexOf(this.topSpecies()) + 1];
-    return n && !!n.cosmic === !!this.cosmic ? n : null;
+    return n && this.inRealm(n) ? n : null;
+  }
+  // How many of your top species this diet step needs: quick at first (diet.steps), then diet.unlockAfter.
+  unlockNeed() {
+    const D = CONFIG.diet, chain = CONFIG.species.filter(s => this.inRealm(s));
+    const first = D.start.length - 1, step = chain.indexOf(this.topSpecies()) - first;
+    return step >= 0 && step < D.steps.length ? D.steps[step] : D.unlockAfter;
   }
   isSquid(sp) { return sp.shape === 'squid' || sp.shape === 'giantSquid'; }
 
@@ -120,7 +136,7 @@ class Whale {
     const unlocked = [];
     for (;;) {
       const top = this.topSpecies(), next = this.nextSpecies();
-      if (!next || (this.eatenBy[top.id] || 0) < CONFIG.diet.unlockAfter) break;
+      if (!next || (this.eatenBy[top.id] || 0) < this.unlockNeed()) break;
       this.diet.add(next.id);
       this.points += CONFIG.points.perDietStep + (this.isSquid(next) ? CONFIG.points.squidBonus : 0);
       unlocked.push(next);
@@ -128,10 +144,30 @@ class Whale {
     return unlocked;
   }
 
+  // levels of an upgrade, bought + quest bonus
+  totalLevel(id) { return (this.levels[id] || 0) + (this.bonusLevels[id] || 0); }
+  // how many levels (bought + bonus) an upgrade may have: an upgrade that `requires` another is capped by its level
+  upgradeCap(u) {
+    // requiresFull: these skills must be at their max level first (bought + bonus)
+    if (u.requiresFull && u.requiresFull.some(id => this.totalLevel(id) < CONFIG.upgrades.find(x => x.id === id).max)) return 0;
+    const par = u.requires && CONFIG.upgrades.find(x => x.id === u.requires);
+    return u.requires && !par.category ? Math.min(u.max, this.totalLevel(u.requires)) : u.max; // (a category heading caps nothing)
+  }
+  // multi-level upgrades: the first upgradeSplit.buy levels are bought with points, the rest only come from quests
+  buyMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.buy) : u.max; }
+  questMax(u) { return u.max > 1 ? Math.min(u.max, CONFIG.upgradeSplit.quest) : u.max; }
+  canBuy(u) { return !u.category && (this.levels[u.id] || 0) < this.buyMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  canQuestGive(u) { return !u.mystery && (this.bonusLevels[u.id] || 0) < this.questMax(u) && this.totalLevel(u.id) < this.upgradeCap(u); }
+  // each bought rank costs more: rank 1 = 1 point, rank 2 = 2 (CONFIG.upgradeCost: base + perRank x ranks bought)
+  costOf(u) { const C = CONFIG.upgradeCost; return u.mystery ? u.mysteryCost : C.base + C.perRank * (this.levels[u.id] || 0); }
+  // mystery upgrades (Sentient) are paid in mystery points (◆), the rest in upgrade points
+  wallet(u) { return u.mystery ? this.mystery : this.points; }
+  canAfford(u) { return this.wallet(u) >= this.costOf(u); }
   buy(u) {
-    const lv = this.levels[u.id] || 0;
-    if (lv >= u.max || this.points < 1) return false;
-    this.points -= 1; this.levels[u.id] = lv + 1;
+    const lv = this.levels[u.id] || 0, cost = this.costOf(u);
+    if (!this.canBuy(u) || !this.canAfford(u)) return false;
+    if (u.mystery) this.mystery -= cost; else this.points -= cost;
+    this.levels[u.id] = lv + 1;
     this.recomputeStats();
     return true;
   }
@@ -146,8 +182,11 @@ class Whale {
     this.mouthSeg = [mf[0], mf[1], mb[0], mb[1]]; // eating zone: a capsule along the lower jaw (CONFIG.mouth)
   }
 
-  // The body's physical scale: grows slower than size (size^bodyExp), so the fish stay big next to you.
-  bodyScale() { return Math.pow(this.size, CONFIG.growth.bodyExp); }
+  // The body's physical scale: bodyStart at size 1 -> bodyEnd at maxSize (a small calf at first, so you feel the growth).
+  bodyScale() {
+    const G = CONFIG.growth, e = Math.log(G.bodyEnd / G.bodyStart) / Math.log(G.maxSize);
+    return G.bodyStart * Math.pow(this.size, e);
+  }
 
   // Can the whale bite something at (x, y) with body radius r? (capsule along the jaw, see CONFIG.mouth)
   canReach(x, y, r) {
@@ -162,24 +201,37 @@ class Whale {
     const iy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
     const inWater = this.y > 0 || this.cosmic; // in space there is no surface and no gravity
     const moving = ix !== 0 || iy !== 0;
-    this.sprinting = input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy;
+    // Sprint: no cooldown - hold Shift while you have the food for it (it burns sprintEnergyDrain, 10x what it was).
+    this.sprinting = !!(input.sprint && moving && inWater && this.energy > s.maxEnergy * s.sprintMinEnergy);
     // At the surface (breathing) the whale is slow and heavy: coming up for air is a risk.
     const atSurface = !this.cosmic && inWater && this.y < s.breathDepth * 1.6;
-    const mult = (this.sprinting ? s.sprintMultiplier : 1) * (atSurface ? s.surfaceSpeedMult : 1);
+    this.poisonT = Math.max(0, (this.poisonT || 0) - dt); // stonefish venom (CONFIG.poison)
+    // Momentum (upgrade): swimming straight for a while gives a speed boost
+    const MO = CONFIG.momentum, lv = Math.round(s.momentum || 0);
+    this.momentumK = lv > 0 ? clamp(((this.straightT || 0) - MO.delays[Math.min(lv, MO.delays.length) - 1]) / MO.rampTime, 0, 1) : 0;
+    // the surface only slows you while you stay up there: diving down is never held back
+    const surfaceSlow = atSurface && iy <= 0 ? s.surfaceSpeedMult : 1;
+    const mult = (this.sprinting ? s.sprintMultiplier : 1) * surfaceSlow * (this.poisonT > 0 ? CONFIG.poison.speedMult : 1)
+               * (1 + (MO.boosts[Math.min(lv, MO.boosts.length) - 1] || 0) * this.momentumK)
+               * (1 + (s.hunterBoost || 0) * (this.hunterK || 0)); // Echo Hunter: chasing a fully known prey's echo
     this.atSurface = atSurface;
 
     if (inWater) {
+      // each tail beat is a surge, stronger the bigger you are (CONFIG.whaleLook.pulse)
+      const WL = CONFIG.whaleLook, age = clamp((this.size - 1) / (CONFIG.growth.maxSize - 1), 0, 1);
+      const beat = Math.sin(this.swimPhase || 0), P = lerp(WL.pulse[0], WL.pulse[1], age);
       if (moving) {
-        const l = Math.hypot(ix, iy);
-        this.vx += ix / l * s.accel * mult * dt;
-        this.vy += iy / l * s.accel * mult * dt;
+        const l = Math.hypot(ix, iy), th = 1 + P * beat;
+        this.vx += ix / l * s.accel * mult * th * dt;
+        this.vy += iy / l * s.accel * mult * th * dt;
       }
       const k = Math.exp(-s.drag * dt);
       this.vx *= k; this.vy *= k;
-      const sp = Math.hypot(this.vx, this.vy), max = s.maxSpeed * mult;
+      const sp = Math.hypot(this.vx, this.vy), max = s.maxSpeed * mult * (1 + 0.35 * P * beat);
       if (sp > max) { const f = lerp(1, max / sp, Math.min(1, dt * 4)); this.vx *= f; this.vy *= f; }
     } else {
-      this.vy += 900 * dt; // breaching: gravity in the air
+      this.vy += CONFIG.whale.airGravity * dt; // breaching: gravity in the air
+      if (moving) this.vx += Math.sign(ix) * CONFIG.breach.airControl * Math.sqrt(this.size) * dt; // a little steering in the air
     }
 
     this.x += this.vx * dt; this.y += this.vy * dt;
@@ -196,10 +248,23 @@ class Whale {
     // Animation state for the body model (render only): the tail beats faster and wider with speed,
     // and the body bends into turns.
     const A = CONFIG.whaleLook, sf = clamp(sp / s.maxSpeed, 0, 1.6);
-    this.swimPhase = (this.swimPhase || 0) + dt * (A.beatIdle + A.beatPerSpeed * sf);
+    const prevBeat = Math.sin(this.swimPhase || 0);
+    this.swimPhase = (this.swimPhase || 0) + dt * (A.beatIdle + A.beatPerSpeed * sf) * Math.pow(this.size, A.beatSizeExp); // big = slow, heavy beats
+    if (this.size >= A.beatSoundAt && sf > 0.3 && this.y > 0 && prevBeat < 0 && Math.sin(this.swimPhase) >= 0) game.sfx.beat(clamp((this.size - 1) / 2, 0, 1) * Math.min(1, sf));
     this.swimAmp = lerp(this.swimAmp || 0, A.ampIdle + A.ampPerSpeed * sf, Math.min(1, dt * 3));
     const turn = angleDiff(this.lastAngle ?? this.angle, this.angle) / Math.max(dt, 1e-3);
     this.lastAngle = this.angle;
+    // swimming straight (Momentum): forgiving - only a heading change of more than resetAngle within turnWindow s
+    // (or stopping) resets it; small turns are fine
+    const MOc = CONFIG.momentum, hist = this.headHist || (this.headHist = []);
+    hist.push([this.timeAlive, this.angle]);
+    while (hist.length > 1 && this.timeAlive - hist[0][0] > MOc.turnWindow) hist.shift();
+    let swing = 0;
+    for (const h of hist) swing = Math.max(swing, Math.abs(angleDiff(h[1], this.angle)));
+    if (swing > MOc.resetAngle) { this.straightT = 0; hist.length = 0; }
+    else if (moving && sp > s.maxSpeed * MOc.minSpeed) this.straightT = (this.straightT || 0) + dt;
+    else this.straightT = Math.max(0, (this.straightT || 0) - dt * 4);
+    this.jawOpen = Math.max(0, (this.jawOpen || 0) - dt * 2);
     this.bend = lerp(this.bend || 0, clamp(turn, -2, 2), Math.min(1, dt * 4));
 
     // Breathing (in the cosmic realm the whale is godly: no air needed, no pressure)
@@ -209,9 +274,9 @@ class Whale {
     } else if (this.y < s.breathDepth) {
       if (this.underwater && this.oxygen < s.maxOxygen * 0.95) game.spout(this);
       this.underwater = false;
-      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt);
+      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt * (this.breachAir ? 1 + Math.min(CONFIG.breach.airBonusMax, CONFIG.breach.airBonus * (s.breachPower || 0)) : 1)); // a breach leap: deeper breaths
     } else {
-      if (this.y > s.breathDepth + 50 * this.size) this.underwater = true;
+      if (this.y > s.breathDepth + 50 * this.size) { this.underwater = true; this.breachAir = false; }
       this.oxygen -= (this.sprinting ? s.sprintOxygenDrain : s.oxygenDrain) * dt;
     }
     this.energy -= (this.sprinting ? s.sprintEnergyDrain : s.energyDrain) * dt;
@@ -221,7 +286,8 @@ class Whale {
     if (this.overDepth) this.damage(s.pressureDamage * (1 + (depthM - s.maxDepth) / 200) * dt, 'Crushed by the pressure of the deep.', game, true);
     if (this.oxygen <= 0) { this.oxygen = 0; this.damage(s.suffocateDamage * dt, 'You drowned.', game, true); }
     if (this.energy <= 0) { this.energy = 0; this.damage(s.starveDamage * dt, 'You starved.', game, true); }
-    else if (this.energy > 40 && this.oxygen > 0) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
+    else if (this.energy > 40 && this.oxygen > 0 && !(this.poisonT > 0)) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
+    if (this.poisonT > 0) this.damage(CONFIG.poison.damage * s.maxHealth * dt, this.poisonReason || 'Poisoned.', game, true);
     this.invuln -= dt;
   }
 
@@ -296,7 +362,7 @@ class Whale {
   }
 
   damage(amount, reason, game, continuous = false) {
-    if (!this.alive) return;
+    if (!this.alive || !Number.isFinite(amount)) return; // a bad number must never break the health bar
     if (!continuous) {
       if (this.invuln > 0) return;
       this.invuln = this.stats.invulnTime;
@@ -306,6 +372,8 @@ class Whale {
     }
     this.health -= amount;
     this.lastDamage = reason;
+    if (this.health <= 0 && game && lastChance(game, this)) return; // the first death in a while: booted away from danger instead (life.js)
+    if (this.health <= 0 && game && secondChance(game, this)) return; // the Sentient extra life (life.js)
     if (this.health <= 0) { this.health = 0; this.alive = false; }
   }
 }
@@ -324,7 +392,7 @@ class Creature {
     this.planT = (this.planT || 0) - dt;
     if (this.planT <= 0 || this.planVx === undefined) {
       const dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy) || 1;
-      this.planVx = dx / d * speed; this.planVy = dy / d * speed; this.planTurn = turn;
+      this.planVx = dx / d * speed; this.planVy = dy / d * speed; this.planTurn = turn * (this.turnMult || 1); // gliders turn wide
       const C = CONFIG.creatures;
       this.planT = C.reactionTime * (1 + rand(-C.reactionJitter, C.reactionJitter));
     }
@@ -374,11 +442,34 @@ class Creature {
       const vn = this.vx * res.nx + this.vy * res.ny;
       if (vn < 0) { this.vx -= res.nx * vn; this.vy -= res.ny * vn; }
     }
-    if (Math.hypot(this.vx, this.vy) > 4) {
+    const vNow = Math.hypot(this.vx, this.vy);
+    const maxRate = weightRate(this); // big animals: a hard cap on how fast they can turn (CONFIG.weight)
+    if (vNow > 4) {
       const ta = Math.atan2(this.vy, this.vx);
-      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * 5));
+      // the big squids snap round only while moving with purpose - drifting slowly in a glide they turn calmly (no jitter)
+      const tk = this.move && this.move.dime && this.sp && vNow < this.sp.speed * 0.8 ? 3 : (this.turnK || 5);
+      let d = angleDiff(this.angle, ta) * Math.min(1, dt * tk * turnScale(this)); // turnK: quick turners; big = slow
+      if (maxRate < Infinity) d = clamp(d, -maxRate * dt, maxRate * dt);
+      this.angle = wrapAngle(this.angle + d);
+    }
+    if (maxRate < Infinity && vNow > 1) { // weight: a heavy body can't slide sideways or reverse on the spot - its
+      const k = Math.min(1, CONFIG.weight.align * dt), hx = Math.cos(this.angle), hy = Math.sin(this.angle); // swim follows its heading
+      this.vx += (hx * vNow - this.vx) * k; this.vy += (hy * vNow - this.vy) * k;
     }
     this.updatePoly();
+  }
+  // Hard depth limits: never above depthMin (or below depthMax), and big animals stay near the depth they spawned at.
+  keepDepth(dMin, dMax) {
+    const K = CONFIG.depthKeep;
+    if (this.homeY === undefined) this.homeY = this.y;
+    let lo = dMin, hi = dMax;
+    if (this.pursuing) this.homeY = this.y; // chasing you: it follows you up and down (and settles where the chase ended)
+    else if ((this.length || 100 * this.scale) >= K.bigLength && !(this.sp && this.sp.tracker)) { // the goblin shark follows you up and down
+      const band = clamp(this.homeY * K.homeBand, K.homeBandMin, K.homeBandMax);
+      lo = Math.max(lo, this.homeY - band); hi = Math.min(hi, this.homeY + band);
+    }
+    if (this.y < lo) { this.y = lo; if (this.vy < 0) this.vy = 0; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; this.updatePoly(); }
+    else if (this.y > hi && hi > lo) { this.y = hi; if (this.vy > 0) this.vy = 0; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; this.updatePoly(); }
   }
   updatePoly() {
     this.poly = transformShape(SHAPES[this.shapeName], this.x, this.y, this.angle, this.scale);
@@ -399,12 +490,14 @@ class Prey extends Creature {
     const gs = CONFIG.population.groupSpread;
     this.ox = rand(-gs, gs) * spread; this.oy = rand(-gs, gs) * 0.6 * spread;
     this.fleeT = 0; this.wx = x; this.wy = y; this.wt = 0;
-    this.hp = sp.hp || 0; this.biteT = 0; this.attackT = 0;
+    this.hp = sp.hp || 0; this.biteT = 0; this.attackT = 0; if (sp.agile) this.agile = true; // (swordfish: fast turner, no weight cap)
     this.chaseT = 0; this.restT = 0; // attackers give up after a while
     this.stamina = 1; this.exhausted = false;
     this.noticed = false; this.noticeT = 0;
     this.mode = 'cruise'; this.modeT = rand(1, 6); this.pauseT = 0; this.anchor = { x, y };
     this.phase = rand(0, TAU);
+    this.regrabT = 0; this.held = false; // grabbing (life.js)
+    setupMove(this); // how it moves (CONFIG.moves)
   }
 
   bodyRadius() { return Math.min(this.length * 0.12, 60); }
@@ -462,29 +555,49 @@ class Prey extends Creature {
 
   update(dt, game) {
     const sp = this.sp, w = game.whale;
-    this.biteT -= dt; this.attackT -= dt; this.restT -= dt;
-    const d = dist(this.x, this.y, w.x, w.y);
+    this.biteT -= dt; this.attackT -= dt; this.restT -= dt; this.regrabT -= dt;
+    const d = dist(this.x, this.y, w.x, w.y), wasFleeing = this.fleeT > 0;
     const edible = w.canEat(sp), huntable = w.canHunt(sp);
     // A huge whale is noticed from far away (pressure wave, noise), so small prey escapes big whales easily.
-    const sense = 150 + this.length + CONFIG.growth.preyNoticePerSize * w.size;
+    const ST0 = CONFIG.stealth, quiet = ST0.quietNotice + (1 - ST0.quietNotice) * w.stats.sonarLoudnessMult; // Quiet Clicks: get closer unnoticed
+    const sense = (150 + this.length + CONFIG.growth.preyNoticePerSize * w.size) * quiet;
+    // skittish prey (tuna) bolts only so long, then calms down and ignores you for a while
+    const SK = sp.skittish;
+    if (SK) {
+      this.calmT = (this.calmT || 0) - dt;
+      if (this.fleeT > 0) { this.runT = (this.runT || 0) + dt; if (this.runT > SK.run) { this.fleeT = 0; this.runT = 0; this.calmT = SK.calm; this.planT = 0; } }
+    }
     const a = sp.attack;
-    const attacking = a && w.alive && this.restT <= 0 && (!edible || (sp.hp && !sp.hunter)) && d < a.range + this.length;
+    // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
+    // attackers: too big for you to eat yet, the boss - or simply BIGGER than you (CONFIG.aggression), unless you rule its zone
+    const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
+    const tracked = sp.tracker && trackerUpdate(this, dt, game); // the goblin shark hunts by your sonar pings (life.js)
+    const AG = CONFIG.aggression; // attackers notice you from further, chase harder (still below your swim) and longer
+    // once it has gone for you it PURSUES: it keeps following you well beyond the range it noticed you at (followMult),
+    // for at least minChase s, before it gives up and rests
+    const canAttack = !sp.tracker && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger);
+    const reach = a ? a.range * AG.rangeMult + this.length : 0;
+    let attacking = canAttack && (d < reach || (this.pursuing && d < reach * AG.followMult));
     if (attacking) {
       this.chaseT += dt;
-      if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
+      if (this.chaseT > Math.max(AG.minChase, a.chaseTime * AG.chaseTimeMult)) { this.restT = a.rest; this.chaseT = 0; attacking = false; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
+    this.pursuing = attacking;
 
-    if (attacking) {
-      this.steer(w.x, w.y, a.chaseSpeed, dt, 2);
+    if (tracked) { /* steered by trackerUpdate */ }
+    else if (attacking) {
+      this.steer(w.x, w.y, Math.max(a.chaseSpeed, w.stats.maxSpeed * AG.chaseVsSwim), dt, 2);
       if (this.attackT <= 0 && this.touches(w)) {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
         this.attackT = sp.attack.cooldown;
       }
-    } else if (huntable && w.alive && d < (this.group ? sense * 0.35 : sense)) {
+    } else if (huntable && w.alive && !(this.calmT > 0) && d < (this.group ? sense * 0.35 : sense)) {
       if (this.notices(w, dt)) this.fleeT = 1.2; // schooling fish only break formation when the whale is really close
     } else { this.noticed = false; this.noticeT = 0; }
 
-    if (attacking) { /* already steering */ }
+    const fleeing = !attacking && this.fleeT > 0;
+    if (fleeing) this.luredBy = null; // fear beats the anglerfish's light
+    if (attacking || tracked) { /* already steering */ }
     else if (this.fleeT > 0) {
       this.fleeT -= dt;
       const ST = CONFIG.preyStamina;
@@ -492,8 +605,10 @@ class Prey extends Creature {
         this.stamina -= dt / ST.endurance;
         if (this.stamina <= 0) { this.stamina = 0; this.exhausted = true; }
       }
-      const fleeSpeed = this.exhausted ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed;
-      this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), fleeSpeed, dt, 3);
+      const fleeSpeed = (this.exhausted && !sp.noTire ? sp.fleeSpeed * ST.exhaustedSpeed : sp.fleeSpeed);
+      preyFleeSteer(this, w, fleeSpeed, dt); // darters flash-turn (life.js)
+    } else if (this.luredBy && followLure(this, dt, sp.speed)) {
+      // drawn toward an anglerfish's light
     } else if (this.group) {
       // Stay with the school: hurry back when out of formation, flee together when the school flees.
       const g = this.group, L = CONFIG.fishLife, sp2 = Math.max(1, this.length / 30);
@@ -531,13 +646,23 @@ class Prey extends Creature {
       this.stamina = Math.min(1, this.stamina + ST.recoverPerSec * dt);
       if (this.exhausted && this.stamina >= ST.recoverTo) this.exhausted = false;
     }
-    if (!sp.nearFloor) {
-      if (this.y < sp.depthMin) this.vy += 80 * dt;
-      if (this.y > sp.depthMax) this.vy -= 80 * dt;
+    preyMoveExtras(this, dt, game, fleeing, attacking || tracked, fleeing && !wasFleeing); // jets, bursts, lunges, ink
+    if (fleeing && sp.fleeVsYou) { // the swordfish: always a bit quicker than you - its swerves never cost it the lead
+      const away = Math.atan2(this.y - w.y, this.x - w.x), FS = CONFIG.swordFlee;
+      const a = away + clamp(angleDiff(away, Math.atan2(this.vy, this.vx)), -FS.swerveMax, FS.swerveMax);
+      const v = Math.hypot(this.vx, this.vy), sp2 = v + (sp.fleeSpeed - v) * Math.min(1, FS.accel * dt);
+      this.vx = Math.cos(a) * sp2; this.vy = Math.sin(a) * sp2;
+    }
+    if (!sp.nearFloor) { // stay in the depth band: big deep fish never come up to the surface, even fleeing
+      if (this.y < sp.depthMin) { this.vy += (80 + (sp.depthMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
+      if (this.y > sp.depthMax) { this.vy -= (80 + (this.y - sp.depthMax) * 2) * dt; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; }
       const A = CONFIG.terrainAvoid;
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }
     this.integrate(dt, game, this.bodyRadius());
+    if (!sp.nearFloor) this.keepDepth(this.tracking ? Math.min(sp.depthMin, CONFIG.tracker.chaseUpTo) : sp.depthMin, sp.depthMax); // big deep fish never come up (a tracking Goblin Shark follows you up to the Abyss's top)
+    preyPostMove(this, dt);
+    if (this.sp.trailTentacles) updateTrailTentacles(this, game.time); // giant squid: two long tentacles trail along its path
   }
 
   // Does this creature's front touch the whale?
@@ -587,7 +712,8 @@ class Pod {
   }
   giveUp(game) {
     const c = this.center();
-    this.alertT = 0; this.chaseT = 0; this.tiredT = CONFIG.orca.giveUpCooldown;
+    const G = CONFIG.orca.aggression, k = game.orcaAggression();
+    this.alertT = 0; this.chaseT = 0; this.tiredT = lerp(CONFIG.orca.giveUpCooldown, G.lateGiveUp, k); // rest less as they get bolder
     this.x = c.x; this.y = c.y; this.pick(game);
   }
   center() {
@@ -610,9 +736,10 @@ class Pod {
     this.tiredT -= dt;
     if (this.alertT > 0) {
       this.alertT -= dt;
-      this.chaseT += dt;
       const w = game.whale;
-      if (this.chaseT > CONFIG.orca.maxChase || !this.inTerritory(this.tx, this.ty) || !w.alive) { this.giveUp(game); return; }
+      // only the close chase counts toward giving up - the approach from afar doesn't
+      if (this.members.some(m => dist(m.x, m.y, w.x, w.y) < CONFIG.orca.approachDist * w.size)) this.chaseT += dt;
+      if (this.chaseT > lerp(CONFIG.orca.maxChase, CONFIG.orca.aggression.lateMaxChase, game.orcaAggression()) || !this.inTerritory(this.tx, this.ty) || !w.alive) { this.giveUp(game); return; }
       this.updateTactics(dt, w);
       if (this.alertT <= 0) { const c = this.center(); this.x = c.x; this.y = c.y; this.chaseT = 0; this.pick(game); }
       return;
@@ -629,7 +756,7 @@ class Pod {
 
 class Orca extends Creature {
   constructor(x, y, pod) {
-    super('predator', 'orca', x, y, rand(0.95, 1.1));
+    super('predator', 'orca', x, y, rand(0.95, 1.1)); this.agile = true; // orcas are agile hunters: no weight cap on turning
     this.pod = pod; this.biteT = 0;
     this.ox = rand(-140, 140); this.oy = rand(-80, 80);
   }
@@ -638,16 +765,9 @@ class Orca extends Creature {
     this.biteT -= dt; this.sprintT = (this.sprintT || 0) - dt; this.sprintCd = (this.sprintCd || 0) - dt;
     const d = dist(this.x, this.y, w.x, w.y);
     const sight = c.sightRange * lightAt(w.y) + c.closeSense * w.size;
-    const ruled = w.apex.has('shallows'); // you rule the Shallows: the orcas are prey now and keep away
-    if (ruled) {
-      pod.alertT = 0;
-      if (d < sight + 300 * w.size) this.steer(this.x + (this.x - w.x), this.y + (this.y - w.y), c.huntSpeed * 0.9, dt, 3);
-      else this.steer(pod.x + this.ox, pod.y + this.oy, c.patrolSpeed, dt, 1.2);
-      this.avoidTerrain(dt, game, CONFIG.terrainAvoid.minMargin); this.integrate(dt, game);
-      return;
-    }
-    if (w.alive && d < sight) pod.alert(w.x, w.y, w.size);
-    const sees = pod.alertT > 0 && w.alive && d < sight;
+    // orcas are always a threat: they come for you whenever you are within huntRange (and in their depth), seen or not
+    if (w.alive && (d < sight || d < c.huntRange * w.size)) pod.alert(w.x, w.y, w.size);
+    const sees = pod.alertT > 0 && w.alive && (d < sight || d < c.huntRange * w.size); // they track you by echolocation
 
     if (pod.alertT > 0) {
       let tx, ty;
@@ -658,12 +778,19 @@ class Orca extends Creature {
         tx = w.x + Math.cos(a) * R; ty = w.y + Math.sin(a) * R * 0.7;
         // far from my slot? sprint for a moment to get into a better position
         if (this.sprintCd <= 0 && dist(this.x, this.y, tx, ty) > R * c.sprintIfOffBy) {
-          this.sprintT = c.sprintTime; this.sprintCd = c.sprintCooldown; this.planT = 0;
+          this.sprintT = c.sprintTime; this.sprintCd = lerp(c.sprintCooldown, c.aggression.lateSprintCooldown, game.orcaAggression()); this.planT = 0;
         }
       } else if (sees) { tx = w.x; ty = w.y; }
       else { tx = pod.tx + this.ox * 0.6; ty = pod.ty + this.oy * 0.6; }
+      // you sprint away and have Sprint Muscles: they sprint after you
+      const sprintLv = w.totalLevel('sprint');
+      if (sees && sprintLv > 0 && w.sprinting && this.sprintCd <= 0 && d < c.approachDist * w.size) {
+        this.sprintT = c.sprintTime; this.sprintCd = lerp(c.sprintCooldown, c.aggression.lateSprintCooldown, game.orcaAggression()); this.planT = 0;
+      }
+      const sprintMult = c.sprintMult * (1 + c.aggression.sprintPerLevel * sprintLv);
       ty = clamp(ty, c.depthMin, c.depthMax);
-      this.steer(tx, ty, c.huntSpeed * (this.sprintT > 0 ? c.sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
+      const far = d > c.approachDist * w.size; // closing in from afar is fast; near you they hunt below your swim speed
+      this.steer(tx, ty, far ? c.approachSpeed : c.huntSpeed * (this.sprintT > 0 ? sprintMult : 1), dt, this.sprintT > 0 ? 4 : 2.5);
     } else {
       this.steer(pod.x + this.ox, pod.y + this.oy, c.patrolSpeed, dt, 1.2);
     }
@@ -686,7 +813,8 @@ class Ship {
     this.x = x; this.y = 0; this.dir = Math.random() < 0.5 ? -1 : 1;
     this.homeX = x;       // patrols around its home while it has no idea where you are
     this.offset = offset; // fan out from the predicted surfacing point so several ships cover more water
-    this.cool = 0; this.bob = rand(0, 10);
+    this.cool = rand(0, CONFIG.ship.harpoonCooldown); this.bob = rand(0, 10); // ships don't all fire in step
+    this.speedK = rand(CONFIG.ship.speedVar[0], CONFIG.ship.speedVar[1]); // each ship its own pace
     this.hp = CONFIG.ship.hp; this.hitT = 0; this.sinking = false; this.sinkT = 0; this.tilt = 0;
     this.solid = makeSolid('human', [], this);
     this.update(0, null);
@@ -704,13 +832,20 @@ class Ship {
     }
     const speed = lerp(c.speed, c.maxSpeed, heat);
     const intel = game && game.whaleIntel;
-    if (intel && heat > 0) {
+    if (intel) { // they always go after your last known blow (even before the heat rises)
       // Sail to where the whale is predicted to surface: last known position + heading, plus some error.
-      const age = Math.min(game.time - intel.t, c.maxLeadTime);
-      const tx = intel.x + intel.vx * age * lerp(0.4, 0.95, heat) + intel.err + this.offset * lerp(1, 0.35, heat);
-      const dx = tx - this.x;
+      // each ship has a mind of its own: it re-plans only now and then, with its own guess and sometimes a wrong hunch
+      this.rethinkT = (this.rethinkT || 0) - dt;
+      if (this.rethinkT <= 0 || this.tx === undefined) {
+        this.rethinkT = rand(c.rethink[0], c.rethink[1]);
+        const age = Math.min(game.time - intel.t, c.maxLeadTime);
+        this.tx = intel.x + intel.vx * age * lerp(0.4, 0.95, heat) + intel.err + this.offset * lerp(1, 0.35, heat)
+                + rand(-1, 1) * c.guessError * Math.max(0.2, 1.2 - heat);
+        if (Math.random() < c.hunchChance) this.tx += rand(-1, 1) * c.hunchRange; // a wrong hunch: searches elsewhere
+      }
+      const dx = this.tx - this.x, sp = speed * this.speedK;
       if (Math.abs(dx) > 5) this.dir = dx > 0 ? 1 : -1;
-      this.x += clamp(dx, -speed * dt, speed * dt);
+      this.x += clamp(dx, -sp * dt, sp * dt);
       this.homeX = this.x;
     } else {
       this.x += this.dir * speed * dt;
@@ -732,9 +867,9 @@ class Ship {
       const tx = w.x + w.vx * t, ty = w.y + w.vy * t;
       game.harpoons.push(new Harpoon(sx, sy, Math.atan2(ty - sy, tx - sx), v));
       game.sfx.harpoon(1 - Math.abs(w.x - this.x) / range);
-      this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat);
-    } else if (w.alive && this.cool <= 0 && w.y < c.surfaceShotDepth * w.size &&
-               Math.abs(w.x - this.x) < lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)) {
+      this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
+    } else if (w.alive && this.cool <= 0 && w.y < c.surfaceShotDepth * w.size && Math.abs(w.x - this.x) > range * c.deadZone && // dead space
+               Math.abs(w.x - this.x) < range * c.deadZone + lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)) { // lobs reach a band beyond it
       // Long-range lob over the water at a whale breathing at the surface.
       const sx = this.x + this.dir * 110, sy = -20, v = c.lobSpeed, g = Harpoon.gravity;
       let tx = w.x, ty = Math.max(w.y, 0), ang = null;
@@ -745,10 +880,10 @@ class Ship {
         tx = w.x + w.vx * t; ty = Math.max(0, w.y + w.vy * t);
       }
       if (ang !== null) {
-        const h = new Harpoon(sx, sy, ang, v); h.life = c.lobLife;
+        const h = new Harpoon(sx, sy, ang, v); h.life = c.lobLife; h.lob = true; h.trail = [];
         game.harpoons.push(h);
-        game.sfx.harpoon(1 - Math.abs(w.x - this.x) / (lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)));
-        this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat);
+        game.sfx.harpoon(1 - Math.abs(w.x - this.x) / (range * c.deadZone + lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)));
+        this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
       }
     }
   }
@@ -774,12 +909,13 @@ class Harpoon {
     else { const k = Math.exp(-0.9 * dt); this.vx *= k; this.vy *= k; }
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.angle = Math.atan2(this.vy, this.vx);
+    if (this.trail) { this.trail.push([this.x, this.y]); if (this.trail.length > 40) this.trail.shift(); } // lobs leave a visible streak
     this.life -= dt;
     if (this.life <= 0 || game.world.blocked(this.x, this.y)) { this.dead = true; return; }
     const tip = transformShape([[20, 0]], this.x, this.y, this.angle)[0];
     const w = game.whale;
-    if (w.alive && pointInPoly(tip[0], tip[1], w.poly)) {
-      w.damage(CONFIG.ship.harpoonDamage, 'Harpooned by whalers.', game);
+    if (w.alive && (pointInPoly(tip[0], tip[1], w.poly) || (this.lob && dist(this.x, this.y, w.x, w.y) < 30 * w.bodyScale()))) {
+      w.damage(this.damage ?? CONFIG.ship.harpoonDamage, this.reason || 'Harpooned by whalers.', game);
       this.dead = true;
     }
   }
