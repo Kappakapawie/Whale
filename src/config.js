@@ -357,6 +357,14 @@ const CONFIG = {
     glide:  { turnMult: 0.4, turnK: 2.2 },
     stalk:  { weave: 0.5, weaveSpeed: 0.6, impulse: 1.5, lungeRange: 260, turnK: 4 },
     oarfish:{ turnK: 3 },
+    // the big squids (Humboldt, giant, void squid): they move in BURSTS (a jet that sets their speed to burst x, then a
+    // glide) and turn on a dime (dime: no big-animal turn slowdown, turnK snaps the body). Close to you while fleeing
+    // they juke sideways (evadeAngle off the line away from you, evadeBurst x fleeSpeed, every evadeCooldown s); when
+    // attacking they brace for strikeWind s, then shoot straight at you (strikeSpeed x attack.chaseSpeed, aimed at that
+    // moment) for strikeTime s, whip round and strike again after strikeCooldown. Ranges are in your body lengths.
+    bigsquid: { dime: true, turnK: 22, period: [1.3, 2.3], burst: 1.9, fleeBurst: 1.35, glide: 1.5, startle: 2.4,
+                inkCooldown: 8, inkSize: 1.4, evadeRange: 1.4, evadeAngle: 1.35, evadeBurst: 1.45, evadeCooldown: [1.1, 2.0],
+                strikeRange: 2.2, strikeWind: 0.35, strikeSpeed: 3.4, strikeTime: 0.55, strikeCooldown: [1.5, 2.6] },
   },
 
   // The food chain, smallest to largest. Only sardines are on the menu at first. Eating `diet.unlockAfter`
@@ -385,7 +393,7 @@ const CONFIG = {
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
       mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 9, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' }, // plenty of deep octopuses
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
-      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet',
+      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'bigsquid',
       attack: { damage: 8, cooldown: 1.2, range: 300, chaseSpeed: 30, chaseTime: 4, rest: 25 } }, // humboldt squid are aggressive
     { id: 'toothfish', name: 'Toothfish',      shape: 'fatfish',   length: 68,  color: '#8a7a55', minSize: 1.6,      // 1.8 m
       mass: 32,  ep: 10,  energy: 40,  depthMin: 1300, depthMax: 4200, count: 5, speed: 25, fleeSpeed: 100, scavenger: true },
@@ -408,7 +416,7 @@ const CONFIG = {
     { id: 'oarfish',   name: 'Oarfish',        shape: 'oarfish',   length: 300, color: '#b9c3cf', minSize: 2.4,      // 8 m
       mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 18000, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
-      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 18000, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
+      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 18000, count: 1, speed: 30, fleeSpeed: 80, move: 'bigsquid',
       hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 28, chaseTime: 10, rest: 15 },
       // two very long feeding tentacles trail behind it along the path it swam (life.js updateTrailTentacles); they
       // echo on sonar. length/spread/width in body lengths; spacing = path sample distance in units
@@ -431,7 +439,7 @@ const CONFIG = {
       mass: 170, ep: 170, energy: 240, depthMin: 9000, depthMax: 18000, count: 4, speed: 14, fleeSpeed: 60,
       glow: { c: [255, 240, 200], pts: [[10, 0]], r: 26, speed: 1 } },
     { id: 'voidsquid',  name: 'Void Squid',   shape: 'squid',     length: 420, color: '#4a3d8a', minSize: 3,
-      mass: 220, ep: 220, energy: 300, depthMin: 9500, depthMax: 18000, count: 3, speed: 30, fleeSpeed: 85,
+      mass: 220, ep: 220, energy: 300, depthMin: 9500, depthMax: 18000, count: 3, speed: 30, fleeSpeed: 85, move: 'bigsquid',
       glow: { c: [140, 120, 255], pts: [[30, 0], [-30, -8], [-30, 8]], r: 12, speed: 2.2 },
       attack: { damage: 14, cooldown: 1.4, range: 500, chaseSpeed: 30, chaseTime: 5, rest: 30 } },
     { id: 'starfin',    name: 'Starfin',      shape: 'tuna',      length: 460, color: '#ffd98a', minSize: 3,

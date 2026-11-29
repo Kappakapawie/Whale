@@ -274,6 +274,7 @@ function setupMove(p) {
   if (!M) return;
   p.turnK = M.turnK; p.turnMult = M.turnMult || 1;
   p.jetT = rand(0, 1.5); p.zigT = 0; p.zigA = 0; p.burstT = 0; p.inkT = 0; p.lungeT = 0;
+  p.evadeT = rand(0, 1); p.strikeT = rand(0.5, 1.5); p.windT = 0;
 }
 
 // Fleeing steering: darters flash-turn, the rest swim straight away.
@@ -307,6 +308,41 @@ function preyMoveExtras(p, dt, game, fleeing, attacking, startled) {
         const dx = p.planVx ?? p.vx, dy = p.planVy ?? p.vy, l = Math.hypot(dx, dy) || 1; // jet along where it wants to go
         p.vx += dx / l * v; p.vy += dy / l * v;
       } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between jets slows it
+      break; }
+    case 'bigsquid': { // the big squids: bursts + glides, and they turn on a dime to evade you or to strike
+      const w = game.whale, d = dist(p.x, p.y, w.x, w.y), body = 190 * w.bodyScale();
+      p.jetT -= dt; p.inkT -= dt; p.evadeT -= dt; p.strikeT -= dt;
+      const shoot = (a, v, plan, hold) => { // set the velocity outright (no momentum to fight: a turn on a dime)
+        p.vx = Math.cos(a) * v; p.vy = Math.sin(a) * v;
+        p.planVx = Math.cos(a) * plan; p.planVy = Math.sin(a) * plan; p.planT = hold; p.planTurn = 1.5;
+      };
+      if (startled && p.inkT <= 0) {
+        p.inkT = M.inkCooldown; game.spawnInk(p.x, p.y, Math.max(14, p.length * M.inkSize * 0.5), game.echoClass(p.solid), p.vx, p.vy);
+      }
+      if (attacking) {
+        if (p.windT > 0) { // bracing: it draws back, then shoots straight at where you are NOW
+          p.windT -= dt; const k = Math.exp(-6 * dt); p.vx *= k; p.vy *= k;
+          if (p.windT <= 0) shoot(Math.atan2(w.y - p.y, w.x - p.x), sp.attack.chaseSpeed * M.strikeSpeed, sp.attack.chaseSpeed, M.strikeTime);
+          break;
+        }
+        if (p.strikeT <= 0 && d < M.strikeRange * body + p.length * 0.5) {
+          p.windT = M.strikeWind; p.strikeT = M.strikeWind + M.strikeTime + rand(M.strikeCooldown[0], M.strikeCooldown[1]);
+          break;
+        }
+      } else if (fleeing && p.evadeT <= 0 && d < M.evadeRange * body + p.length * 0.6) {
+        // you're close: a sharp juke sideways, away from the way you are heading
+        const away = Math.atan2(p.y - w.y, p.x - w.x), cross = w.vx * (p.y - w.y) - w.vy * (p.x - w.x);
+        const side = Math.abs(cross) > 1 ? Math.sign(cross) : (Math.random() < 0.5 ? -1 : 1);
+        shoot(away + side * M.evadeAngle * rand(0.7, 1), sp.fleeSpeed * M.evadeBurst, sp.fleeSpeed, 0.5);
+        p.evadeT = rand(M.evadeCooldown[0], M.evadeCooldown[1]); p.jetT = rand(M.period[0], M.period[1]) * 0.5;
+        break;
+      }
+      if (p.jetT <= 0) { // a burst along where it wants to go
+        p.jetT = rand(M.period[0], M.period[1]) * (fleeing ? 0.6 : 1);
+        const dx = p.planVx ?? p.vx, dy = p.planVy ?? p.vy;
+        const base = fleeing ? sp.fleeSpeed * M.fleeBurst : sp.speed * M.burst;
+        shoot(Math.atan2(dy, dx), base, Math.hypot(dx, dy) || sp.speed, 0.3);
+      } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between bursts
       break; }
     case 'sword': // swordfish: zigzags even while cruising, and when fleeing it swerves constantly
       if (!fleeing) {

@@ -425,9 +425,12 @@ class Creature {
       const vn = this.vx * res.nx + this.vy * res.ny;
       if (vn < 0) { this.vx -= res.nx * vn; this.vy -= res.ny * vn; }
     }
-    if (Math.hypot(this.vx, this.vy) > 4) {
+    const vNow = Math.hypot(this.vx, this.vy);
+    if (vNow > 4) {
       const ta = Math.atan2(this.vy, this.vx);
-      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * (this.turnK || 5) * turnScale(this))); // turnK: quick turners; big = slow
+      // the big squids snap round only while moving with purpose - drifting slowly in a glide they turn calmly (no jitter)
+      const tk = this.move && this.move.dime && this.sp && vNow < this.sp.speed * 0.8 ? 3 : (this.turnK || 5);
+      this.angle = wrapAngle(this.angle + angleDiff(this.angle, ta) * Math.min(1, dt * tk * turnScale(this))); // turnK: quick turners; big = slow
     }
     this.updatePoly();
   }

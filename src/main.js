@@ -893,9 +893,11 @@ class Game {
       // a boss never comes back, so it can't be eaten 10 times: beating it opens the next species at once
       const nx = CONFIG.species[CONFIG.species.indexOf(sp) + 1];
       if (nx && !w.diet.has(nx.id)) { w.diet.add(nx.id); w.points += CONFIG.points.perDietStep;
-        this.say(`Something glimmers in the abyss below: you can now hunt the ${nx.name}! +${CONFIG.points.perDietStep} upgrade point`, 6, '#ffd166'); }
-      this.wonSpecies = sp; this.state = 'won';
+        this.say(`You beat the ${sp.name}! Something glimmers in the abyss below: you can now hunt the ${nx.name}. +${CONFIG.points.perDietStep} upgrade point`, 7, '#ffd166');
+        this.popup(w.x, w.y - 120 * w.bodyScale(), `${sp.name.toUpperCase()} DEFEATED`, '#ffd166');
+      }
       this.saveBest();
+      if (!nx) { this.wonSpecies = sp; this.state = 'won'; } // only the very last boss (the Star Serpent) ends the chain
     }
   }
 

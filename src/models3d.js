@@ -110,7 +110,7 @@ const MODELS3D = {
 };
 
 // Big animals turn slowly: 1 for small ones, down to 0.3 for the giants (length in body units).
-function turnScale(c) { return clamp(Math.sqrt(90 / (c.length || 100 * c.scale)), 0.3, 1); }
+function turnScale(c) { return c.move && c.move.dime ? 1 : clamp(Math.sqrt(90 / (c.length || 100 * c.scale)), 0.3, 1); } // dime: the big squids turn sharply
 
 // ---- per-creature orientation (yaw / roll / pitch) and swim animation, advanced at draw time
 function anim3d(c, t) {

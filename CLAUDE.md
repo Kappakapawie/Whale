@@ -3,7 +3,7 @@
 ## Vision (read this first)
 
 You play a **sperm whale** that starts small and **eats its way up a 12-step food chain** (sardine → … → oarfish),
-growing a little with every meal, until it is big enough to fight the final boss: the **Giant Squid**. Each meal
+growing a little with every meal, until it is big enough to fight the **Giant Squid** - a boss, but NOT the end: the food chain continues after it. Each meal
 moves you up the food chain (eat 10 of your top prey to unlock the next). Upgrades come from scarce upgrade points
 and from quests. Orca pods threaten you while you're small; once you
 are about half of max size, **whaling ships** start hunting you at the surface. You must keep returning to the surface
@@ -27,9 +27,9 @@ adaptation you RULE the zone and its predators fear you and flee (pure predators
 down makes you weak again.
 
 **After the boss - the abyss glimmer chain.** (The cosmic realm and the trench ascension were REMOVED at the user's
-request - don't bring them back.) Beating the Giant Squid opens a second food chain of glowing creatures in the
+request - don't bring them back.) Beating the Giant Squid (a popup + message, the game goes on - no win screen) opens a second food chain of glowing creatures in the
 bottomless abyss (3000-7200 m): Star Minnow -> Comet Eel -> Nebula Ray -> Moon Jelly -> Void Squid -> Starfin -> the
-Star Serpent boss. Before that they already swim down there as glowing mysteries you can't eat yet. Only some of
+Star Serpent boss - only the Star Serpent ends the chain with the win screen. Before that they already swim down there as glowing mysteries you can't eat yet. Only some of
 them glow (`CONFIG.glimmerGlow`: `share` 35%, Star Minnows 15%, at `alpha` 0.75) so the abyss isn't cluttered.
 (Leftovers: `game.cosmic` is always false; the remaining `cosmic` guards, `CONFIG.cosmic`, the `World` cosmic option
 and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
@@ -358,7 +358,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   octopus (`jet`) swim in jet pulses and glides and, when startled, jet off and squirt ink (a dark cloud that echoes on
   sonar in their colour - a decoy); tuna and swordfish (`burst`) make sudden sprints with sharp swerves; the manta
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
-  vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
+  vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading. **The big squids**
+  (Humboldt, giant squid, void squid: move `bigsquid`) move in BURSTS - each jet sets their speed outright, then they
+  glide - and turn on a dime (`dime`: exempt from the big-animal turn slowdown `turnScale`; they only snap round while
+  moving fast, so a slow glide doesn't jitter). Fleeing, they juke sharply sideways when you get close
+  (`evadeRange`/`evadeAngle`/`evadeBurst`); attacking, they brace (`strikeWind`) and shoot straight at where you are
+  (`strikeSpeed` x their chase speed for `strikeTime`), then whip round and strike again - dodge sideways.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
   fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you (a speck whose home leaves the box moves its home exactly
   one box over - keeping the density even - but restarts AT its home with no push, so your own wake never loops back in
@@ -558,7 +563,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   (`Game.finishPrey`: a boss never respawns, so it can't be eaten 10 times), then the normal 10-to-unlock rule. They
   glow (`sp.glow`, `drawGlows`) and the saves don't include them. You can only eat a species once `size >= minSize`; edible prey
   flees, inedible prey ignores you. Sleeper sharks attack you while you're too small for them. The giant squid has
-  hp, needs several bites (`stats.bite`) and fights back; eating it wins the game (you can keep swimming after).
+  hp, needs several bites (`stats.bite`) and fights back; beating it does NOT end the game - the glimmer chain opens.
 - Size = `1 + (maxSize-1) * sqrt(mass / massForMax)`; early growth is fast, late growth slow.
 - Orca pods roam 0–770 m and always come for you (see "Orcas are always a threat"); sight and your clicks alert them
   from even further. A pod gives up after `maxChase` s of close chase, rests `giveUpCooldown` s, and never hunts
