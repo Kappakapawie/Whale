@@ -137,8 +137,11 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   spearguns (`fireRange` x sqrt(size), `harpoonSpeed`/`harpoonDamage`/`harpoonCooldown`, a line back to the diver -
   `Harpoon.damage`/`reason`/`from`). Divers are EDIBLE (blue on sonar like swimmers; `diverEnergy`/`diverMass`, no
   wanted star). Fight them for `callSubAfter` (15) s and a SUBMARINE comes to help them (`callOutpostSub`; `sub.helper`
-  hunts you for `subHelpTime` s, wanted or not, and doesn't count toward the patrol subs). Beat them all and swim into
-  the balloon: `harvest.time` s inside fills your food, heals `harvest.heal` and gives `harvest.points` upgrade point. The
+  hunts you for `subHelpTime` s, wanted or not, and doesn't count toward the patrol subs). The balloon has a WEAK POINT
+  (its mouth, `harvest.weakAt`, a pulsing ring - `balloonWeakPoint`): bite and hold it for `harvest.time` (6) s - it
+  never hurts you, though the divers keep shooting - to drink its energy: food, `harvest.heal` and `harvest.mystery`
+  MYSTERY POINT(s) (`whale.mystery`, shown bottom right as ◆). Mystery points are for a future set of upgrades - not
+  spendable yet. The
   envelope holds COSMIC ENERGY - glowing rings rising from the mouth to the crown (`energy`: period, colours, sparkles,
   a soft halo), drawn after the darkness so you see it in the deep; it drains while you harvest and is gone after.
   Both the balloon and the divers can be ECHO-LOCKED, learned quickly (`scans`: full image 30, lock 60 -
@@ -191,7 +194,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
 - **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
   (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
-  (`points.perNewSpecies`: 2 points per new species), quest rewards and the kraken.
+  (`points.perNewSpecies`: 1 point per new species - it was 2, which flooded the mid-game), quest rewards and the kraken.
 - **Quests supplement upgrades** (`src/quests.js`, `CONFIG.quests`). Always some active: 3 early, at least 5 in the
   midgame. Types: eat N of a species, eat N of tier T or higher, fully scan a species, dive to X m, swim X km,
   win a struggle, breach. Rewards are free stat levels (`whale.bonusLevels`, the quest-only levels of a skill) or
@@ -450,9 +453,14 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   `whale.poisonReason`). Barrels are sonar solids of kind `hazard` (echo orange). Each barrel's leak is drawn as ONE
   continuous brush swipe (`drawToxic`: a body that swells and tapers, bristle streaks, spatter droplets).
   **Radioactive fish** (fauna `radioactive`, `manageRadFish`/`radFishUpdate`) glow green and loop around each site;
-  edible but poisonous. After `toxic.glowAfter` (10) of them you GLOW: a small light around you
-  (`toxic.glowRadius` x body scale, a bit bigger per extra fish) that lights up the water and nearby creatures
-  (`collectLights` - `whale.radEaten`).
+  edible but poisonous. From the FIRST one you GLOW NEON GREEN (`drawRadGlow`: an aura + glowing outline after the
+  darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` x body scale
+  x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`).
+- **Kelp strands** (`CONFIG.kelp`, `updateKelp`/`drawKelp`/`kelpSolids`/`stonefishHide` in life.js): long kelp in the
+  upper ocean - small forests growing up from shallow seabeds, single strands with a float bulb drifting in open water.
+  They ABSORB SONAR: solids of kind `absorb` swallow the rays that hit them (no echo, no hit - sonar.js), leaving holes
+  in your picture. Stonefish slip into the nearest strand when you come close and are out of reach (`hidden`) until you
+  have been gone `calmTime` s, then settle back on the seabed.
 - **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
@@ -598,7 +606,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   like a sonar hit, but no scan is counted and no noise is made.
 - Holograms keep a frozen position and pose but keep their swim cycle (they swim in place).
 - **Breach Strike** (stat `breachPower`, upgrade `breach`, `CONFIG.breach`, `Game.updateBreach`): crossing the surface
-  going up launches you high out of the water and you breathe in `airBonus` (50%) faster while airborne (`whale.breachAir`) (level 3 at full size: ~1000 units), at most once per `cooldown`. While
+  going up launches you high out of the water and you breathe in +`airBonus` (50%) faster PER RANK while airborne
+  (at most +`airBonusMax` 200%; `whale.breachAir`) (level 3 at full size: ~1000 units), at most once per `cooldown`. While
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.

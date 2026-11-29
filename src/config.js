@@ -217,7 +217,7 @@ const CONFIG = {
   momentum: { boosts: [0.6, 0.8, 1.0, 1.2], delays: [5, 3.5, 2, 1.2], resetAngle: Math.PI / 4, turnWindow: 1.2, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
-  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 2 }, // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
+  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // (perNewSpecies was 2: too many points mid-game) // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
   // steps: how many of your top species each diet step needs - the first steps are quick (5, 6, ...), then unlockAfter
   diet: { unlockAfter: 10, steps: [5, 6, 7, 8, 9], start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
@@ -500,7 +500,9 @@ const CONFIG = {
              divers: 4, diverScale: 1, orbit: [170, 320], diverSpeed: 26, sense: 800, sensePerSize: 250, keepAway: 160,
              fireRange: 520, harpoonSpeed: 430, harpoonDamage: 7, harpoonCooldown: 3.2, harpoonSpread: 0.08,
              diverEnergy: 30, diverMass: 5, diverScore: 15, callSubAfter: 15, subHelpTime: 90,
-             harvest: { time: 3, heal: 0.6, points: 1, mass: 30, score: 120 },
+             // harvest: bite and hold the balloon's WEAK POINT (its mouth, weakAt in balloon units, within weakReach + your
+             // jaw) for `time` s - it never hurts you - for food, `heal` and `mystery` MYSTERY POINTS (for a future upgrade set)
+             harvest: { time: 6, heal: 0.6, mystery: 1, mass: 30, score: 120, weakAt: [0, 100], weakReach: 40 },
              scans: { full: 30, lock: 60 },
              colors: ['#b8402f', '#e9dcc0', '#2f5f8a', '#e9dcc0'],
              energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
@@ -599,7 +601,7 @@ const CONFIG = {
   // cooldown s. While breaching, hitting a ship (your body touches its hull, speed > minImpact) deals
   // damage x level x clamp(speed / refSpeed, 0.5, 2) and slows you down; each ship can be hit once per hitCooldown.
   // A sunk ship raises your WANTED level. Without the upgrade you just bump off ships.
-  breach: { airBonus: 0.5, /* a breach leap breathes in 50% faster */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
+  breach: { airBonus: 0.5, airBonusMax: 2, /* a breach leap breathes in +50% faster per rank, at most +200% */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
             hitCooldown: 0.8, sinkTime: 6 },
 
   ship: {
@@ -737,6 +739,14 @@ const CONFIG = {
 
   // Drifting seagrass (life.js): torn-off clumps floating in the upper water (to maxDepth units), perScreen of them on
   // screen near the surface; they drift with a slow current and tumble out of your way.
+  // Kelp strands (life.js updateKelp/drawKelp/stonefishHide): long strands in the upper ocean (to maxDepth units) - over
+  // floors shallower than anchorFloor they grow from the seabed in small groups (anchoredLen), in open water they float
+  // free (floatLen, floatDepth). They ABSORB sonar: rays that hit them are swallowed (no echo). perScreenWidth: strands
+  // per 1600 units of width. Stonefish within hideReach of one slip into it when you come within hideNotice (+ per size)
+  // and stay hidden (uncatchable) until you have been gone calmTime s.
+  kelp: { maxDepth: 1600, anchorFloor: 1500, perScreenWidth: 3, group: [2, 4], groupSpread: 90, anchoredLen: [220, 620],
+          floatLen: [180, 420], floatDepth: [60, 1400], segments: 10, width: 9, sway: 40, swaySpeed: 0.7, drift: 6,
+          hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
   drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160 },
 
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
@@ -789,7 +799,7 @@ const CONFIG = {
            // radioactive fish swim around each site (fish per site, within `roam` of it). Eating one poisons you;
            // after glowAfter of them you glow: a small light around you (glowRadius x body scale, growing a little
            // with every further fish up to glowMax x)
-           fish: [6, 10], roam: 520, glowAfter: 10, glowRadius: 140, glowMax: 1.6 },
+           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 70, glowPerFish: 0.35, glowMax: 6, glowColor: [80, 255, 60] },
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

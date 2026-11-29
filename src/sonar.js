@@ -53,7 +53,7 @@ class Sonar {
           if (t > 0.5 && t < best) { best = t; bs = s; bj = j; }
         }
       }
-      if (!bs) { hits[i] = null; continue; }
+      if (!bs || bs.kind === 'absorb') { hits[i] = null; continue; } // kelp swallows the sound: no echo
       const A = bs.poly[bj], B = bs.poly[(bj + 1) % bs.poly.length];
       let nx = -(B[1] - A[1]), ny = B[0] - A[0];
       const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;

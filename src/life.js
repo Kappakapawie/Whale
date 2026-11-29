@@ -509,11 +509,25 @@ function collectLights(game, x0, x1, y0, y1) {
   const ds = game.deepSun; // the deep sun is a real (dim) light
   if (ds && ds.k > 0.01) out.push({ x: ds.x, y: ds.y, r: CONFIG.deepSun.lightRadius, a: CONFIG.deepSun.light * ds.k * (0.85 + 0.15 * Math.sin(game.time * 0.9)) });
   const w = game.whale, T = CONFIG.toxic; // a whale that ate enough radioactive fish glows a little
-  if ((w.radEaten || 0) >= T.glowAfter && w.alive) {
-    const k = Math.min(T.glowMax, 1 + (w.radEaten - T.glowAfter) * 0.05);
+  if ((w.radEaten || 0) >= T.glowAfter && w.alive) { // the more radioactive fish, the wider the glow
+    const k = radGlowK(w);
     out.push({ x: w.x, y: w.y, r: T.glowRadius * w.bodyScale() * k, a: 0.75 + 0.15 * Math.sin(game.time * 2.2), whale: true });
   }
   return out;
+}
+
+function radGlowK(w) { const T = CONFIG.toxic; return Math.min(T.glowMax, 1 + ((w.radEaten || 0) - T.glowAfter) * T.glowPerFish); }
+function drawRadGlow(ctx, game, px) { // neon green aura + outline, drawn after the darkness
+  const w = game.whale, T = CONFIG.toxic;
+  if ((w.radEaten || 0) < T.glowAfter || !w.alive) return;
+  const k = radGlowK(w), c = T.glowColor, R = T.glowRadius * w.bodyScale() * k, pulse = 0.8 + 0.2 * Math.sin(game.time * 2.2);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(w.x, w.y, R * 0.15, w.x, w.y, R);
+  g.addColorStop(0, `rgba(${c},${(0.28 * pulse).toFixed(3)})`); g.addColorStop(0.5, `rgba(${c},${(0.12 * pulse).toFixed(3)})`); g.addColorStop(1, `rgba(${c},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, TAU); ctx.fill();
+  ctx.shadowColor = `rgba(${c},0.9)`; ctx.shadowBlur = 16; ctx.strokeStyle = `rgba(${c},${(0.85 * pulse).toFixed(3)})`;
+  drawWhaleModel(ctx, w, 'outline', px);
+  ctx.restore();
 }
 
 // ================================================================ glowing algae (deep) + drifting seagrass (shallow)
@@ -1623,4 +1637,93 @@ function drawEnemyPings(ctx, game, px) { // a narrow wave like your own beam, dr
     for (const s of [-1, 1]) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.dir + s * p.half) * R, p.y + Math.sin(p.dir + s * p.half) * R); }
     ctx.stroke();
   }
+}
+
+// ================================================================ kelp strands (CONFIG.kelp)
+// Long strands of kelp in the upper ocean: anchored to shallow seabeds (rising toward the light) or drifting free in
+// open water. They ABSORB sonar - a ray that hits one is swallowed (solid kind 'absorb': no echo, no hit), so kelp
+// leaves holes in your sonar picture. Stonefish hide in them when you come close (stonefishHide).
+function updateKelp(game, dt) {
+  const K = CONFIG.kelp, V = viewRect(game), t = game.time;
+  const list = game.kelp || (game.kelp = []);
+  if (game.cosmic) { list.length = 0; return; }
+  const span = V.x1 - V.x0, m = span * 0.6;
+  for (let i = list.length - 1; i >= 0; i--) { const k = list[i]; if (k.x < V.x0 - m * 1.6 || k.x > V.x1 + m * 1.6) list.splice(i, 1); }
+  const want = V.y0 > K.maxDepth + 400 ? 0 : Math.round(K.perScreenWidth * (span + 2 * m) / 1600);
+  for (let n = 0; list.length < want && n < 6; n++) {
+    const side = Math.random() < 0.5 ? -1 : 1, onScreen = list.length < want * 0.5 && !game.kelpSeeded;
+    const x = onScreen ? rand(V.x0 - m, V.x1 + m) : (side < 0 ? rand(V.x0 - m, V.x0 - 50) : rand(V.x1 + 50, V.x1 + m));
+    const floor = game.world.floorAt(x);
+    if (floor < K.anchorFloor) { // a small forest on the shallow seabed, rising toward the surface
+      for (let j = randInt(K.group[0], K.group[1]); j > 0; j--) {
+        const xx = x + rand(-1, 1) * K.groupSpread, fl = game.world.floorAt(xx);
+        const len = Math.min(rand(K.anchoredLen[0], K.anchoredLen[1]), fl - 30);
+        if (len > 80) list.push(makeKelp(xx, fl, len, true));
+      }
+    } else {
+      const y = rand(K.floatDepth[0], Math.min(K.maxDepth, floor - 300));
+      if (y > K.floatDepth[0]) list.push(makeKelp(x, y, rand(K.floatLen[0], K.floatLen[1]), false));
+    }
+  }
+  game.kelpSeeded = true;
+  for (const k of list) {
+    k.x += K.drift * Math.sin(t * 0.05 + k.ph) * dt * (k.anchored ? 0 : 1);
+    const pts = k.spine;
+    for (let i = 0; i <= K.segments; i++) {
+      const f = i / K.segments, sway = Math.sin(t * K.swaySpeed + k.ph + f * 2.2) * K.sway * f * (k.anchored ? 1 : 0.6);
+      pts[i][0] = k.x + sway + Math.sin(f * 3 + k.ph) * 12;
+      pts[i][1] = k.anchored ? k.y - f * k.len : k.y + f * k.len;
+    }
+    k.solid.poly = stripPoly(pts, K.width * 1.3, K.width * 0.7); refreshSolid(k.solid);
+  }
+}
+function makeKelp(x, y, len, anchored) {
+  const K = CONFIG.kelp, spine = [];
+  for (let i = 0; i <= K.segments; i++) spine.push([x, y]);
+  const k = { x, y, len, anchored, ph: rand(0, TAU), spine, leaves: [] };
+  for (let i = 1; i < K.segments; i++) k.leaves.push({ i, side: Math.random() < 0.5 ? -1 : 1, len: rand(20, 42), a: rand(0.4, 1.0) });
+  k.solid = makeSolid('absorb', [], null);
+  return k;
+}
+function kelpSolids(game) { return (game.kelp || []).map(k => k.solid); }
+function drawKelp(ctx, game, px) {
+  const t = game.time;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (const k of game.kelp || []) {
+    const P = k.spine;
+    ctx.strokeStyle = '#4e5a24'; ctx.lineWidth = CONFIG.kelp.width;
+    ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    ctx.strokeStyle = '#6b7a2e';
+    for (const l of k.leaves) { // broad blades flapping off the stipe
+      const [x, y] = P[l.i], a = (k.anchored ? -Math.PI / 2 : Math.PI / 2) + l.side * l.a + Math.sin(t * 1.3 + k.ph + l.i) * 0.25;
+      ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + Math.cos(a) * l.len * 0.6 + l.side * 6, y + Math.sin(a) * l.len * 0.6, x + Math.cos(a) * l.len, y + Math.sin(a) * l.len); ctx.stroke();
+    }
+    if (!k.anchored) { ctx.fillStyle = '#7a6a2e'; ctx.beginPath(); ctx.arc(P[0][0], P[0][1], 7, 0, TAU); ctx.fill(); } // float bulb
+  }
+  ctx.restore();
+}
+// Stonefish hide in kelp: when you come close they slip into the nearest strand (out of your jaws' reach, and the
+// kelp swallows your sonar); once you have gone they settle back on the seabed.
+function stonefishHide(f, dt, game) {
+  const K = CONFIG.kelp, w = game.whale, near = w.alive && dist(f.x, f.y, w.x, w.y) < K.hideNotice + K.hideNoticePerSize * w.size;
+  if (f.homeX === undefined) { f.homeX = f.x; f.homeY = f.y; }
+  if (near && !f.kelp) { // pick the nearest strand within reach
+    let best = null, bd = K.hideReach, bi = 1;
+    for (const k of game.kelp || []) k.spine.forEach((p, i) => { const d = dist(f.x, f.y, p[0], p[1]); if (i > 0 && d < bd) { bd = d; best = k; bi = i; } });
+    if (best) { f.kelp = best; f.kelpI = bi; } // tucks into the nearest part of the strand
+  }
+  if (f.kelp && !(game.kelp || []).includes(f.kelp)) { f.kelp = null; f.hidden = false; }
+  if (f.kelp) {
+    f.calmT = near ? K.calmTime : (f.calmT || 0) - dt;
+    const target = f.calmT > 0 ? f.kelp.spine[f.kelpI] : [f.homeX, f.homeY];
+    const dx = target[0] - f.x, dy = target[1] - f.y, d = Math.hypot(dx, dy);
+    const step = Math.min(d, K.hideSpeed * dt);
+    if (d > 1) { f.x += dx / d * step; f.y += dy / d * step; f.angle = Math.atan2(dy, dx); }
+    f.hidden = f.calmT > 0 && d < 25;
+    if (f.calmT <= 0 && d < 3) { f.kelp = null; f.hidden = false; f.angle = 0; } // back on the seabed
+    f.updatePoly();
+    return true;
+  }
+  return false;
 }

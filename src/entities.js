@@ -38,7 +38,7 @@ function speciesById(id) { return CONFIG.species.find(s => s.id === id); }
 class Whale {
   constructor(x, y) {
     this.levels = {};      // upgrade id -> level
-    this.size = 1; this.mass = 0; this.points = 0; this.eatenBy = {};
+    this.size = 1; this.mass = 0; this.points = 0; this.mystery = 0; this.eatenBy = {}; // mystery: points for a future upgrade set (balloon energy)
     this.bonusLevels = {}; // free upgrade levels from quests
     this.scans = {};       // species id (or 'orca') -> number of sonar scans
     this.krakenKnown = new Set(); // revealed kraken scan cells (see kraken.js)
@@ -264,7 +264,7 @@ class Whale {
     } else if (this.y < s.breathDepth) {
       if (this.underwater && this.oxygen < s.maxOxygen * 0.95) game.spout(this);
       this.underwater = false;
-      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt * (this.breachAir ? 1 + CONFIG.breach.airBonus : 1)); // a breach leap: deeper breaths
+      this.oxygen = Math.min(s.maxOxygen, this.oxygen + s.oxygenRefill * this.size * dt * (this.breachAir ? 1 + Math.min(CONFIG.breach.airBonusMax, CONFIG.breach.airBonus * (s.breachPower || 0)) : 1)); // a breach leap: deeper breaths
     } else {
       if (this.y > s.breathDepth + 50 * this.size) { this.underwater = true; this.breachAir = false; }
       this.oxygen -= (this.sprinting ? s.sprintOxygenDrain : s.oxygenDrain) * dt;

@@ -128,20 +128,24 @@ function updateOutposts(game, dt) {
       if (!o.subCalled && o.fightT > O.callSubAfter) { o.subCalled = true; callOutpostSub(game, o); }
       if (!o.divers.length) {
         o.state = 'open';
-        game.say('The divers are gone. Swim into the balloon to harvest its energy.', 5, '#d8b8ff');
+        game.say('The divers are gone. Bite the balloon\'s glowing weak point (its mouth) and hold on to drink its energy.', 5, '#d8b8ff');
       }
-    } else if (o.state === 'open') { // harvest: stay inside the envelope
-      const b = o.balloon, inside = w.alive && dist(w.x, w.y, b.x, b.y - 20 * b.scale) < 130 * b.scale + 40 * w.bodyScale();
-      if (inside) {
-        const H = O.harvest, k = dt / H.time;
+    }
+    if (o.state !== 'spent') { // the balloon's WEAK POINT (its mouth): bite and hold it to drink its energy - it never hurts you
+      const b = o.balloon, H = O.harvest, wp = balloonWeakPoint(b);
+      const on = w.alive && w.canReach(wp[0], wp[1], H.weakReach * b.scale);
+      o.absorbing = on;
+      if (on) {
+        if (!o.harvestT) game.say('You bite into the balloon\'s weak point - hold on and drink its energy.', 3, '#d8b8ff');
+        const k = dt / H.time;
         o.harvestT += dt;
         w.energy = Math.min(w.stats.maxEnergy, w.energy + w.stats.maxEnergy * k);
         w.health = Math.min(w.stats.maxHealth, w.health + w.stats.maxHealth * H.heal * k);
         if (Math.random() < dt * 30) (o.sparks = o.sparks || []).push({ x: b.x + rand(-60, 60) * b.scale, y: b.y + rand(-80, 80) * b.scale, t: 0 });
         if (o.harvestT >= H.time) {
-          o.state = 'spent'; w.points += H.points; w.mass += H.mass; w.score += H.score;
-          game.popup(b.x, b.y - 180 * b.scale, `ENERGY HARVESTED +${H.points} upgrade point`, '#d8b8ff');
-          game.say(`You drank the balloon's energy: full food, health restored, +${H.points} upgrade point.`, 5, '#d8b8ff');
+          o.state = 'spent'; w.mystery = (w.mystery || 0) + H.mystery; w.mass += H.mass; w.score += H.score;
+          game.popup(b.x, b.y - 180 * b.scale, `ENERGY ABSORBED  +${H.mystery} MYSTERY POINT`, '#d8b8ff');
+          game.say(`You drank the balloon's energy: +${H.mystery} mystery point (for something yet to come), food and health restored.`, 5, '#d8b8ff');
           game.sfx.enemyPing && game.sfx.enemyPing(0.6);
         }
       }
@@ -162,6 +166,7 @@ function callOutpostSub(game, o) {
   }
 }
 
+function balloonWeakPoint(b) { const H = CONFIG.outpost.harvest; return transformShape([H.weakAt], b.x, b.y, b.angle, b.scale)[0]; }
 function outpostSolids(game) {
   const out = [];
   for (const o of game.outposts || []) { out.push(o.balloon.solid, o.balloon.lineSolid); for (const d of o.divers) out.push(d.solid); }
@@ -244,7 +249,7 @@ function drawOutpostEnergy(ctx, game, px) {
   for (const o of game.outposts || []) {
     if (o.state === 'spent') continue;
     const b = o.balloon, s = b.scale;
-    const left = o.state === 'open' ? 1 - o.harvestT / O.harvest.time : 1;
+    const left = 1 - Math.min(1, (o.harvestT || 0) / O.harvest.time);
     ctx.save(); balloonEnvelopePath(ctx, b); ctx.clip();
     ctx.globalCompositeOperation = 'lighter';
     const top = b.y - 165 * s, bot = b.y + 100 * s, H = bot - top;
@@ -274,6 +279,12 @@ function drawOutpostEnergy(ctx, game, px) {
     const g = ctx.createRadialGradient(b.x, b.y - 30 * s, 20 * s, b.x, b.y - 30 * s, 220 * s);
     g.addColorStop(0, `rgba(170,120,255,${(E.halo * left * (0.75 + 0.25 * Math.sin(t * TAU / E.period))).toFixed(3)})`); g.addColorStop(1, 'rgba(170,120,255,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y - 30 * s, 220 * s, 0, TAU); ctx.fill();
+    { // the weak point: a pulsing ring at the mouth of the envelope
+      const wp = balloonWeakPoint(b), R = (14 + 4 * Math.sin(t * 4)) * s, al = left * (o.absorbing ? 1 : 0.7);
+      ctx.strokeStyle = `rgba(235,215,255,${al.toFixed(3)})`; ctx.lineWidth = 2.5 * px;
+      ctx.beginPath(); ctx.arc(wp[0], wp[1], R, 0, TAU); ctx.stroke();
+      ctx.fillStyle = `rgba(200,150,255,${(0.35 * al).toFixed(3)})`; ctx.beginPath(); ctx.arc(wp[0], wp[1], R * 0.6, 0, TAU); ctx.fill();
+    }
     if (o.sparks) { // harvesting: energy streams into you
       const w = game.whale;
       for (const sp of o.sparks) { const k = sp.t / 0.9;

@@ -493,7 +493,7 @@ class Game {
   creatureName(o) { return o instanceof Balloon ? 'Balloon' : o instanceof Diver ? 'Diver' : o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
   allSolids() {
-    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...outpostSolids(this), ...this.carcasses.map(c => c.solid),
+    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...outpostSolids(this), ...kelpSolids(this), ...this.carcasses.map(c => c.solid),
             ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
@@ -860,15 +860,15 @@ class Game {
     this.swimmers = this.swimmers.filter(s => !s.dead);
     // stonefish: edible, but venomous - eating one poisons you (CONFIG.poison)
     for (const f of this.fauna) {
-      if (!f.def.venom || f.dead || !w.canReach(f.x, f.y, f.bodyRadius())) continue;
+      if (!f.def.venom || f.dead || f.hidden || !w.canReach(f.x, f.y, f.bodyRadius())) continue; // (hidden in kelp: out of reach)
       const P = CONFIG.poison;
       f.dead = true; this.sfx.chomp(0.2); this.spawnGore(f.x, f.y, f.bodyRadius(), 'old', 0, 0, true);
       w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
       w.poisonT = P.duration;
       if (f.def.radioactive) { // radioactive fish: poison - and enough of them make you glow
         const T = CONFIG.toxic; w.radEaten = (w.radEaten || 0) + 1; w.poisonReason = 'Killed by radiation poisoning.';
-        if (w.radEaten === T.glowAfter) this.say(`You have eaten ${T.glowAfter} radioactive fish... you are starting to GLOW.`, 5, '#b8ff6a');
-        else this.say(`Radioactive fish - you are POISONED (${Math.min(w.radEaten, T.glowAfter)}/${T.glowAfter})`, 3, '#c8f06a');
+        if (w.radEaten === T.glowAfter) this.say('Radioactive fish - you are POISONED... and you start to GLOW neon green.', 5, '#b8ff6a');
+        else this.say(`Radioactive fish - POISONED, and your glow grows (${w.radEaten} eaten)`, 3, '#c8f06a');
       } else {
         w.poisonReason = 'Killed by stonefish venom.';
         this.say('A stonefish! Its venom burns through you - you are POISONED.', 4, '#c8f06a');
@@ -1140,6 +1140,7 @@ class Game {
     this.updateGore(dt);
     updateEnemyPings(this, dt);
     updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
+    updateKelp(this, dt); // kelp strands that swallow sonar
     this.updateDay(dt);
     this.soakZone(dt);
     // whatever died takes its echoes and holograms with it, instantly

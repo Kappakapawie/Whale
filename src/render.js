@@ -197,6 +197,7 @@ function drawGame(game) {
     if (!inView(sb.solid, 60)) continue;
     if (!(CONFIG.models3d.enabled && drawCreature3D(ctx, sb, t, { color: '#3d444c', belly: '#2b3036' }))) { ctx.fillStyle = '#3d444c'; tracePoly(ctx, sb.poly); ctx.fill(); }
   }
+  drawKelp(ctx, game, px); // kelp strands (they swallow sonar)
   drawOutposts(ctx, game, inView, t); // anchored balloons and their divers
   for (const tp of game.torpedoes) {
     ctx.fillStyle = '#5a6068'; tracePoly(ctx, tp.poly); ctx.fill();
@@ -307,6 +308,7 @@ function drawGame(game) {
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
+  drawRadGlow(ctx, game, px); // radioactive whale: neon green aura, wider per fish eaten
   drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
@@ -1008,6 +1010,7 @@ function drawHUD(ctx, game) {
       ctx.fillText('EVOLVE  [U]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
       game.evolveRect = { x: bx, y: by, w: bw, h: bh };
     }
+    if (w.mystery > 0) { ctx.textAlign = 'right'; hudLabel(ctx, `◆ ${w.mystery} MYSTERY POINT${w.mystery === 1 ? '' : 'S'}`, W - 54, H - (w.points > 0 ? 48 : 30), '#d8b8ff'); ctx.textAlign = 'left'; }
     if (w.points > 0) {
       ctx.textAlign = 'right';
       const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'}${game.canEvolve() ? '' : ' · U TO READ · SURFACE TO EVOLVE'}`;
