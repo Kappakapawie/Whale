@@ -283,8 +283,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
     while the ring is inside the sweet spot is a PERFECT power bite (`powerBite` x bite, resets its escape); earlier
     is a weak one (`earlyMult`); once the ring is gone the chance has passed. Pressing outside an opening is a miss (+`missPenalty` escape). While you hold prey, Space /
     click is the power bite, not sonar.
-  - ratio >= `bootRatio` (clearly bigger; not the final boss): when you swim into it you get one bite in and it throws
-    you off (`throwOff`), costing `bootPerRatio` x (ratio - 0.8) of max health. Biting a MYTHICAL creature costs
+  - ratio >= `bootRatio` (clearly bigger; not the final boss): only its WEAK SPOT can be hurt - a bite there wounds it
+    and you slip off unharmed; anywhere else it throws you off (`throwOff`), costing `bootPerRatio` x (ratio - 0.8) of
+    max health, and it takes no damage (see Echo Hunter). Biting a MYTHICAL creature costs
     `mythicBoot` (85%) of your max health (`checkMythicBite`) - it almost kills you.
   Grabbed prey is held crosswise in your jaw while you bite it every `biteInterval` (Shift = shake it: faster bites,
   costs energy). Size bites = max(2, ceil(`bitesPerBody` x ratio^2)); strength = `ratioStrength` x ratio^1.5 + tier
@@ -327,8 +328,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (`assets/Echo_Lock_Eye.png` / `Echo_Lock_Angry_Eye.png`, exported from the .psd files next to them; black silhouettes
   tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`; the art faces left so it is mirrored): calm in
   the Echo Lock colour, or ANGRY (orange, brow pushed down toward the nose) if that prey will attack you. It is drawn
-  with the snapshot, so it shows nothing the echo didn't. They also show a pulsing WEAK POINT target: seizing/biting
-  with your jaw on it does `weakMult` x bite damage and being thrown off costs `weakBoot` x as much.
+  with the snapshot, so it shows nothing the echo didn't. **Weak spots - only on REALLY big prey** (too big to grab:
+  ratio >= `grab.bootRatio`, boot mode; not the giant squid boss, which you grab): its hide is too tough, so a bite
+  ANYWHERE ELSE does nothing to it and throws you off, hurting you; the WEAK SPOT (`weakAt`, mid-flank) is the only place
+  a bite wounds it (`weakMult` 3 x your bite), and a bite on or just about on it (`weakReach` x its length) costs you
+  NOTHING - you slip off (`weakPush`). The weak spot always exists (`weakHit`, `bootOff`); Echo Hunter shows it as a
+  pulsing crosshair on the hologram. A first-time hint explains it.
 - **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
   you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
   way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.

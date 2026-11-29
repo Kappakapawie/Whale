@@ -272,17 +272,19 @@ const CONFIG = {
 
   // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on
   // prey you have to fight - anything you can't eat without taking damage (struggles, grabs, throw-offs, the boss). Their hologram shows an eye (calm in the
-  // Echo Lock colour, or angry with a heavy brow (angryColor) if it will attack you) and a pulsing WEAK POINT (weakAt:
-  // shape units, facing +x; from weakMinLength). Biting with your jaw on it: bites x weakMult, being thrown off costs
-  // weakBoot x as much. (weakMythic, showBelow, faces: left over, unused.)
+  // Echo Lock colour, or angry with a heavy brow (angryColor) if it will attack you). REALLY BIG prey (too big to grab,
+  // grab.bootRatio) also shows a pulsing WEAK SPOT crosshair (weakAt: shape units, facing +x): it is the ONLY place a
+  // bite hurts such a creature (weakMult x your bite), and a bite there (within weakReach x its length) costs you nothing
+  // - you slip off (weakPush). A bite anywhere else does nothing to it and throws you off, hurting you. The weak spot
+  // works even without Echo Hunter - you just can't see it. (weakBoot, weakMythic, showBelow, faces: unused.)
   perfection: { // works only on prey you must FIGHT to eat (isHunterTarget: anything but a free single gulp)
-                eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 0, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
+                eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakPush: 0.5, weakMinLength: 0, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
                 // The eye is the user's own art (assets/*.png, black silhouettes tinted in-game): eyeHeight = the eye
                 // capsule's height = min(eyeOfHeight x body height, eyeOfLength x body length), at least eyeMinPx screen px but
                 // never above eyeMaxOfHeight x body height (it can't outgrow the model); eyeGlow = soft halo behind it.
                 eyeImages: { calm: 'assets/Echo_Lock_Eye.png', angry: 'assets/Echo_Lock_Angry_Eye.png' },
                 eyeFrame: { w: 249, h: 270, cx: 145.5, cy: 174, eyeH: 192 }, eyeOfHeight: 0.22, eyeOfLength: 0.05, eyeMinPx: 5, eyeMaxOfHeight: 0.35, eyeGlow: 0.35,
-                weakMult: 2, weakBoot: 0.5, weakMythic: 0.35, size: 9 },
+                weakMult: 3, weakBoot: 0.5, weakMythic: 0.35, size: 9 },
 
   // The deep sun (life.js updateDeepSun/drawDeepSun): below `depthM` metres one big glowing particle appears near you -
   // a small dim sun that drifts in slow swirls (orbit `orbit` units around a wandering centre), with a few motes

@@ -19,20 +19,28 @@ function grabNeed(game, p) {
   return { mode, bites, ratio, strength, struggle };
 }
 
-// Clearly bigger than you: you get one bite in, then it throws you off and hurts you (more the bigger it is).
+// Clearly bigger than you (boot mode): its hide is too tough - the WEAK SPOT is the only place a bite hurts it. Bite
+// there (just about on it is enough) and you wound it and slip off unharmed; bite anywhere else and it does nothing to
+// it and throws you off, hurting you (more the bigger it is). Echo Hunter shows the weak spot as a crosshair.
 function bootOff(game, p, need) {
-  const w = game.whale, sp = p.sp, G = CONFIG.grab;
+  const w = game.whale, sp = p.sp, G = CONFIG.grab, P = CONFIG.perfection;
   if (p.maxHp === undefined) { p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite; p.hp = p.maxHp; }
   p.regrabT = G.regrabTime; p.fleeT = Math.max(p.fleeT, 1);
-  const weak = weakHit(game, p);
-  p.hp -= w.stats.bite * (weak ? CONFIG.perfection.weakMult : 1);
-  if (weak) game.popup(p.x, p.y - p.radius - 36, 'WEAK POINT!', '#ffe9a0');
   game.sfx.chomp(0.8); game.localEcho(p);
-  game.spawnGore(p.x, p.y, p.radius * 0.4, game.echoClass(p.solid), 0, 0, true);
-  if (p.hp <= 0) { game.finishPrey(p, !!need.struggle, need.strength); return; }
-  throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax) * (weak ? CONFIG.perfection.weakBoot : 1), need.ratio,
+  if (weakHit(game, p)) {
+    p.hp -= w.stats.bite * P.weakMult;
+    game.popup(p.x, p.y - p.radius - 36, 'WEAK SPOT!', '#ffe9a0');
+    game.spawnGore(p.x, p.y, p.radius * 0.4, game.echoClass(p.solid), 0, 0, true);
+    if (p.hp <= 0) { game.finishPrey(p, !!need.struggle, need.strength); return; }
+    const a = Math.atan2(w.y - p.y, w.x - p.x), v = G.bootSpeed * Math.sqrt(w.size) * P.weakPush; // you slip off, unharmed
+    w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
+    return;
+  }
+  throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax), need.ratio,
            `Thrown off by a ${sp.name.toLowerCase()} far bigger than you.`);
-  game.popup(p.x, p.y - p.radius - 20, 'TOO BIG - IT THROWS YOU OFF', '#ffd166');
+  game.popup(p.x, p.y - p.radius - 20, 'TOO TOUGH - BITE ITS WEAK SPOT', '#ffd166');
+  if (!game.weakHint) { game.weakHint = true;
+    game.say(`The ${sp.name} is far too big to hurt - only a bite on its weak spot (the middle of its flank) wounds it.`, 6, '#ffe9a0'); }
 }
 // knocked away from (x, y), losing `frac` of max health
 function throwOff(game, x, y, frac, ratio, reason) {
@@ -1277,11 +1285,10 @@ function isHunterTarget(game, o) {
   return !(need.mode === 'instant' && !need.struggle);
 }
 // Is your jaw on this creature's weak point right now (and do you know where it is)?
-function weakHit(game, o) {
-  const w = game.whale;
-  if (!(w.stats.perfection > 0) || !isHunterTarget(game, o)) return false;
+function weakHit(game, o) { // only REALLY big prey (too big to grab: boot mode) has one; you don't need to see it
+  if (!(o instanceof Prey) || o.dead || grabNeed(game, o).mode !== 'boot') return false;
   const wp = weakPointOf(o);
-  return !!wp && w.canReach(wp[0], wp[1], (o.length || 100) * CONFIG.perfection.weakReach);
+  return !!wp && game.whale.canReach(wp[0], wp[1], (o.length || 100) * CONFIG.perfection.weakReach);
 }
 
 // Drawn with each hologram (so it never shows more than the echo did): a little face for your odds, and the weak point.
@@ -1290,7 +1297,7 @@ function drawPerfection(ctx, game, m, mx, my, a, px) {
   if (!o || o.dead || !isHunterTarget(game, o)) return; // only big prey you can eat
   const len = o.length || 100 * (o.scale || 1);
   drawHunterEye(ctx, game, o, m, mx, my, a, px, len);
-  const wp = weakPointOf(o, mx, my, m.angle, m.scale);
+  const wp = grabNeed(game, o).mode === 'boot' ? weakPointOf(o, mx, my, m.angle, m.scale) : null; // crosshair: really big prey only
   if (wp) { // a pulsing target on the weak spot
     const t = game.time, R = (6 + 3 * Math.sin(t * 5)) * px + len * 0.03;
     ctx.strokeStyle = `rgba(255,233,160,${Math.min(1, a * 1.5).toFixed(3)})`; ctx.lineWidth = 2 * px;
