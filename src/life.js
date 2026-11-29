@@ -1379,19 +1379,29 @@ function drawHunterEye(ctx, game, o, m, mx, my, a, px, len) {
   const P = CONFIG.perfection, e = eyeLocal(m.shape || o.shapeName);
   if (!e || !m.scale) return;
   const hostile = isHostile(game, o), c = hostile ? P.angryColor : P.eyeColor, al = Math.min(1, a * 1.7);
-  const rw = Math.max(len * P.eyeSize, 11 * px), r = rw / m.scale; // radius: world / local units
-  const T = pts => transformShape(pts, mx, my, m.angle, m.scale);
-  const [cE, pup] = T([e, [e[0] + r * 0.3, e[1] + r * 0.05]]);
-  const col = k => `rgba(${c[0]},${c[1]},${c[2]},${(al * k).toFixed(3)})`;
-  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round';
-  ctx.fillStyle = col(0.28); // the eye white: a soft tint of the eye colour
-  ctx.beginPath(); ctx.ellipse(cE[0], cE[1], rw * 1.25, rw * 0.9, m.angle, 0, TAU); ctx.fill();
-  ctx.strokeStyle = col(1); ctx.lineWidth = Math.max(1.5 * px, rw * 0.18);
-  ctx.beginPath(); ctx.ellipse(cE[0], cE[1], rw * 1.25, rw * 0.9, m.angle, 0, TAU); ctx.stroke();
-  ctx.fillStyle = col(1); ctx.beginPath(); ctx.arc(pup[0], pup[1], rw * 0.42, 0, TAU); ctx.fill(); // pupil, looking forward
-  if (hostile) { // a big angry brow, pushed down over the eye, sloping down toward the nose
-    const brow = T([[e[0] - r * 1.7, e[1] - r * 1.3], [e[0] + r * 1.4, e[1] + r * 0.25], [e[0] + r * 1.55, e[1] - r * 0.4], [e[0] - r * 1.55, e[1] - r * 2.05]]);
-    ctx.fillStyle = col(1); ctx.beginPath(); brow.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
-  }
+  const img = hunterEyeImage(hostile ? 'angry' : 'calm', c);
+  if (!img) return; // still loading
+  const rw = Math.max(len * P.eyeSize, 11 * px); // eye radius in world units
+  const [cE] = transformShape([e], mx, my, m.angle, m.scale);
+  const F = P.eyeFrame, k = rw * P.eyeHeight / F.eyeH; // image px -> world
+  const flip = Math.cos(m.angle) < 0 ? -1 : 1; // same mirroring as transformShape: brow slopes down to the nose
+  ctx.save(); ctx.globalCompositeOperation = 'source-over';
+  ctx.translate(cE[0], cE[1]); ctx.rotate(m.angle); ctx.scale(-k, k * flip); // the art faces left, the shapes face +x: mirror it
+  if (P.eyeGlow > 0) { ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${(al * P.eyeGlow).toFixed(3)})`; ctx.shadowBlur = rw * 0.8; }
+  ctx.globalAlpha = al;
+  ctx.drawImage(img, -F.cx, -F.cy, F.w, F.h); // (cx, cy) = the eye's centre in the image
   ctx.restore();
+}
+// The user's eye art: black silhouettes, loaded once and tinted to a colour via an offscreen canvas (cached).
+const HUNTER_EYES = { src: {}, tint: {} };
+function hunterEyeImage(kind, c) {
+  const key = kind + c.join(',');
+  if (HUNTER_EYES.tint[key]) return HUNTER_EYES.tint[key];
+  let im = HUNTER_EYES.src[kind];
+  if (!im) { im = HUNTER_EYES.src[kind] = new Image(); im.src = CONFIG.perfection.eyeImages[kind]; }
+  if (!im.complete || !im.naturalWidth) return null;
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+  const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect(0, 0, cv.width, cv.height);
+  return (HUNTER_EYES.tint[key] = cv);
 }

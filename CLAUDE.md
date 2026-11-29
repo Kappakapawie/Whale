@@ -328,9 +328,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `drawPerfection`/
   `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js): every echo-located creature's hologram shows an
-  oversized EYE where its eye is (`eyeLocal`: front of the head of its shape, `eyeSize`): a calm oval in the Echo Lock
-  colour for prey, or a cartoonishly ANGRY eye (orange, a heavy brow pushed down over it, sloping to the nose) for
-  anything hostile - orcas, subs, zone hunters, and attackers you can't eat yet or that are bigger than you. It is
+  oversized EYE where its eye is (`eyeLocal`: front of the head of its shape, `eyeSize`). The eyes are the USER'S OWN
+  ART (`assets/Echo_Lock_Eye.png` / `Echo_Lock_Angry_Eye.png`, exported from the .psd files next to them; black
+  silhouettes tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`/`eyeHeight`; the art faces left so
+  it is mirrored): a calm eye in the Echo Lock colour for prey, or the ANGRY eye (orange, brow pushed down toward the
+  nose) for anything hostile - orcas, subs, zone hunters, and attackers you can't eat yet or that are bigger than you. It is
   drawn with the snapshot, so it shows nothing the echo didn't. (`fightOdds` still exists, unused for drawing.) Big creatures (length >= `weakMinLength`) and all mythical
   ones show a pulsing WEAK POINT target: seizing/biting with your jaw on it does `weakMult` x bite damage, being
   thrown off costs `weakBoot` x as much, and biting a mythical creature there costs `weakMythic` (35%) of your
@@ -482,6 +484,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, cosmic backdrop, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
+| `assets/` | The user's art (.psd sources + exported .png): Echo Hunter calm/angry eyes |
 | `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
 | `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |
 | `tools/flow-bot.js` | Balance check: a hunting bot plays N minutes and reports the food-chain flow (Playwright) |
