@@ -112,6 +112,7 @@ const CONFIG = {
     biteDown: 0.15,         // chance per bite that held prey gives you an opening for a power bite (upgrade: Crushing Jaws)
     sonarTargets: 4,        // creatures one click can resolve (nearest first; upgrade: Echo Focus)
     momentum: 0,            // Momentum level (upgrade): see CONFIG.momentum
+    perfection: 0,          // Echo Perfection (upgrade): fight-odds faces + weak points on big creatures (CONFIG.perfection)
     invulnTime: 0.8,
     sonarRangeMult: 1, sonarConeMult: 1, sonarCooldownMult: 1, sonarLoudnessMult: 1, echoLifeMult: 1,
   },
@@ -148,6 +149,7 @@ const CONFIG = {
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
     { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6 }, // a main skill: open from the start
+    { id: 'perfection', name: 'Echo Perfection', desc: 'Echoes show your odds in a fight (a face) and weak points on big creatures', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus' },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5, requires: 'pressure' },
@@ -257,6 +259,14 @@ const CONFIG = {
           // prey too big to swallow fights harder: bites = max(minBites, ceil(bitesPerBody x ratio^bitesExp)), and each of
           // your bites ALSO costs you biteHurt x ratio of max health (from ratio biteHurtFrom)
           biteHurt: 0.018, biteHurtFrom: 0.3 },
+
+  // Echo Perfection (upgrade under Echo Focus, life.js fightOdds/drawPerfection/weakHit): every creature hologram gets
+  // a small face next to it showing how likely you are to win a direct fight (faces: odds above each threshold), and
+  // big creatures (length >= weakMinLength, and all mythical ones) show a pulsing WEAK POINT (weakAt: in shape units,
+  // facing +x). Biting with your jaw on a weak point: bites x weakMult, being thrown off costs weakBoot x as much, and
+  // a mythical creature's bite-back costs weakMythic of your health instead of grab.mythicBoot.
+  perfection: { faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 150, weakAt: [24, -4], weakReach: 0.14,
+                weakMult: 2, weakBoot: 0.5, weakMythic: 0.35, size: 9 },
 
   // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
   // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.

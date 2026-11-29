@@ -740,6 +740,7 @@ function drawModels(ctx, game, px) {
     const canGlide = S.driftMax > 0; // snapshots are still images; only an active Echo Lock follows the creature
     const dr = m.lock || !canGlide ? 0 : Math.min(t - m.t, S.driftMax), mx = m.x + (m.vx || 0) * dr, my = m.y + (m.vy || 0) * dr;
     const mpath = m.path && dr ? m.path.map(q => [q[0] + (m.vx || 0) * dr, q[1] + (m.vy || 0) * dr]) : m.path;
+    if (game.whale.stats.perfection > 0) drawPerfection(ctx, game, m, mx, my, a, px); // fight-odds face + weak point
     // well-known creatures: the hologram is their 3D model, in the pose they had when the sound hit (live when locked)
     const pose = m.lock ? m.owner.v3 : m.pose;
     if (CONFIG.models3d.enabled && pose && m.f >= S.model.full3d && MODELS3D[m.shape]) {

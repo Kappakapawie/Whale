@@ -24,11 +24,13 @@ function bootOff(game, p, need) {
   const w = game.whale, sp = p.sp, G = CONFIG.grab;
   if (p.maxHp === undefined) { p.maxHp = (sp.hp || 0) + need.bites * CONFIG.whale.bite; p.hp = p.maxHp; }
   p.regrabT = G.regrabTime; p.fleeT = Math.max(p.fleeT, 1);
-  p.hp -= w.stats.bite;
+  const weak = weakHit(game, p);
+  p.hp -= w.stats.bite * (weak ? CONFIG.perfection.weakMult : 1);
+  if (weak) game.popup(p.x, p.y - p.radius - 36, 'WEAK POINT!', '#ffe9a0');
   game.sfx.chomp(0.8); game.localEcho(p);
   game.spawnGore(p.x, p.y, p.radius * 0.4, game.echoClass(p.solid), 0, 0, true);
   if (p.hp <= 0) { game.finishPrey(p, !!need.struggle, need.strength); return; }
-  throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax), need.ratio,
+  throwOff(game, p.x, p.y, clamp(G.bootPerRatio * (need.ratio - 0.8), G.bootMin, G.bootMax) * (weak ? CONFIG.perfection.weakBoot : 1), need.ratio,
            `Thrown off by a ${sp.name.toLowerCase()} far bigger than you.`);
   game.popup(p.x, p.y - p.radius - 20, 'TOO BIG - IT THROWS YOU OFF', '#ffd166');
 }
@@ -50,8 +52,9 @@ function checkMythicBite(game, dt) {
     if (!f.def.mythic || f.orbit) continue;
     if (!pointInPoly(w.head.x, w.head.y, f.poly) && !w.canReach(f.x, f.y, f.bodyRadius())) continue;
     game.mythicBiteT = 4;
-    throwOff(game, f.x, f.y, CONFIG.grab.mythicBoot, 4, `You bit the ${f.def.name}. It nearly ended you.`);
-    game.say(`You bit the ${f.def.name} - it nearly ends you.`, 4, '#d8c8ff');
+    const weak = weakHit(game, f);
+    throwOff(game, f.x, f.y, weak ? CONFIG.perfection.weakMythic : CONFIG.grab.mythicBoot, 4, `You bit the ${f.def.name}. It nearly ended you.`);
+    game.say(weak ? `You bit the ${f.def.name} right in its weak point - it still hurts, but you live.` : `You bit the ${f.def.name} - it nearly ends you.`, 4, '#d8c8ff');
     return;
   }
 }
@@ -68,7 +71,9 @@ function startGrab(game, p, need) {
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
                 missT: 0, prevPress: game.input.beamHeld,
-                ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1 };
+                ratio: need.ratio, strength: need.strength, struggle: need.struggle, side: Math.random() < 0.5 ? 1 : -1,
+                weak: weakHit(game, p) }; // seized by the weak point (Echo Perfection): every bite does more
+  if (game.grab.weak) game.popup(p.x, p.y - p.radius - 36, 'WEAK POINT!', '#ffe9a0');
   const label = need.ratio > 0.85 ? 'a real struggle' : need.strength > 1 ? 'it fights back' : need.struggle ? need.struggle.label : 'grabbed';
   game.fight = { prey: p, t: 1, label };
   if (need.struggle && !p.announced) { game.say(`You seize a ${sp.name} — a ${need.struggle.label}!`, 2.5, '#ffd166'); p.announced = true; }
@@ -158,7 +163,7 @@ function powerBite(game, g, perfect) {
 // One bite on the held prey. Returns true when it is dead (eaten, or a predator killed).
 function biteGrabbed(game, g) {
   const w = game.whale, p = g.prey, sp = p.sp, G = CONFIG.grab;
-  p.hp -= w.stats.bite;
+  p.hp -= w.stats.bite * (g.weak ? CONFIG.perfection.weakMult : 1);
   g.escape = Math.max(0, g.escape - G.biteKnock);
   if (g.openings && g.openT <= 0 && Math.random() < w.stats.biteDown) g.openT = G.openingTime; // your teeth find a hold: bite down hard now
   const k = biteLoudness(g.strength);
@@ -1155,5 +1160,75 @@ function drawPilots(ctx, game, inView) {
       ctx.fillStyle = 'rgba(20,30,40,0.7)'; // dark bands
       for (const k of [-0.15, 0.1]) { ctx.beginPath(); ctx.ellipse(f.x + c * L * k, f.y + s * L * k, L * 0.05, L * 0.16, f.a, 0, TAU); ctx.fill(); }
     }
+  }
+}
+
+// ================================================================ Echo Perfection
+// How likely you are to win a direct fight with this creature, 0..1 (a rough estimate from the grab rules).
+function fightOdds(game, o) {
+  const w = game.whale, G = CONFIG.grab, hp = w.health / w.stats.maxHealth;
+  if (o instanceof Orca || o instanceof Submarine) return 0.05;
+  if (o instanceof Swimmer) return 1;
+  if (o instanceof Fauna) return o.def.mythic ? 0 : null; // ambient life: no fight to judge
+  if (!(o instanceof Prey)) return null;
+  const need = grabNeed(game, o);
+  if (need.mode === 'boot') return 0.08;
+  const struggleCost = need.struggle ? need.struggle.damage * w.stats.damageTaken : 0;
+  if (need.mode === 'instant') return clamp(1 - struggleCost / Math.max(0.05, hp), 0, 1);
+  const hpLeft = o.maxHp !== undefined ? o.hp : (o.sp.hp || 0) + need.bites * CONFIG.whale.bite; // (as startGrab sets it)
+  const bites = Math.max(1, Math.ceil(hpLeft / w.stats.bite));
+  const killT = bites * G.biteInterval;
+  const net = G.escapeRate * need.strength - G.biteKnock / G.biteInterval;
+  const holdK = net <= 0 ? 1 : clamp((1 / net) / killT, 0, 1);
+  const cost = bites * ((need.ratio > G.biteHurtFrom ? G.biteHurt * need.ratio : 0) + struggleCost) * w.stats.damageTaken
+             + (o.sp.attack ? o.sp.attack.damage / w.stats.maxHealth * killT / (o.sp.attack.cooldown * G.heldAttackEvery) : 0);
+  return clamp(holdK * (1 - cost / Math.max(0.05, hp)), 0, 1);
+}
+
+// The weak point of a big creature, in world coordinates (null for small ones).
+function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
+  const P = CONFIG.perfection, mythic = o.def && o.def.mythic;
+  if (!mythic && !((o.length || 0) >= P.weakMinLength)) return null;
+  if (!o.shapeName) return null;
+  return transformShape([P.weakAt], x, y, angle, scale)[0];
+}
+// Is your jaw on this creature's weak point right now (and do you know where it is)?
+function weakHit(game, o) {
+  const w = game.whale;
+  if (!(w.stats.perfection > 0)) return false;
+  const wp = weakPointOf(o);
+  return !!wp && w.canReach(wp[0], wp[1], (o.length || 100) * CONFIG.perfection.weakReach);
+}
+
+// Drawn with each hologram (so it never shows more than the echo did): a little face for your odds, and the weak point.
+function drawPerfection(ctx, game, m, mx, my, a, px) {
+  const o = m.owner, P = CONFIG.perfection;
+  if (!o || o.dead) return;
+  const odds = fightOdds(game, o);
+  const len = o.length || 100 * (o.scale || 1);
+  if (odds !== null) {
+    const r = P.size * px, fx = mx + Math.max(len * 0.35, 30 * px), fy = my - Math.max(len * 0.3, 26 * px);
+    const tier = P.faces.findIndex(v => odds >= v), k = tier < 0 ? 4 : tier; // 0 = sure win .. 4 = doom
+    const cols = [[110, 255, 140], [190, 245, 110], [255, 222, 90], [255, 160, 70], [190, 120, 255]];
+    const c = cols[k], al = Math.min(1, a * 1.6);
+    ctx.save(); ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.9 * al).toFixed(3)})`;
+    ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(20,24,30,${al.toFixed(3)})`; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.4 * px; ctx.lineCap = 'round';
+    if (k === 4) { // doom: X eyes
+      for (const ex of [-0.35, 0.35]) { const cx = fx + ex * r, cy = fy - 0.2 * r, d = 0.16 * r;
+        ctx.beginPath(); ctx.moveTo(cx - d, cy - d); ctx.lineTo(cx + d, cy + d); ctx.moveTo(cx + d, cy - d); ctx.lineTo(cx - d, cy + d); ctx.stroke(); }
+    } else for (const ex of [-0.35, 0.35]) { ctx.beginPath(); ctx.arc(fx + ex * r, fy - 0.22 * r, 0.12 * r, 0, TAU); ctx.fill(); }
+    const curve = [0.45, 0.25, 0, -0.25, -0.4][k]; // mouth: smile .. frown
+    ctx.beginPath(); ctx.moveTo(fx - 0.45 * r, fy + 0.3 * r); ctx.quadraticCurveTo(fx, fy + 0.3 * r + curve * r * 1.2, fx + 0.45 * r, fy + 0.3 * r); ctx.stroke();
+    ctx.restore();
+  }
+  const wp = weakPointOf(o, mx, my, m.angle, m.scale);
+  if (wp) { // a pulsing target on the weak spot
+    const t = game.time, R = (6 + 3 * Math.sin(t * 5)) * px + len * 0.03;
+    ctx.strokeStyle = `rgba(255,233,160,${Math.min(1, a * 1.5).toFixed(3)})`; ctx.lineWidth = 2 * px;
+    ctx.beginPath(); ctx.arc(wp[0], wp[1], R, 0, TAU); ctx.stroke();
+    for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + t * 0.8;
+      ctx.beginPath(); ctx.moveTo(wp[0] + Math.cos(an) * R * 1.3, wp[1] + Math.sin(an) * R * 1.3); ctx.lineTo(wp[0] + Math.cos(an) * R * 2, wp[1] + Math.sin(an) * R * 2); ctx.stroke(); }
   }
 }

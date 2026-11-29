@@ -299,7 +299,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike) - and Echo Lock, its own main skill, open from the
+  (Echo Memory, Echo Perfection), Pressure Tolerance (Surface Agility, Breach Strike) - and Echo Lock, its own main skill, open from the
   start (it still only works on fully learned creatures). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
@@ -314,6 +314,13 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
+- **Echo Perfection** (upgrade under Echo Focus, 1 level, `CONFIG.perfection`, `fightOdds`/`drawPerfection`/
+  `weakPointOf`/`weakHit` in life.js): every hologram gets a small face beside it showing your odds in a direct fight
+  (big smile green .. frown orange .. X-eyed violet for doom; orcas, subs and mythical creatures are doom). It is drawn
+  with the snapshot, so it shows nothing the echo didn't. Big creatures (length >= `weakMinLength`) and all mythical
+  ones show a pulsing WEAK POINT target: seizing/biting with your jaw on it does `weakMult` x bite damage, being
+  thrown off costs `weakBoot` x as much, and biting a mythical creature there costs `weakMythic` (35%) of your
+  health instead of 85%.
 - **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
   you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
   way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.
