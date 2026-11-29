@@ -311,7 +311,7 @@ const CONFIG = {
   // rangeMult: attackers come for you from attack.range x this; chaseVsSwim: they chase at least this x YOUR swim speed
   // (below 1, so swimming straight away still escapes them - but they catch a whale that dawdles or turns); they keep
   // chasing attack.chaseTime x chaseTimeMult s before resting
-  aggression: { biggerRatio: 1.0, rangeMult: 2.2, chaseVsSwim: 0.85, chaseTimeMult: 2.5 },
+  aggression: { biggerRatio: 1.0, rangeMult: 2.2, chaseVsSwim: 0.85, chaseTimeMult: 2.5, followMult: 3, minChase: 14 }, // followMult: once chasing it follows you out to 3x the range it noticed you at; minChase: it keeps at it at least this many s
 
   // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
   // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.
@@ -465,7 +465,7 @@ const CONFIG = {
   // wanted.trackAlwaysAt stars), hold a standoff, and fire homing torpedoes (turn slowly: dodge with a sharp turn;
   // they run out after torpedoLife s). huntSpeed stays below the whale's swim speed. On sonar they always stay a
   // level-1 echo (echoLevel familiarity: a vague dashed blob).
-  subs: { length: 700, depthMin: 2500, depthMax: 6000, // only below 1000 m speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
+  subs: { length: 700, depthMin: 2500, depthMax: 6000, /* only below 1000 m */ speed: 30, huntSpeed: 28, spawnChance: 0.008, perStar: 1, maxSubs: 3,
           senseRange: 2200, standoff: 550, fireRange: 1000, cooldown: 7, minCooldown: 3.5,
           // torpedoes: speed x sqrt(size); they run for long enough to cover fireRange x size x torpedoReach
           torpedoSpeed: 140, torpedoTurn: 0.9, torpedoReach: 1.3, torpedoDamage: 18, echoLevel: 0.15,

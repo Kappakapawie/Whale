@@ -560,12 +560,16 @@ class Prey extends Creature {
     const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
     const tracked = sp.tracker && trackerUpdate(this, dt, game); // the goblin shark hunts by your sonar pings (life.js)
     const AG = CONFIG.aggression; // attackers notice you from further, chase harder (still below your swim) and longer
-    const attacking = !sp.tracker && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) &&
-                      d < a.range * AG.rangeMult + this.length;
+    // once it has gone for you it PURSUES: it keeps following you well beyond the range it noticed you at (followMult),
+    // for at least minChase s, before it gives up and rests
+    const canAttack = !sp.tracker && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger);
+    const reach = a ? a.range * AG.rangeMult + this.length : 0;
+    let attacking = canAttack && (d < reach || (this.pursuing && d < reach * AG.followMult));
     if (attacking) {
       this.chaseT += dt;
-      if (this.chaseT > a.chaseTime * AG.chaseTimeMult) { this.restT = a.rest; this.chaseT = 0; } // gives up
+      if (this.chaseT > Math.max(AG.minChase, a.chaseTime * AG.chaseTimeMult)) { this.restT = a.rest; this.chaseT = 0; attacking = false; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
+    this.pursuing = attacking;
 
     if (tracked) { /* steered by trackerUpdate */ }
     else if (attacking) {

@@ -913,7 +913,7 @@ class Game {
     }
     for (let tries = 0; this.subs.length < want && tries < 3; tries++) {
       const q = this.randomWaterPoint(C.depthMin, C.depthMax, null, null, w, minD, 400);
-      if (q) this.subs.push(new Submarine(q.x, q.y));
+      if (q && dist(q.x, q.y, w.x, w.y) < D) this.subs.push(new Submarine(q.x, q.y)); // (not out where it would be culled at once)
     }
   }
 

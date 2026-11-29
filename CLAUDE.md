@@ -118,7 +118,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   `model.mythicMaxF` (vague, at least `mythicMinError` wrong), never shows a path and never drops its echo lines
   (`Game.isMythic`). Only the REALLY BIG ones (species length >= `mythicNoLockLength` 800: Sea Serpent, Leviathan) and
   submarines can never be echo-locked (`Game.lockProof`); Ghost Jelly, Lantern Dragon and Bone Eel can, once learned.
-- **Submarines** (`src/subs.js`, `CONFIG.subs`, `Game.manageSubs`): rare human submarines patrol below 1000 m
+- **Submarines** (`src/subs.js`, `CONFIG.subs`, `Game.manageSubs`; a mid-line `//` once switched off their spawnChance/speed
+  settings so none spawned - fixed): rare human submarines patrol below 1000 m
   (one at a time, `spawnChance`). While you are WANTED there are `perStar` per star (max `maxSubs`): they hunt you,
   hold a standoff and fire homing torpedoes that turn slowly (dodge with a sharp turn) and run out; speed and reach
   scale with your size, `huntSpeed` stays below your swim speed. On sonar a submarine NEVER resolves: its hologram
@@ -237,7 +238,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   attacks you even if it is in your diet - everything with an ANGRY eye really comes for you. Humboldt squid and
   swordfish have attacks too. Attackers notice you from `attack.range` x `rangeMult` (2.2), chase at least
   `chaseVsSwim` (0.85) x YOUR swim speed (so swimming straight away still escapes them, but a whale that hunts, turns or
-  dawdles gets caught) and keep at it `chaseTime` x `chaseTimeMult` (2.5) s before resting.
+  dawdles gets caught) and keep at it `chaseTime` x `chaseTimeMult` (2.5) s - at least `minChase` (14) s - before resting.
+  Once one goes for you it PURSUES (`Prey.pursuing`): it keeps following you out to `followMult` (3) x the range it
+  noticed you at, so swimming away doesn't shake it at once (tested: 14-25 s of pursuit behind a whale at full swim).
 - **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
   (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
   accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
