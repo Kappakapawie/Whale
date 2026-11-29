@@ -378,7 +378,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **It's a hunt, not a buffet.** Prey is spread out (few, loose schools: `population.groupSpread`). Prey has
   stamina (`preyStamina`): it bolts at full speed for a few seconds, then tires and slows down, so the loop is
   stalk → make it bolt → wear it out → close in. Sprinting is a short, very expensive burst
-  (`sprintEnergyDrain` ~27x normal) and only possible above `sprintMinEnergy` (1/3 of max, marked on the energy
+  (`sprintEnergyDrain` 45/s, ~150x normal) and only possible above `sprintMinEnergy` (1/3 of max, marked on the energy
   bar), so a full bar gives ~1.5 s of sprint. Never a way to travel.
 - **Bigger needs more meat.** Energy use and stomach size grow with size^1.5 while each species' energy is fixed,
   so small prey becomes a snack that barely registers. Prey you've outgrown also gives less growth and score
