@@ -169,9 +169,7 @@ function drawGame(game) {
   }
 
   // --- Creatures, humans
-  const hideFish = game.cosmic && !CONFIG.paint.showFish; // in space you only see the holes fish leave in the paint
   for (const p of game.prey) {
-    if (hideFish) continue;
     if (p.tentacles) drawTrailTentacles(ctx, p, t); // (they reach far beyond the body)
     if (!inView(p.solid, 20)) continue;
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, p, t, { color: p.sp.color })) continue;
@@ -306,7 +304,6 @@ function drawGame(game) {
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
   drawSonar(ctx, game, px);
-  if (game.cosmic) drawPaint(ctx, game, px);
 
   // Floating "+EP" texts
   ctx.textAlign = 'center'; ctx.font = `bold ${14 * px}px system-ui, sans-serif`;
@@ -322,14 +319,6 @@ function drawGame(game) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  // the ascension: a violet glow builds while the mythical creatures gather, then a white flash into space
-  if (game.ascend) {
-    const k = clamp(game.ascend.t / CONFIG.ascension.gatherTime, 0, 1), a = 0.35 * k * k; // slow at first
-    const ag = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.7);
-    ag.addColorStop(0, `rgba(190,160,255,${(a * 0.5).toFixed(3)})`); ag.addColorStop(1, `rgba(90,50,180,${a.toFixed(3)})`);
-    ctx.fillStyle = ag; ctx.fillRect(0, 0, W, H);
-  }
-  if (game.ascendFx > 0) { ctx.fillStyle = `rgba(245,240,255,${game.ascendFx.toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
     const pa = 0.12 + 0.08 * Math.sin(game.time * 4), pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
     pg.addColorStop(0, 'rgba(120,200,40,0)'); pg.addColorStop(1, `rgba(120,200,40,${pa.toFixed(3)})`);
@@ -372,43 +361,6 @@ function drawLitDarkness(ctx, game, lights, x, y, w, h, W, H, z, cx, cy) {
   drawLitCreatures(ctx, game, lights); // whatever swims in the light is lit by it
 }
 
-// ---------------------------------------------------------------- paint sense (the cosmic realm's sonar)
-// Each line is a run of thrown paint: two paints in stripes that blend where they cross ('lighter'), turning green
-// or yellow where they brush a creature. The creature itself is never drawn - only the bubble it leaves.
-function drawPaint(ctx, game, px) {
-  const P = CONFIG.paint, SC = CONFIG.sonar.colors;
-  const cols = [P.colors[0], P.colors[1], SC.edible, SC.inedible, SC.old];
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  ctx.lineWidth = P.width * px * Math.max(1, Math.sqrt(game.whale.size));
-  for (const l of game.paint) {
-    const age = game.time - l.t0, a = age < P.flowTime ? 0.8 : 0.8 * (1 - (age - P.flowTime) / P.fadeTime);
-    if (a <= 0 || l.pts.length < 2) continue;
-    let k = 1;
-    while (k < l.pts.length) {
-      const c = l.pts[k][2], col = cols[c] || cols[0];
-      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${a.toFixed(3)})`;
-      ctx.beginPath(); ctx.moveTo(l.pts[k - 1][0], l.pts[k - 1][1]);
-      while (k < l.pts.length && l.pts[k][2] === c) { ctx.lineTo(l.pts[k][0], l.pts[k][1]); k++; }
-      if (k === l.pts.length && l.flowing) ctx.lineTo(l.x, l.y); // the wet tip
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-// ---------------------------------------------------------------- outer space (the cosmic realm)
-// Screen-space backdrop in parallax layers: nebulae, far stars, spiral galaxies, planets and near stars, each
-// layer drifting at its own fraction of the camera's movement, so swimming feels like moving through space.
-const COSMOS_COLORS = [[120, 60, 200], [40, 140, 210], [200, 60, 150], [60, 200, 170], [230, 140, 70]];
-function cosmosLayer(game, W, H, par, cell, fn) {
-  const z = game.cam.z, ox = game.cam.x * z * par, oy = game.cam.y * z * par;
-  for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
-    for (let gy = Math.floor(oy / cell) - 1; gy <= Math.floor((oy + H) / cell) + 1; gy++) {
-      const h = hash(gx * 7 + Math.round(par * 100), gy * 13 - 5);
-      fn(gx * cell - ox + hash(gy, gx) * cell, gy * cell - oy + hash(gx + 2, gy - 9) * cell, h, gx, gy);
-    }
-  }
-}
 function drawCosmos(ctx, game, W, H, t) {
   const bg = ctx.createLinearGradient(0, 0, 0, H);
   bg.addColorStop(0, '#0a0620'); bg.addColorStop(1, '#03020c');
@@ -1153,14 +1105,14 @@ function drawHUD(ctx, game) {
     '',
     'Press R or click to try again',
   ]);
-  else if (game.state === 'won' && game.wonSpecies && game.wonSpecies.cosmic) overlay(ctx, W, H, 'You devoured the stars', [
-    'You ate the Star Serpent. There is nothing left above you, below you or beyond you.',
+  else if (game.state === 'won' && game.wonSpecies && game.wonSpecies.id === 'starserpent') overlay(ctx, W, H, 'You devoured the stars', [
+    'You ate the Star Serpent. Nothing glimmers in the abyss that you have not eaten.',
     `Score ${w.score}   ·   Eaten ${w.eaten}   ·   Time ${Math.floor(w.timeAlive)}s`,
     '',
     'C — keep swimming      R — new game',
   ]);
   else if (game.state === 'won') overlay(ctx, W, H, 'You are the Leviathan', [
-    'You ate the Giant Squid. Nothing in the deep can challenge you now. Somewhere, a trench goes deeper still...',
+    'You ate the Giant Squid. Nothing in the deep can challenge you now. But something glimmers further down...',
     `Score ${w.score}   ·   Eaten ${w.eaten}   ·   Time ${Math.floor(w.timeAlive)}s`,
     '',
     'C — keep swimming      R — new game',

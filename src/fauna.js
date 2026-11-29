@@ -45,17 +45,6 @@ class Fauna extends Creature {
 
   update(dt, game) {
     const d = this.def, w = game.whale, t = game.time;
-    if (this.orbit) { // the gathering at the trench floor: circle the whale on a ring, facing along it
-      const o = this.orbit, A = CONFIG.ascension, k = game.ascend ? clamp(game.ascend.t / A.gatherTime, 0, 1) : 0;
-      o.a += A.ringSpeed * o.dir * dt; o.r = lerp(o.r0, o.r0 * A.ringTighten, k * k); // the ring closes in slowly
-      const tx = w.x + Math.cos(o.a) * o.r, ty = w.y + Math.sin(o.a) * o.r * 0.6;
-      const d = dist(this.x, this.y, tx, ty), step = Math.min(d, A.arriveSpeed * w.size * dt);
-      if (d > 1) { this.x += (tx - this.x) / d * step; this.y += (ty - this.y) / d * step; }
-      // swim toward the ring while arriving, then face along it
-      this.angle = d > o.r0 * 0.25 ? Math.atan2(ty - this.y, tx - this.x) : o.a + o.dir * Math.PI / 2;
-      this.updatePoly();
-      return;
-    }
     if (d.reef) { reefFishUpdate(this, dt, game); return; } // coral reef fish (life.js)
     if (d.radioactive && this.site) { radFishUpdate(this, dt, game); return; } // radioactive fish around a dump site
     if (d.lure && anglerUpdate(this, dt, game)) return;     // anglerfish: luring / striking (life.js)
@@ -339,7 +328,7 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
   for (const f of game.fauna) {
     const G = f.def.glow;
     if (!G || f.x < x0 - 200 || f.x > x1 + 200 || f.y < y0 - 200 || f.y > y1 + 200) continue;
-    const dark = Math.max(1 - lightAt(f.y), f.orbit ? 1 : 0);
+    const dark = 1 - lightAt(f.y);
     if (dark < 0.5) continue;
     const pulse = 0.55 + 0.45 * Math.sin(t * (G.speed || 2) + f.phase);
     const pts = CONFIG.models3d.enabled ? project3d(f, G.pts, t) : transformShape(G.pts, f.x, f.y, f.angle, f.scale);
@@ -350,9 +339,8 @@ function drawGlows(ctx, game, x0, x1, y0, y1, px) {
       glowDot(ctx, p[0], p[1], Math.max(r * 0.2, 2.5 * px), [230, 250, 255], pulse * dark);
     }
   }
-  for (const p of game.prey) { // glowing food-chain species (the cosmic ones; hidden by the paint sense)
+  for (const p of game.prey) { // glowing food-chain species (the abyss glimmer chain after the giant squid)
     const G = p.sp.glow;
-    if (game.cosmic && !CONFIG.paint.showFish) break;
     if (!G || p.x < x0 - 300 || p.x > x1 + 300 || p.y < y0 - 300 || p.y > y1 + 300) continue;
     const pulse = 0.6 + 0.4 * Math.sin(t * (G.speed || 2) + p.x * 0.01);
     const r = Math.max(G.r * Math.max(0.6, p.scale) * 2.5, 12 * px);

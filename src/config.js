@@ -411,30 +411,31 @@ const CONFIG = {
       // echo on sonar. length/spread/width in body lengths; spacing = path sample distance in units
       trailTentacles: { count: 2, length: 2.6, spread: 0.07, width: 0.045, club: 0.07, spacing: 14, wave: 0.03 } },
 
-    // --- The cosmic food chain (cosmic: true): only exists after the ascension (CONFIG.ascension), in the
-    // "intergalactic soup". Same rules as the ocean: eat 10 of your top species to unlock the next. They glow
-    // (sp.glow, drawn after the darkness). Flee speeds stay below a full-grown whale's sprint (~120).
-    { id: 'starminnow', name: 'Star Minnow',  shape: 'fish',      length: 30,  color: '#cfeeff', minSize: 3, cosmic: true,
-      mass: 60,  ep: 60,  energy: 120, depthMin: 600,  depthMax: 5800, count: 3, group: 7, speed: 45, fleeSpeed: 90,
+    // --- The abyss glimmer chain (once the cosmic realm): glowing deep creatures AFTER the giant squid, for a full-grown
+    // whale. Beating the giant squid opens the Star Minnow at once (Game.finishPrey), then the usual rule: eat 10 of
+    // your top species to unlock the next. They glow (sp.glow, drawn after the darkness) and live in the bottomless
+    // abyss (3000-7200 m: you need Pressure Tolerance for the deeper ones). The Star Serpent is the last boss.
+    { id: 'starminnow', name: 'Star Minnow',  shape: 'fish',      length: 30,  color: '#cfeeff', minSize: 3,
+      mass: 60,  ep: 60,  energy: 120, depthMin: 7500, depthMax: 15000, count: 3, group: 7, speed: 45, fleeSpeed: 90,
       glow: { c: [190, 235, 255], pts: [[0, 0]], r: 6, speed: 3 } },
-    { id: 'cometeel',   name: 'Comet Eel',    shape: 'oarfish',   length: 180, color: '#8fd4ff', minSize: 3, cosmic: true,
-      mass: 90,  ep: 90,  energy: 160, depthMin: 600,  depthMax: 5800, count: 4, speed: 40, fleeSpeed: 88,
+    { id: 'cometeel',   name: 'Comet Eel',    shape: 'oarfish',   length: 180, color: '#8fd4ff', minSize: 3,
+      mass: 90,  ep: 90,  energy: 160, depthMin: 8000, depthMax: 16250, count: 4, speed: 40, fleeSpeed: 88,
       glow: { c: [120, 210, 255], pts: [[50, 0], [-50, 0]], r: 10, speed: 2 } },
-    { id: 'nebularay',  name: 'Nebula Ray',   shape: 'ray',       length: 280, color: '#b48cff', minSize: 3, cosmic: true,
-      mass: 130, ep: 130, energy: 200, depthMin: 600,  depthMax: 5800, count: 4, speed: 30, fleeSpeed: 80,
+    { id: 'nebularay',  name: 'Nebula Ray',   shape: 'ray',       length: 280, color: '#b48cff', minSize: 3,
+      mass: 130, ep: 130, energy: 200, depthMin: 8500, depthMax: 17500, count: 4, speed: 30, fleeSpeed: 80,
       glow: { c: [190, 140, 255], pts: [[-40, 0], [20, -6], [20, 6]], r: 14, speed: 1.4 } },
-    { id: 'moonjelly',  name: 'Moon Jelly',   shape: 'jelly',     length: 320, color: '#e8e0c0', minSize: 3, cosmic: true,
-      mass: 170, ep: 170, energy: 240, depthMin: 600,  depthMax: 5800, count: 4, speed: 14, fleeSpeed: 60,
+    { id: 'moonjelly',  name: 'Moon Jelly',   shape: 'jelly',     length: 320, color: '#e8e0c0', minSize: 3,
+      mass: 170, ep: 170, energy: 240, depthMin: 9000, depthMax: 18000, count: 4, speed: 14, fleeSpeed: 60,
       glow: { c: [255, 240, 200], pts: [[10, 0]], r: 26, speed: 1 } },
-    { id: 'voidsquid',  name: 'Void Squid',   shape: 'squid',     length: 420, color: '#4a3d8a', minSize: 3, cosmic: true,
-      mass: 220, ep: 220, energy: 300, depthMin: 600,  depthMax: 5800, count: 3, speed: 30, fleeSpeed: 85,
+    { id: 'voidsquid',  name: 'Void Squid',   shape: 'squid',     length: 420, color: '#4a3d8a', minSize: 3,
+      mass: 220, ep: 220, energy: 300, depthMin: 9500, depthMax: 18000, count: 3, speed: 30, fleeSpeed: 85,
       glow: { c: [140, 120, 255], pts: [[30, 0], [-30, -8], [-30, 8]], r: 12, speed: 2.2 },
       attack: { damage: 14, cooldown: 1.4, range: 500, chaseSpeed: 30, chaseTime: 5, rest: 30 } },
-    { id: 'starfin',    name: 'Starfin',      shape: 'tuna',      length: 460, color: '#ffd98a', minSize: 3, cosmic: true,
-      mass: 280, ep: 280, energy: 360, depthMin: 600,  depthMax: 5800, count: 3, speed: 45, fleeSpeed: 95,
+    { id: 'starfin',    name: 'Starfin',      shape: 'tuna',      length: 460, color: '#ffd98a', minSize: 3,
+      mass: 280, ep: 280, energy: 360, depthMin: 10000, depthMax: 18000, count: 3, speed: 45, fleeSpeed: 95,
       glow: { c: [255, 215, 140], pts: [[2, -26], [2, 24], [-46, 0]], r: 12, speed: 2.8 } },
-    { id: 'starserpent', name: 'Star Serpent', shape: 'serpent',  length: 1100, color: '#6a4cff', minSize: 3, cosmic: true,
-      mass: 600, ep: 1000, energy: 800, depthMin: 1500, depthMax: 5000, count: 1, speed: 30, fleeSpeed: 70,
+    { id: 'starserpent', name: 'Star Serpent', shape: 'serpent',  length: 1100, color: '#6a4cff', minSize: 3,
+      mass: 600, ep: 1000, energy: 800, depthMin: 11250, depthMax: 18000, count: 1, speed: 30, fleeSpeed: 70,
       glow: { c: [170, 140, 255], pts: [[46, -3], [30, 0], [10, 0], [-10, 0], [-30, 0]], r: 14, speed: 1.6 },
       hp: 260, final: true, attack: { damage: 16, cooldown: 1.0, range: 900, chaseSpeed: 28, chaseTime: 10, rest: 15 } },
   ],
@@ -496,35 +497,8 @@ const CONFIG = {
   tracker: { speedVsSwim: 0.88, sprintVsSprint: 0.8, sprintTime: 1.6, sprintCooldown: 7, sprintRange: 3, sprintFresh: 4,
              searchSpeed: 0.45, memory: 9, feel: 0.9, feelMemory: 1.5 },
 
-  // The deepest point: rare 'trench' segments (CONFIG.segments) drop to ~4500 m - far below the normal ocean, so only
-  // a full-grown whale with Pressure Tolerance upgrades reaches the bottom (none appear for a new whale).
-  // The ascension is a slow ritual (gatherTime s): within triggerDist (x size) of the trench floor the mythical
-  // creatures arrive one by one (every arriveEvery s, from startFar x their ring radius away, at arriveSpeed x size),
-  // circle you and close the ring to ringTighten of its size; a violet glow builds, messages mark the phases, and the
-  // white flash comes in the last flashTime/2 s. Rising more than leaveMult x triggerDist off the floor breaks it.
-  // Then the ocean becomes outer space for good (one-way). See Game.updateAscension.
-  // triggerM: in a trench segment the ritual starts once you are this deep (needs Pressure Tolerance: a full-grown whale
-  // reaches 3000 m, x1.24 per level); rising above triggerM - leaveM breaks it
-  ascension: { triggerM: 4500, leaveM: 250, triggerDist: 260, leaveMult: 2, gatherTime: 26, flashTime: 4, ringCount: 10, ringRadius: 300,
-               ringSpeed: 0.08, ringTighten: 0.55, arriveEvery: 1.3, startFar: 3, arriveSpeed: 120,
-               messages: [[0, 'The deepest point. Something stirs in the dark...'],
-                          [7, 'They are coming. Ancient shapes circle you.'],
-                          [15, 'The circle tightens. The deep is listening.'],
-                          [21, 'Something above everything opens...']],
-               brokenText: 'The gathering fades back into the dark.' },
-
-  // The cosmic realm ("intergalactic soup"): the same game in a space reskin. No air (godly), hunger stays, no
-  // ships/orcas/kraken/humans. The floor is far-away cosmic rock; `ceiling` gently pushes you back down (y).
-  // darkness = flat dimming over the world (stars and glows stay bright).
-  // Paint sense: in the cosmic realm the sonar is replaced by thrown paint (Game.throwPaint/updatePaint,
-  // drawPaint). A beam throws `beamSeeds` nearly parallel stripes from a `beamWidth`-wide band toward the mouse, a
-  // burst `burstSeeds` lines outwards from a ring (`burstRing`) around you.
-  // Lines flow at `speed` (x size) for `flowTime` s (with a slow `drip` downwards), bend around every creature
-  // (a bubble of `bubble` x its body radius) and fade over `fadeTime`. Two paints in stripes (`colors`) that blend
-  // where they cross; where a line brushes a creature it takes the creature's colour (green = in your diet,
-  // yellow = not). The cosmic fish themselves are not drawn (showFish), you only see the hole they leave.
-  paint: { beamSeeds: 48, burstSeeds: 72, beamFan: 0.45, beamWidth: 420, burstRing: 110, speed: 230, flowTime: 2.4,
-           fadeTime: 3.2, drip: 35, step: 14, bubble: 1.8, bubbleMin: 20, wobble: 0.6, width: 1.7, colors: [[95, 240, 255], [255, 106, 213]], showFish: false },
+  // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
+  // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)
 
   // countMult: cosmic species counts are multiplied (space is big). mealDirector: overrides for the meal director in
   // space - it watches a smaller area (about one paint throw's reach) and spawns meals close by; the cosmic fish are

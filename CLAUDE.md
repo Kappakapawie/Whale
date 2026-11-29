@@ -21,15 +21,17 @@ Lighting is depth-based: bright and readable near the surface, fading to near-bl
 echoes are the only way to see.
 
 **The core loop: be weak, grow strong, go deeper, be weak again.** The ocean has three depth zones - the Shallows,
-the Deep and the Abyss (the cosmic realm is a fourth). You arrive in each one unadapted and outclassed: slower, a
+the Deep and the Abyss. You arrive in each one unadapted and outclassed: slower, a
 weaker bite, more damage taken, and that zone's predators hunt you. Surviving and eating there adapts you; at full
 adaptation you RULE the zone and its predators fear you and flee (pure predators are never food). Then the next zone
 down makes you weak again.
 
-**Second act - the cosmic realm.** Mythical creatures live in the deepest water. Deep inside a rare trench
-(below ~4500 m) they gather around you and you ascend - one-way - into a godly state where the
-environment becomes outer space (an "intergalactic soup" of stars, nebulae, galaxies and planets). It is the same
-game reskinned, with its own food chain of cosmic fish ending in the Star Serpent boss.
+**After the boss - the abyss glimmer chain.** (The cosmic realm and the trench ascension were REMOVED at the user's
+request - don't bring them back.) Beating the Giant Squid opens a second food chain of glowing creatures in the
+bottomless abyss (3000-7200 m): Star Minnow -> Comet Eel -> Nebula Ray -> Moon Jelly -> Void Squid -> Starfin -> the
+Star Serpent boss. Before that they already swim down there as glowing mysteries you can't eat yet.
+(Leftovers: `game.cosmic` is always false; the remaining `cosmic` guards, `CONFIG.cosmic`, the `World` cosmic option
+and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 
 ## Hard design rules
 
@@ -110,7 +112,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   The start (x = 0) is always a small shelf with open sea right next to it on both sides.
 - **Mythical creatures** (`CONFIG.fauna` entries with `mythic: true`: sea serpent, leviathan, ghost jelly, lantern
   dragon, bone eel; shapes in fauna.js) are rare: only below ~2400 m, at most `CONFIG.mythicMax` (1) near you at once,
-  low `spawnChance` per check (the trench gathering brings its own). Not food, they
+  low `spawnChance` per check. Not food, they
   ignore you; seen by their glow and on sonar. They always stay mysterious: their sonar image never gets past
   `model.mythicMaxF` (vague, at least `mythicMinError` wrong), never shows a path, can't be echo-locked and
   never drops its echo lines (`Game.isMythic`).
@@ -123,7 +125,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   always visible over the darkness with a hot outline, glow and churning bubble trail (`drawTorpedoNoise`), and an
   edge arrow "TORPEDO" points to any you can hear off-screen (`subs.hearRange`).
 - **Zones** (`CONFIG.zones`, `Game.zoneAt`/`updateZone`/`gainAdapt`/`soakZone`, `whale.adapt`, `whale.apex`): the
-  Shallows (0-600 m), the Deep (600-2000 m), the Abyss (2000 m+), and the Cosmos after the ascension. In a zone you
+  Shallows (0-600 m), the Deep (600-2000 m) and the Abyss (2000 m+). In a zone you
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
   applied in `recomputeStats` via `zonePenalty`). Adaptation grows by surviving there (full after `soak` s) and by
   meals there (1/`meals` each; fights x`fightMult`, killing a zone predator x`predatorMult`). At 1 you rule it:
@@ -144,29 +146,6 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
   kill one (`Game.finishPrey`: adaptation, no meal); once you rule their zone they flee from you. Never edible.
-- **The ascension** (`Game.updateAscension`, `CONFIG.ascension`): rare `trench` segments (bottomless too, ~10 km; none
-  for a new whale, ~1 per 70,000-110,000 units late; `world.depth` 26000 covers it). Over a trench, diving below
-  `triggerM` (4500 m - a full-grown whale needs 2 Pressure Tolerance levels) starts a slow ritual (~26 s, `gatherTime`): the mythical creatures arrive one by
-  one out of the dark (`arriveEvery`), circle you and slowly close the ring (`Fauna.orbit`, `ringTighten`), phase
-  messages appear, a violet glow builds, and only in the last seconds a white flash takes you into the cosmic realm
-  (`Game.enterCosmic`). Rising above `triggerM - leaveM` (or leaving the trench) breaks the ritual. One-way once it completes.
-- **The cosmic realm** (`game.cosmic`, `whale.cosmic`, `CONFIG.cosmic`): a new `World` with `{ cosmic: true }` (only
-  'void' segments, cosmic rock floor, no decor/cables), backdrop `drawCosmos` (parallax nebulae, stars, spiral
-  galaxies, planets), flat light darkness so stars and glows stay bright. Godly rules: no air, no pressure, no
-  surface (soft `ceiling`), no ships/orcas/kraken/humans/ambient ocean life - but hunger stays. Its food chain is the
-  `cosmic: true` species at the end of `CONFIG.species` (star minnow -> comet eel -> nebula ray -> moon jelly ->
-  void squid -> starfin -> Star Serpent boss); they glow (`sp.glow`). Use `Game.realmSpecies()` (never the raw list)
-  for spawning, meals, carcasses and quests. Space is big and the fish are invisible, so cosmic counts are
-  multiplied (`cosmic.countMult`) and the meal director uses `cosmic.mealDirector` (watches about one paint throw's
-  reach and spawns meals close by); `Whale.nextSpecies()` never crosses realms. HUD shows "∞ / BEYOND THE
-  DEEP" and no depth thread.
-- **Paint sense replaces sonar in the cosmic realm** (`Game.throwPaint`/`updatePaint`, `drawPaint`, `CONFIG.paint`).
-  A click throws two paints in stripes (beam: a wide band of parallel stripes toward the mouse; burst: outwards from
-  a ring around you) that flow for `flowTime`, drip slowly, blend where they cross, stop on rock, and bend around every
-  creature, leaving a bubble. The cosmic fish themselves are NOT drawn (`paint.showFish` false, no glows), so you
-  only see the hole they leave; lines that brush a creature turn green/yellow (diet colour rule). Same cooldowns as
-  sonar; each brushed creature counts as one scan per throw. Note: while a throw is still flowing (~2.4 s) the
-  bubbles follow the fish - that's the godly sense's power, limited by cooldown and reach.
 - **Little shallow water**: shelves and beaches are rare segment rolls (~11% of the map is shallower than ~280 m for a
   new whale, ~3% later) - open and deep sea are the rule.
 - **Open water.** The ocean is mostly deep (`abyssDepth` 6500, ~70% deeper than 2000 m) with few rocks and rare,
@@ -491,7 +470,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/util.js` | Math helpers, `lightAt(y)`, ray/segment intersection, polygons, solids |
 | `src/world.js` | Endless seabed from progress-weighted segments (beach/shelf/open/deep), chunks, rocks, pillars, collision |
 | `src/sonar.js` | Click emission, ray casting, face extraction, echo lifetime |
-| `src/fauna.js` | Ambient + mythical fauna (ring orbit for the ascension), coast swimmers, beach scenery, seabed decor, glow pass |
+| `src/fauna.js` | Ambient + mythical fauna, coast swimmers, beach scenery, seabed decor, glow pass |
 | `src/quests.js` | Quest generation, tracking, rewards, quest panel |
 | `src/life.js` | Grabbing/fighting prey, movement styles + ink, glowing algae, drifting seagrass, coral reefs + reef fish, seagrass meadows, detailed plant sonar outlines, anglerfish lure light |
 | `src/models3d.js` | 3D creature models (`MODELS3D`), per-creature 3D orientation/animation, mesh renderer, LOD |
@@ -499,7 +478,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/kraken.js` | The Kraken: behaviour, scan cells, partial-reveal hologram |
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
-| `src/render.js` | Zoomed world drawing, water shading, cosmic backdrop, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
+| `src/render.js` | Zoomed world drawing, water shading, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
 | `assets/` | The user's art (.psd sources + exported .png): Echo Hunter calm/angry eyes |
 | `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
 | `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |
@@ -511,7 +490,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - WASD/arrows swim, Shift sprint (burns more air + energy).
 - Left click / Space: narrow long-range sonar beam toward the mouse. Right click / E: short 360° burst.
 - U / Tab: evolve menu - opens anywhere to read (hover skills for tooltips); spending points works **only at the
-  surface** (`Game.canEvolve`): an EVOLVE button shows bottom right while you are up for air (anywhere in the cosmic realm). Quests are shown top right. F: full food chain panel.
+  surface** (`Game.canEvolve`): an EVOLVE button shows bottom right while you are up for air. Quests are shown top right. F: full food chain panel.
 - **HUD style "Sonar Instrument"** (`HUD` palette + helpers in render.js, Space Mono / Space Grotesk from Google Fonts in
   `index.html`): thin cyan stat lines without numbers (AIR, HP, FOOD, SIZE) top left; big depth readout + dive limit
   top right with all active quests under it; a depth thread down the right edge (glowing marker = you, warm tick =
@@ -568,7 +547,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - Air drains underwater, refills at the surface (spout effect). Out of air → health drains.
 - Energy drains over time (faster when bigger). Eating refills it. Out of energy → health drains.
 - **Food chain** (`CONFIG.species`, sardine and mackerel edible from the start): sardine, mackerel, squid, octopus, grouper, tuna, manta ray, swordfish,
-  humboldt squid, sleeper shark, oarfish, giant squid. You can only eat a species once `size >= minSize`; edible prey
+  humboldt squid, sleeper shark, oarfish, giant squid - then the glowing abyss chain (star minnow, comet eel, nebula
+  ray, moon jelly, void squid, starfin, Star Serpent boss): beating the giant squid adds the star minnow at once
+  (`Game.finishPrey`: a boss never respawns, so it can't be eaten 10 times), then the normal 10-to-unlock rule. They
+  glow (`sp.glow`, `drawGlows`) and the saves don't include them. You can only eat a species once `size >= minSize`; edible prey
   flees, inedible prey ignores you. Sleeper sharks attack you while you're too small for them. The giant squid has
   hp, needs several bites (`stats.bite`) and fights back; eating it wins the game (you can keep swimming after).
 - Size = `1 + (maxSize-1) * sqrt(mass / massForMax)`; early growth is fast, late growth slow.

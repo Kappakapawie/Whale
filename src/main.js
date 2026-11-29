@@ -31,14 +31,13 @@ class Game {
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
-    this.paint = []; // paint-sense lines (cosmic realm)
     this.fauna = []; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
     this.quests = new Quests(this);
     this.locks = new Map(); this.acquired = new Map(); // Echo Lock state
     this.time = 0; this.flash = 0; this.popTimer = 0;
     this.message = null; this.giantDefeated = false; this.humansAnnounced = false;
     this.finalsBeaten = new Set(); this.wonSpecies = null;
-    this.cosmic = false; this.ascend = null; this.ascendFx = 0; // the ascension to the cosmic realm
+    this.cosmic = false; // (the cosmic realm was removed - always false; the old cosmic guards are inert)
     this.dayT = CONFIG.dayNight.start; this.updateDay(0);
     this.noMealT = 0; this.lastMealSpawn = null; this.fight = null; this.grab = null; this.shake = 0;
     this.algae = []; this.drift = []; this.reefFish = null; this.reefSeen = false; // life.js
@@ -117,67 +116,8 @@ class Game {
     }
   }
 
-  // The food chain of the realm you are in (the ocean, or the cosmic one after the ascension).
+  // The food chain (all ocean species now: the cosmic realm was removed).
   realmSpecies() { return CONFIG.species.filter(sp => !!sp.cosmic === this.cosmic); }
-
-  // ------------------------------------------------------------ the ascension (deep in a trench -> cosmic realm)
-  // Diving below ascension.triggerM (4500 m) over a trench segment gathers the mythical creatures in a ring around you; after
-  // gatherTime there is a flash and you are in outer space for good (one-way).
-  updateAscension(dt) {
-    const w = this.whale, A = CONFIG.ascension;
-    this.ascendFx = Math.max(0, this.ascendFx - dt / A.flashTime);
-    if (this.cosmic || !w.alive) return;
-    // the abyss is bottomless: in a trench the ritual starts by depth (deep enough), not at a floor
-    const depthM = w.y * CONFIG.metersPerUnit, onTrench = this.world.segAt(w.x).type === 'trench';
-    if (!this.ascend) {
-      if (!onTrench || depthM < A.triggerM) return;
-      this.ascend = { t: 0, spawned: 0, said: 0 };
-      return;
-    }
-    const g = this.ascend;
-    // leaving the floor breaks the ritual: the creatures lose interest and drift off
-    if (!onTrench || depthM < A.triggerM - A.leaveM) {
-      for (const f of this.fauna) if (f.orbit) f.orbit = null;
-      this.ascend = null; this.ascendFx = 0;
-      this.say(A.brokenText, 4, '#d8c8ff');
-      return;
-    }
-    g.t += dt;
-    // the mythical creatures arrive one by one out of the dark, from far away
-    const mythic = CONFIG.fauna.filter(d => d.mythic);
-    while (g.spawned < A.ringCount && g.t >= g.spawned * A.arriveEvery) {
-      const i = g.spawned++, def = mythic[i % mythic.length], a = i / A.ringCount * TAU + rand(-0.2, 0.2);
-      const r0 = A.ringRadius * w.size * rand(1.2, 1.5), far = r0 * A.startFar;
-      const f = new Fauna(def, w.x + Math.cos(a) * far, w.y + Math.sin(a) * far * 0.6);
-      f.orbit = { a, r: r0, r0, dir: i % 2 ? 1 : -1 };
-      this.fauna.push(f);
-    }
-    // messages mark the phases of the ritual
-    while (g.said < A.messages.length && g.t >= A.messages[g.said][0]) this.say(A.messages[g.said++][1], 6, '#d8c8ff');
-    const half = A.flashTime * 0.5, fT = g.t - (A.gatherTime - half);
-    if (fT > 0) this.ascendFx = Math.min(1, fT / half); // the flash builds up at the very end
-    if (g.t >= A.gatherTime) this.enterCosmic();
-  }
-
-  enterCosmic() {
-    const w = this.whale;
-    this.cosmic = true; this.ascend = null; this.ascendFx = 1; w.cosmic = true;
-    this.world = new World(undefined, () => this.progress(), { cosmic: true });
-    w.y = 3000; w.vx = 0; w.vy = 0; w.updatePoly();
-    this.prey = []; this.groups = []; this.pods = []; this.orcas = []; this.ships = []; this.harpoons = [];
-    this.fauna = []; this.swimmers = []; this.carcasses = []; this.kraken = null; this.gore = { blobs: [], chunks: [] }; this.subs = []; this.torpedoes = [];
-    this.wanted = 0; this.humanHeat = 0; this.whaleIntel = null; releaseGrab(this); this.fight = null;
-    this.algae = []; this.drift = []; this.reefFish = null;
-    this.sonar.echoes = []; this.sonar.models = []; this.sonar.pings = []; this.paint = [];
-    const first = CONFIG.species.find(sp => sp.cosmic);
-    w.diet.add(first.id); // the cosmic food chain starts here
-    w.zone = null; // the Cosmos is a new zone: you arrive weak again
-    this.quests = new Quests(this);
-    this.world.ensureAround(w.x, this.despawnRadius());
-    this.managePopulation(true);
-    this.updateCamera(1, true);
-    this.say('You have ascended. The deep opens into the stars.', 6, '#d8c8ff');
-  }
 
   // You can only evolve at the surface (anywhere in the cosmic realm, which has none).
   canEvolve() { const w = this.whale; return w.alive && (this.cosmic || w.y < w.stats.breathDepth * 2.2); }
@@ -204,7 +144,7 @@ class Game {
       this.orcas = this.orcas.filter(o => this.pods.includes(o.pod));
     }
     this.ships = this.ships.filter(s => Math.abs(s.x - w.x) < D + 1500);
-    this.fauna = this.fauna.filter(f => f.orbit || !far(f.x, f.y)); // (the ascension ring stays)
+    this.fauna = this.fauna.filter(f => !far(f.x, f.y));
     this.swimmers = this.swimmers.filter(s => !s.dead && Math.abs(s.x - w.x) < D);
     this.carcasses = this.carcasses.filter(c => !c.dead && !far(c.x, c.y));
 
@@ -489,7 +429,7 @@ class Game {
   manageFauna(minD) {
     if (this.cosmic) return; // the ocean's ambient life stays behind
     const w = this.whale, SW = CONFIG.swimmers;
-    const mythicNear = this.fauna.filter(f => f.def.mythic && !f.orbit).length;
+    const mythicNear = this.fauna.filter(f => f.def.mythic).length;
     for (const def of CONFIG.fauna) {
       if (def.mythic && mythicNear >= CONFIG.mythicMax) continue; // keep them rare: one at a time
       if (!this.bandNearYou(def.depthMin, def.depthMax)) continue; // its water is far above / below you
@@ -561,7 +501,6 @@ class Game {
     if (!w.alive || w.y < 0 || this.state !== 'playing') return;
     const h = w.head, m = this.mouseWorld();
     const aim = Math.atan2(m.y - h.y, m.x - h.x);
-    if (this.cosmic) { this.throwPaint(type, h.x, h.y, aim); return; } // godly sense: paint instead of sonar
     const res = this.sonar.emit(type, h.x, h.y, aim, this.allSolids(), this.time, {
       classify: solid => this.echoClass(solid),
       skipEcho: solid => { const o = solid.owner; if (o instanceof Kraken) return this.krakenDone;
@@ -947,7 +886,11 @@ class Game {
       this.say(`Your diet grows: you can now hunt ${nx.name}! +${pts} upgrade point${pts > 1 ? 's' : ''}${w.isSquid(nx) ? ' (squid bonus!)' : ''}`, 5, '#ffd166');
     }
     if (sp.final) {
-      this.finalsBeaten.add(sp.id); if (!sp.cosmic) this.giantDefeated = true;
+      this.finalsBeaten.add(sp.id); if (sp.id === 'giant') this.giantDefeated = true;
+      // a boss never comes back, so it can't be eaten 10 times: beating it opens the next species at once
+      const nx = CONFIG.species[CONFIG.species.indexOf(sp) + 1];
+      if (nx && !w.diet.has(nx.id)) { w.diet.add(nx.id); w.points += CONFIG.points.perDietStep;
+        this.say(`Something glimmers in the abyss below: you can now hunt the ${nx.name}! +${CONFIG.points.perDietStep} upgrade point`, 6, '#ffd166'); }
       this.wonSpecies = sp; this.state = 'won';
       this.saveBest();
     }
@@ -1033,65 +976,6 @@ class Game {
       this.particles.push({ x: x + rand(-60, 60) * z, y: 0, vx: rand(-120, 120) * z, vy: rand(-380, -120) * Math.sqrt(z),
         life: rand(0.5, 1.1), max: 1.1, size: rand(2, 4) * z });
     }
-  }
-
-  // ------------------------------------------------------------ paint sense (the cosmic realm's sonar)
-  throwPaint(type, x, y, aim) {
-    const P = CONFIG.paint, S = CONFIG.sonar, w = this.whale, s = w.stats;
-    if (this.sonar.cool[type] > 0) return;
-    this.sonar.cool[type] = this.sonar.maxCool[type] = S[type].cooldown * s.sonarCooldownMult;
-    this.sfx.click(type === 'beam');
-    const n = type === 'beam' ? P.beamSeeds : P.burstSeeds, sp = P.speed * w.size;
-    const fan = P.beamFan * s.sonarConeMult, hit = new Set(); // one shared set: each creature counts once per throw
-    for (let i = 0; i < n; i++) {
-      // beam: a wide band of nearly parallel stripes; burst: a ring around you, flowing outwards
-      const f = i / (n - 1) - 0.5, a = type === 'beam' ? aim + f * fan : i / n * TAU;
-      const off = type === 'beam' ? f * P.beamWidth * w.size : P.burstRing * w.size;
-      const sx = type === 'beam' ? x - Math.sin(aim) * off : x + Math.cos(a) * off;
-      const sy = type === 'beam' ? y + Math.cos(aim) * off : y + Math.sin(a) * off;
-      this.paint.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, pts: [[sx, sy, Math.floor(i / 2) % 2]],
-        t0: this.time, flowing: true, seed: i * 1.7, paint: Math.floor(i / 2) % 2, hit });
-    }
-  }
-
-  updatePaint(dt) {
-    const P = CONFIG.paint, w = this.whale, z = w.size, step = P.step * z, sp = P.speed * z;
-    if (!this.paint.some(l => l.flowing)) { this.paint = this.paint.filter(l => this.time - l.t0 < P.flowTime + P.fadeTime); return; }
-    const reach = sp * P.flowTime + 400 * z; // only creatures the paint can reach
-    const near = this.prey.filter(p => Math.abs(p.x - w.x) < reach && Math.abs(p.y - w.y) < reach);
-    for (const l of this.paint) {
-      if (!l.flowing) continue;
-      const age = this.time - l.t0;
-      if (age > P.flowTime) { l.flowing = false; continue; }
-      // organic wobble + a slow drip downwards, like paint running down a wall
-      const wob = Math.sin(this.time * 3 + l.seed) * P.wobble * dt;
-      const c = Math.cos(wob), s = Math.sin(wob);
-      [l.vx, l.vy] = [l.vx * c - l.vy * s, l.vx * s + l.vy * c + P.drip * z * dt];
-      let colour = l.paint;
-      for (const p of near) { // flow around every creature: it leaves a bubble in the paint
-        const R = p.radius * P.bubble + P.bubbleMin * z, dx = l.x - p.x, dy = l.y - p.y, r = Math.hypot(dx, dy);
-        if (r > R * 2 || r < 1e-3) continue;
-        const nx = dx / r, ny = dy / r, vn = l.vx * nx + l.vy * ny;
-        if (vn < 0) { const k = clamp((2 * R - r) / R, 0, 1); l.vx -= nx * vn * k; l.vy -= ny * vn * k; }
-        if (r < R) { l.x = p.x + nx * R; l.y = p.y + ny * R; }
-        if (r < R * 1.3) {
-          { const k = this.echoClass(p.solid); colour = k === 'edible' ? 2 : k === 'old' ? 4 : 3; }
-          if (!l.hit.has(p)) { l.hit.add(p); this.paintScan(p); }
-        }
-      }
-      const v = Math.hypot(l.vx, l.vy) || 1; l.vx *= sp / v; l.vy *= sp / v; // paint keeps its pace
-      l.x += l.vx * dt; l.y += l.vy * dt;
-      if (this.world.blocked(l.x, l.y)) { l.flowing = false; continue; } // stops on rock
-      const last = l.pts[l.pts.length - 1];
-      if (Math.hypot(l.x - last[0], l.y - last[1]) >= step) l.pts.push([l.x, l.y, colour]);
-    }
-    this.paint = this.paint.filter(l => this.time - l.t0 < P.flowTime + P.fadeTime);
-  }
-
-  // Paint brushing a creature counts as one scan of its species (quests, scan %), at most once per creature per throw.
-  paintScan(p) {
-    const key = this.speciesKey(p);
-    this.whale.scans[key] = Math.min(CONFIG.sonar.model.scansForLock, (this.whale.scans[key] || 0) + 1);
   }
 
   // ------------------------------------------------------------ gore
@@ -1224,8 +1108,6 @@ class Game {
     // whatever died takes its echoes and holograms with it, instantly
     if (this.sonar.echoes.some(e => e.owner && e.owner.dead)) this.sonar.echoes = this.sonar.echoes.filter(e => !e.owner || !e.owner.dead);
     if (this.sonar.models.some(m => m.owner && m.owner.dead)) this.sonar.models = this.sonar.models.filter(m => !m.owner || !m.owner.dead);
-    this.updateAscension(dt);
-    this.updatePaint(dt);
     this.updateCamera(dt);
 
     if (!w.alive && CONFIG.debug.noDeath) this.respawnAtSurface();
@@ -1236,7 +1118,7 @@ class Game {
   // Prototype "saves": stage 1 = new game ... stage 5 = everything up to the giant squid. One fraction f
   // (CONFIG.debug.stages) drives size, diet, eaten counts, upgrade levels, species scans and kraken scan.
   applyStage(stage) {
-    const w = this.whale, f = CONFIG.debug.stages[stage - 1], G = CONFIG.growth, list = CONFIG.species.filter(s => !s.cosmic);
+    const w = this.whale, f = CONFIG.debug.stages[stage - 1], G = CONFIG.growth, list = CONFIG.species.slice(0, CONFIG.species.findIndex(s => s.id === 'giant') + 1); // (the glimmer chain after the giant squid is not part of the saves)
     w.size = 1 + (G.maxSize - 1) * f;
     w.mass = G.massForMax * f * f; // inverse of size = 1 + (max-1) * sqrt(mass / massForMax)
     const top = Math.max(CONFIG.diet.start.length - 1, Math.round(f * (list.length - 2))); // never past the oarfish: the giant squid stays the boss fight

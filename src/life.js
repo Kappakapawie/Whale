@@ -47,9 +47,9 @@ function throwOff(game, x, y, frac, ratio, reason) {
 function checkMythicBite(game, dt) {
   const w = game.whale;
   game.mythicBiteT = (game.mythicBiteT || 0) - dt;
-  if (!w.alive || game.mythicBiteT > 0 || game.ascend) return;
+  if (!w.alive || game.mythicBiteT > 0) return;
   for (const f of game.fauna) {
-    if (!f.def.mythic || f.orbit) continue;
+    if (!f.def.mythic) continue;
     if (!pointInPoly(w.head.x, w.head.y, f.poly) && !w.canReach(f.x, f.y, f.bodyRadius())) continue;
     game.mythicBiteT = 4;
     const weak = weakHit(game, f);
@@ -387,7 +387,7 @@ function anglerUpdate(f, dt, game) {
     f.checkT = A.checkEvery;
     const maxLen = f.length * A.preyRatio, R = A.lureRange, L = f.lurePt;
     const near = c => !c.dead && !c.luredBy && c.length < maxLen && dist(c.x, c.y, L[0], L[1]) < R;
-    for (const c of game.fauna) if (c !== f && !c.def.lure && !c.def.mythic && !c.def.bottom && !c.def.reef && !c.orbit && near(c)) c.luredBy = f;
+    for (const c of game.fauna) if (c !== f && !c.def.lure && !c.def.mythic && !c.def.bottom && !c.def.reef && near(c)) c.luredBy = f;
     for (const c of game.prey) if (!c.held && !c.sp.final && !c.sp.hunter && near(c)) c.luredBy = f;
   }
   if (f.digestT <= 0) { // anything lured close enough to the mouth gets struck
@@ -499,6 +499,10 @@ function updateAlgae(game, dt) {
   const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale();
   const wf = A.push * sp + 30, drag = Math.exp(-A.drag * dt), K = A.springBack, t = game.time;
   const ax0 = Math.min(ax[0], ax[2]) - R, ax1 = Math.max(ax[0], ax[2]) + R, ay0 = Math.min(ax[1], ax[3]) - R, ay1 = Math.max(ax[1], ax[3]) + R;
+  // how far the box moved since last frame: wrapped specks are reseeded into exactly the strip that was uncovered
+  // (at least the margin), so the density stays even however fast the camera moves
+  const pb = game.algaeBox || { x: bx0, y: by0 }; game.algaeBox = { x: bx0, y: by0 };
+  const sX = clamp(Math.max(mX, Math.abs(bx0 - pb.x) * 1.05), 1, bw), sY = clamp(Math.max(mY, Math.abs(by0 - pb.y) * 1.05), 1, bh);
   for (const a of list) {
     a.age += dt;
     // wrap around the camera (home and speck move together), so the haze always surrounds you
@@ -506,8 +510,11 @@ function updateAlgae(game, dt) {
     // moving it with its disturbance would bring your own trail back in front of you
     const ox = a.hx < bx0 ? 1 : a.hx > bx0 + bw ? -1 : 0, oy = a.hy < by0 ? 1 : a.hy > by0 + bh ? -1 : 0;
     if (ox || oy) {
-      a.hx = ox > 0 ? bx0 + bw - Math.random() * mX : ox < 0 ? bx0 + Math.random() * mX : bx0 + Math.random() * bw;
-      a.hy = oy > 0 ? by0 + bh - Math.random() * mY : oy < 0 ? by0 + Math.random() * mY : by0 + Math.random() * bh;
+      if (a.hx < bx0 - bw * 0.5 || a.hx > bx0 + bw * 1.5 || a.hy < by0 - bh * 0.5 || a.hy > by0 + bh * 1.5) { // a jump (respawn, unstuck, boot): spread anywhere
+        a.hx = bx0 + Math.random() * bw; a.hy = by0 + Math.random() * bh; a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.flash = 0; a.age = 0; continue;
+      }
+      a.hx = ox > 0 ? bx0 + bw - Math.random() * sX : ox < 0 ? bx0 + Math.random() * sX : bx0 + Math.random() * bw;
+      a.hy = oy > 0 ? by0 + bh - Math.random() * sY : oy < 0 ? by0 + Math.random() * sY : by0 + Math.random() * bh;
       if (!ox && oy) a.hx = bx0 + Math.random() * bw;
       a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.flash = 0;
     }
