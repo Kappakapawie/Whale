@@ -104,7 +104,6 @@ const CONFIG = {
     maxDepth: 1000,         // metres you can dive before the pressure hurts; x size (size 3 = 3000 m)
     pressureDamage: 6,      // health/s when deeper than maxDepth, growing the deeper you go
     sprintMinEnergy: 1 / 3,
-    lockLevel: 0,           // Echo Lock level (upgrade): which part of the food chain you can lock on to (1/3, 2/3, all)
     lockTime: 3,            // seconds a lock lasts; Echo Memory adds to it
     breachPower: 0,         // Breach Strike level (upgrade): leap boost out of the water + damage to ships you hit
     surfaceSpeedMult: 0.3,  // near the surface (breathing) you are slow: getting air is a risk // can only sprint while energy is above this fraction of max (so ~9 s of sprint per full bar)
@@ -149,9 +148,6 @@ const CONFIG = {
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
-    // Echo Lock: beam a learned fish twice to track it. Each level opens a third of the food chain to locking (level 1:
-    // the first third of the species, 2: two thirds, 3: all fish + other creatures). The lock's TIME comes from Echo Memory.
-    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned fish twice to track it - each level: another third of the food chain', stat: 'lockLevel', add: 1, max: 3, cost: 6, requires: 'focus' },
     { id: 'perfection', name: 'Echo Hunter',     desc: 'Echoes warn of even or hard fights (a face) and show weak points on big creatures', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus',
       also: [{ stat: 'lockTime', add: 3 }] },
@@ -175,7 +171,8 @@ const CONFIG = {
     // scansForModel: the hologram's ACCURACY (size/angle/position, 3D at full3d of it) is learned by this many clicks;
     // scansForPath: from here the snapshot also shows the committed path arrow; scansForFull: fully learned - no echo
     // lines, Echo Lock, off-screen indicator. So there is a long stretch of an accurate but outdated 3D image + arrow.
-    model: { minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
+    // scansForLock: Echo Lock on that species is LEARNED (no skill) - as long again as all the steps before it
+    model: { minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, scansForLock: 400, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
@@ -271,6 +268,22 @@ const CONFIG = {
   // a mythical creature's bite-back costs weakMythic of your health instead of grab.mythicBoot.
   perfection: { showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 150, weakAt: [24, -4], weakReach: 0.14,
                 weakMult: 2, weakBoot: 0.5, weakMythic: 0.35, size: 9 },
+
+  // The deep sun (life.js updateDeepSun/drawDeepSun): below `depthM` metres one big glowing particle appears near you -
+  // a small dim sun that drifts in slow swirls (orbit `orbit` units around a wandering centre), with a few motes
+  // circling it. It is a real light (lightRadius) and parts the algae haze.
+  deepSun: { depthM: 3000, leaveM: 2800, radius: 26, lightRadius: 320, light: 0.55, orbit: 260, orbitSpeed: 0.18,
+             wander: 18, motes: 7, color: [255, 214, 150] },
+
+  // Ominous lightning in the deep (life.js drawDeepLightning): below depthM metres, every `every` s a very dim, hazy
+  // flash flickers somewhere far in the background - a soft glow and a blurred, faint bolt. Never bright enough to
+  // light anything up (maxAlpha).
+  deepLightning: { depthM: 3000, every: [5, 14], flicker: 0.7, maxAlpha: 0.1, color: [170, 160, 255] },
+
+  // Gobble (life.js updateGobble/drawGobble): a small, round, big-eyed fish that sometimes adopts you and follows you
+  // around (keeps up even when you sprint), hovering just behind your head. Careless turns can swallow it - it is
+  // edible (a tiny snack) and gone for good then. It glows faintly so you can see it in the deep. One at a time.
+  gobble: { chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, glow: [170, 230, 255] },
 
   // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
   // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.
@@ -654,7 +667,8 @@ const CONFIG = {
   // through them (within pushRadius x your body length, push x your speed), flashing brighter when disturbed.
   // A haze: many faint specks that fill the view; whatever swims through (you and fish) parts them (pushRadius x the
   // body length) and they slowly drift back to where they were (springBack), leaving a wake. fishPush: fish part it too.
-  algae: { startM: 1000, fullM: 2000, perScreen: [450, 1700], pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
+  // levels: [metres, specks per screen] - fades in from 1000 m, 1.5x as many at 2000 m, 2x at 3000 m
+  algae: { levels: [[1000, 0], [1100, 1100], [2000, 1650], [3000, 2200]], startM: 1000, fullM: 2000, pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
            // no flashing, no swelling and no bloom: the specks never light up what moves through them, they only part
            fishPush: 2.6, fishRadius: 1.3, fishMinRadius: 45, // every moving creature parts the haze too (radius x its length)
            glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.4, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },

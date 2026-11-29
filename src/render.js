@@ -243,6 +243,7 @@ function drawGame(game) {
     if (!lights.length) { ctx.fillStyle = game.grad.dark; ctx.fillRect(x0, wy, VW, y1 - wy); }
     else drawLitDarkness(ctx, game, lights, x0, wy, VW, y1 - wy, W, H, z, cx, cy);
   }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); drawDeepLightning(ctx, game, W, H); ctx.restore(); // ominous, dim, far away
 
   // Faint self-outline so the player can find themself in the dark
   const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
@@ -299,6 +300,8 @@ function drawGame(game) {
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
+  drawDeepSun(ctx, game, px); // a small dim sun swirling in the deepest water
+  drawGobble(ctx, game, px); // your little follower
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
@@ -1227,8 +1230,11 @@ function drawFoodChain(ctx, game) {
     ctx.fillStyle = sp.color; ctx.fillRect(x, yy - 4, 8, 8);
     ctx.fillStyle = edible ? (sp.final ? '#ff9b8a' : '#e8f4ff') : '#5f7080';
     ctx.fillText(`${i + 1}·${sp.name}`, x + 16, yy);
-    const pct = Math.min(100, Math.round(100 * (w.scans[sp.id] || 0) / CONFIG.sonar.model.scansForFull));
-    if (pct > 0) { ctx.fillStyle = pct >= 100 ? '#9fe8ff' : '#4f8aa8'; ctx.fillText(pct >= 100 ? '◉' : `${pct}%`, x + 162, yy); }
+    const M = CONFIG.sonar.model, sc = w.scans[sp.id] || 0, pct = Math.min(100, Math.round(100 * sc / M.scansForFull));
+    const lockPct = Math.round(100 * clamp((sc - M.scansForFull) / (M.scansForLock - M.scansForFull), 0, 1));
+    // scan %, then ◉ (fully learned) with the Echo Lock progress, then ◉L (Echo Lock learned)
+    if (pct > 0) { ctx.fillStyle = sc >= M.scansForLock ? '#bfffd0' : pct >= 100 ? '#9fe8ff' : '#4f8aa8';
+      ctx.fillText(sc >= M.scansForLock ? '◉L' : pct >= 100 ? `◉${lockPct}%` : `${pct}%`, x + 162, yy); }
     ctx.fillStyle = edible ? (sp.final ? '#ff9b8a' : '#e8f4ff') : '#5f7080';
     ctx.textAlign = 'right';
     const r = w.nutrition(sp);

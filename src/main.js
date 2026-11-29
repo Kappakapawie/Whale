@@ -519,21 +519,14 @@ class Game {
   isMythic(o) { return o instanceof Fauna && !!o.def.mythic; }
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
-  // Echo Lock level 1 / 2 / 3: the first third / two thirds / all of the food chain (and other creatures only at 3)
-  canLock(o) {
-    const lv = Math.round(this.whale.stats.lockLevel || 0);
-    if (lv <= 0) return false;
-    if (lv >= 3) return true;
-    if (!(o instanceof Prey) || o.sp.hunter) return false;
-    const list = this.realmSpecies().filter(sp => !sp.hunter), i = list.indexOf(o.sp);
-    return i >= 0 && i < Math.ceil(list.length * lv / 3);
-  }
+  // Echo Lock is learned per species by scanning (no skill): after scansForLock clicks on that kind of creature
+  canLock(o) { return !this.isVeiled(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= CONFIG.sonar.model.scansForLock; }
   isCreature(o) { return o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
   creatureName(o) { return o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
   allSolids() {
     return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...this.carcasses.map(c => c.solid),
-            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
+            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
 
@@ -582,7 +575,7 @@ class Game {
     // Echo Lock (upgrade): a fully learned creature hit by the beam twice within lockWindow gets locked -
     // its model follows it live for stats.lockTime seconds (Echo Memory). Echo Lock's level decides which fish can
     // be locked at all (canLock).
-    if (type === 'beam' && s.lockLevel > 0) {
+    if (type === 'beam') {
       for (const [solid, d] of res.hitSolids) {
         const o = solid.owner;
         if (!this.isCreature(o) || !this.canLock(o)) continue;
@@ -636,10 +629,11 @@ class Game {
     const id = this.speciesKey(owner), mythic = this.isMythic(owner), sub = owner instanceof Submarine;
     const n = (w.scans[id] || 0) + (count ? 1 : 0);
     w.scans[id] = n;
-    if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it (Echo Lock)`, 3, '#9fe8ff');
+    if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
+    if (count && n === M.scansForLock && !mythic && !sub) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
     if (count && n === M.scansForFull && !mythic && !sub) {
       const name = this.creatureName(owner);
-      this.say(`Sonar image complete: ${name}`, 3, '#9fe8ff');
+      this.say(`Sonar image complete: ${name} - keep clicking to learn Echo Lock`, 3, '#9fe8ff');
     }
     if (n < M.minScans && !sub) return; // (a submarine always shows its level-1 blob)
     // mythical creatures can never be fully learned: their image stays vague and a bit wrong, however often you ping them
@@ -1073,7 +1067,7 @@ class Game {
   // Paint brushing a creature counts as one scan of its species (quests, scan %), at most once per creature per throw.
   paintScan(p) {
     const key = this.speciesKey(p);
-    this.whale.scans[key] = Math.min(CONFIG.sonar.model.scansForFull, (this.whale.scans[key] || 0) + 1);
+    this.whale.scans[key] = Math.min(CONFIG.sonar.model.scansForLock, (this.whale.scans[key] || 0) + 1);
   }
 
   // ------------------------------------------------------------ gore
@@ -1166,7 +1160,7 @@ class Game {
     if (this.kraken) this.kraken.update(dt, this);
     for (const f of this.fauna) f.update(dt, this);
     if (this.fauna.some(f => f.dead)) this.fauna = this.fauna.filter(f => !f.dead); // eaten by an anglerfish
-    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt);
+    updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt); updateDeepSun(this, dt); updateGobble(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);
@@ -1226,9 +1220,9 @@ class Game {
     w.eaten = 0;
     list.forEach((sp, i) => {
       if (i < top) { w.eatenBy[sp.id] = CONFIG.diet.unlockAfter; w.eaten += CONFIG.diet.unlockAfter; }
-      w.scans[sp.id] = Math.round(f * CONFIG.sonar.model.scansForFull);
+      w.scans[sp.id] = Math.round(f * CONFIG.sonar.model.scansForLock);
     });
-    w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForFull);
+    w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForLock);
     // f of ALL upgrade levels, dealt out one level at a time across the upgrades (so 60% and 80% differ)
     const U = CONFIG.upgrades;
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));

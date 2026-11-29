@@ -429,6 +429,8 @@ function collectLights(game, x0, x1, y0, y1) {
     const pulse = 0.8 + 0.2 * Math.sin(game.time * f.def.glow.speed + f.phase);
     out.push({ x: lx, y: ly, r: r * (f.digestT > 0 ? 0.7 : 1), a: pulse * (f.digestT > 0 ? 0.6 : 1) });
   }
+  const ds = game.deepSun; // the deep sun is a real (dim) light
+  if (ds && ds.k > 0.01) out.push({ x: ds.x, y: ds.y, r: CONFIG.deepSun.lightRadius, a: CONFIG.deepSun.light * ds.k * (0.85 + 0.15 * Math.sin(game.time * 0.9)) });
   const w = game.whale, T = CONFIG.toxic; // a whale that ate enough radioactive fish glows a little
   if ((w.radEaten || 0) >= T.glowAfter && w.alive) {
     const k = Math.min(T.glowMax, 1 + (w.radEaten - T.glowAfter) * 0.05);
@@ -463,8 +465,10 @@ function updateAlgae(game, dt) {
   const A = CONFIG.algae, w = game.whale, V = viewRect(game), mpu = CONFIG.metersPerUnit;
   if (game.cosmic) { game.algae = []; return; }
   const list = game.algae || (game.algae = []);
-  const midM = (V.y0 + V.y1) / 2 * mpu, k = clamp((midM - A.startM) / (A.fullM - A.startM), 0, 1);
-  const want = V.y1 * mpu < A.startM ? 0 : Math.round(lerp(A.perScreen[0], A.perScreen[1], k));
+  const midM = (V.y0 + V.y1) / 2 * mpu, Lv = A.levels; // density by depth: piecewise between the levels
+  let want = Lv[Lv.length - 1][1];
+  for (let i = 1; i < Lv.length; i++) if (midM < Lv[i][0]) { want = lerp(Lv[i - 1][1], Lv[i][1], clamp((midM - Lv[i - 1][0]) / (Lv[i][0] - Lv[i - 1][0]), 0, 1)); break; }
+  want = V.y1 * mpu < A.startM ? 0 : Math.round(want);
   const mX = (V.x1 - V.x0) * 0.12, mY = (V.y1 - V.y0) * 0.12;
   const bx0 = V.x0 - mX, by0 = V.y0 - mY, bw = V.x1 - V.x0 + 2 * mX, bh = V.y1 - V.y0 + 2 * mY;
   while (list.length > want) list.pop();
@@ -474,7 +478,8 @@ function updateAlgae(game, dt) {
   }
   // what parts the haze: the whale's body, and every creature on screen that is moving
   const src = [];
-  const movers = [...game.prey, ...game.fauna, ...game.orcas, ...game.subs, ...(game.reefFish || []), ...(game.kraken ? [game.kraken] : [])];
+  const movers = [...game.prey, ...game.fauna, ...game.orcas, ...game.subs, ...(game.reefFish || []), ...(game.kraken ? [game.kraken] : []),
+                  ...(game.deepSun ? [game.deepSun] : []), ...(game.gobble ? [game.gobble] : [])];
   for (const c of movers) {
     if (c.dead || c.x < bx0 || c.x > bx0 + bw || c.y < by0 || c.y > by0 + bh) continue;
     const sp = Math.hypot(c.vx || 0, c.vy || 0);
@@ -1231,4 +1236,137 @@ function drawPerfection(ctx, game, m, mx, my, a, px) {
     for (let i = 0; i < 4; i++) { const an = i * Math.PI / 2 + t * 0.8;
       ctx.beginPath(); ctx.moveTo(wp[0] + Math.cos(an) * R * 1.3, wp[1] + Math.sin(an) * R * 1.3); ctx.lineTo(wp[0] + Math.cos(an) * R * 2, wp[1] + Math.sin(an) * R * 2); ctx.stroke(); }
   }
+}
+
+// ================================================================ the deep sun (below ~3000 m)
+function updateDeepSun(game, dt) {
+  const D = CONFIG.deepSun, w = game.whale, m = w.y * CONFIG.metersPerUnit;
+  let s = game.deepSun;
+  if (game.cosmic) { game.deepSun = null; return; }
+  if (!s && m >= D.depthM) { // appears out of the dark somewhere near you
+    const a = rand(0, TAU), r = 500 * w.size;
+    s = game.deepSun = { cx: w.x + Math.cos(a) * r, cy: w.y + Math.sin(a) * r * 0.5, ph: rand(0, TAU), k: 0, x: 0, y: 0, vx: 0, vy: 0, length: D.radius * 3 };
+  }
+  if (!s) return;
+  const want = m >= D.leaveM ? 1 : 0;
+  s.k = clamp(s.k + (want - s.k) * Math.min(1, dt * 0.4), 0, 1);
+  if (!want && s.k < 0.02) { game.deepSun = null; return; }
+  // the centre wanders and stays near you; the sun swirls around it
+  const tx = w.x + Math.sin(game.time * 0.05 + s.ph) * 400 * w.size, ty = w.y + Math.cos(game.time * 0.04 + s.ph) * 200 * w.size;
+  s.cx += (tx - s.cx) * Math.min(1, dt * 0.05) + Math.sin(game.time * 0.3 + s.ph) * D.wander * dt;
+  s.cy += (ty - s.cy) * Math.min(1, dt * 0.05);
+  s.ph += dt * D.orbitSpeed;
+  const nx = s.cx + Math.cos(s.ph) * D.orbit * (1 + 0.3 * Math.sin(s.ph * 2.3)), ny = s.cy + Math.sin(s.ph * 1.3) * D.orbit * 0.6;
+  s.vx = (nx - s.x) / Math.max(dt, 1e-3); s.vy = (ny - s.y) / Math.max(dt, 1e-3);
+  if (!s.x && !s.y) { s.vx = s.vy = 0; }
+  s.x = nx; s.y = ny;
+}
+function drawDeepSun(ctx, game, px) { // after the darkness: it glows
+  const s = game.deepSun, D = CONFIG.deepSun;
+  if (!s || s.k < 0.01) return;
+  const t = game.time, c = D.color, R = D.radius * game.whale.size; // reads as 'big' at every zoom
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const halo = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, R * 7);
+  halo.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${(0.35 * s.k).toFixed(3)})`); halo.addColorStop(0.3, `rgba(${c[0]},${c[1]},${c[2]},${(0.1 * s.k).toFixed(3)})`);
+  halo.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+  ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(s.x, s.y, R * 7, 0, TAU); ctx.fill();
+  const core = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, R);
+  core.addColorStop(0, `rgba(255,248,225,${(0.75 * s.k).toFixed(3)})`); core.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},${(0.15 * s.k).toFixed(3)})`);
+  ctx.fillStyle = core; ctx.beginPath(); ctx.arc(s.x, s.y, R * (1 + 0.06 * Math.sin(t * 1.7)), 0, TAU); ctx.fill();
+  for (let i = 0; i < D.motes; i++) { // little motes swirling around it
+    const a = t * (0.6 + 0.1 * i) + i * TAU / D.motes, rr = R * (1.8 + 0.9 * Math.sin(t * 0.5 + i * 1.7));
+    const mx = s.x + Math.cos(a) * rr, my = s.y + Math.sin(a) * rr * 0.7;
+    ctx.fillStyle = `rgba(255,236,190,${(0.5 * s.k).toFixed(3)})`; ctx.beginPath(); ctx.arc(mx, my, Math.max(1.5 * px, R * 0.08), 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ================================================================ Gobble: a little fish that follows you around
+function updateGobble(game, dt) {
+  const G = CONFIG.gobble, w = game.whale;
+  if (game.cosmic || !w.alive) return;
+  let g = game.gobble;
+  if (!g) {
+    game.gobbleT = (game.gobbleT ?? G.every) - dt;
+    if (game.gobbleT > 0) return;
+    game.gobbleT = G.every;
+    if (Math.random() >= G.chance || w.y < 30) return;
+    const a = rand(0, TAU), r = 700 * w.size; // swims in from out of sight
+    g = game.gobble = { x: w.x + Math.cos(a) * r, y: Math.max(40, w.y + Math.sin(a) * r * 0.5), vx: 0, vy: 0, a: 0, ph: rand(0, TAU),
+                        stay: rand(G.stay[0], G.stay[1]), len: G.size, length: G.size, gobble: true, leaving: false };
+    g.solid = makeSolid('pilot', [], g);
+    game.say('A little fish has taken a liking to you. Careful not to gobble it up...', 4, '#bfe3ff');
+  }
+  g.stay -= dt; g.len = g.length = G.size * Math.max(1, w.bodyScale() * 0.8); // stays visible as you grow
+  if (g.stay <= 0 && !g.leaving) g.leaving = true;
+  const L = 190 * w.bodyScale(), c = Math.cos(w.angle), s = Math.sin(w.angle);
+  let tx, ty;
+  if (g.leaving) { tx = g.x + (g.x - w.x); ty = g.y + (g.y - w.y); }
+  else { // a slot just above and behind your head, wobbling about
+    tx = w.x + c * L * 0.1 - s * L * 0.38 * (w.vx >= 0 ? 1 : -1) + Math.sin(game.time * 1.3 + g.ph) * L * 0.12;
+    ty = w.y + s * L * 0.1 - Math.abs(c) * L * 0.38 + Math.cos(game.time * 1.1 + g.ph) * L * 0.1;
+  }
+  const maxV = Math.hypot(w.vx, w.vy) * 1.35 + 90; // keeps up with you, even sprinting
+  g.vx += ((tx - g.x) * 3 - g.vx) * Math.min(1, dt * 3 * G.follow); g.vy += ((ty - g.y) * 3 - g.vy) * Math.min(1, dt * 3 * G.follow);
+  const v = Math.hypot(g.vx, g.vy); if (v > maxV) { g.vx *= maxV / v; g.vy *= maxV / v; }
+  g.x += g.vx * dt; g.y = Math.max(12, g.y + g.vy * dt);
+  if (v > 4) g.a = Math.atan2(g.vy, g.vx);
+  const hl = g.len * 0.6, hw = g.len * 0.45, ca = Math.cos(g.a), sa = Math.sin(g.a);
+  g.solid.poly = [[g.x + ca * hl, g.y + sa * hl], [g.x - sa * hw, g.y + ca * hw], [g.x - ca * hl, g.y - sa * hl], [g.x + sa * hw, g.y - ca * hw]];
+  refreshSolid(g.solid);
+  if (g.leaving && dist(g.x, g.y, w.x, w.y) > 900 * w.size) { game.gobble = null; game.say('Your little follower swam off.', 3, '#bfe3ff'); return; }
+  if (w.canReach(g.x, g.y, g.len * 0.4)) { // oops
+    g.dead = true; game.gobble = null; game.sfx.chomp(0.15);
+    w.energy = Math.min(w.stats.maxEnergy, w.energy + G.energy); w.mass += G.mass; w.eaten++;
+    game.popup(g.x, g.y - 20, 'gulp... oops', '#bfe3ff');
+    game.say('You gobbled up your little follower. Oops.', 4, '#bfe3ff');
+  }
+}
+function drawGobble(ctx, game, px) { // a round little fish with big eyes and a faint glow (after the darkness)
+  const g = game.gobble;
+  if (!g) return;
+  const G = CONFIG.gobble, t = game.time, L = g.len, flip = Math.cos(g.a) < 0 ? -1 : 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const gl = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, L * 2.2);
+  gl.addColorStop(0, `rgba(${G.glow[0]},${G.glow[1]},${G.glow[2]},0.35)`); gl.addColorStop(1, `rgba(${G.glow[0]},${G.glow[1]},${G.glow[2]},0)`);
+  ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(g.x, g.y, L * 2.2, 0, TAU); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(flip > 0 ? g.a : g.a + Math.PI); ctx.scale(flip, 1);
+  const wag = Math.sin(t * 12 + g.ph) * 0.4;
+  ctx.fillStyle = '#ffd38a'; ctx.beginPath(); ctx.moveTo(-L * 0.45, 0); // tail
+  ctx.lineTo(-L * 0.85, -L * 0.3 + wag * L * 0.2); ctx.lineTo(-L * 0.85, L * 0.3 + wag * L * 0.2); ctx.fill();
+  ctx.fillStyle = '#ffc25e'; ctx.beginPath(); ctx.ellipse(0, 0, L * 0.55, L * 0.45, 0, 0, TAU); ctx.fill(); // round body
+  ctx.fillStyle = '#fff4dc'; ctx.beginPath(); ctx.ellipse(L * 0.05, L * 0.18, L * 0.35, L * 0.18, 0, 0, TAU); ctx.fill(); // belly
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(L * 0.25, -L * 0.1, L * 0.2, 0, TAU); ctx.fill(); // big eye
+  ctx.fillStyle = '#1a2230'; ctx.beginPath(); ctx.arc(L * 0.3, -L * 0.08, L * 0.11, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(L * 0.33, -L * 0.13, L * 0.04, 0, TAU); ctx.fill();
+  ctx.restore();
+}
+
+// ================================================================ ominous lightning (below ~3000 m)
+function drawDeepLightning(ctx, game, W, H) { // screen space, after the darkness - dim and hazy, lights nothing up
+  const L = CONFIG.deepLightning, m = game.whale.y * CONFIG.metersPerUnit;
+  if (game.cosmic || m < L.depthM - 200) { game.deepBolt = null; return; }
+  const k = clamp((m - (L.depthM - 200)) / 400, 0, 1), t = game.time;
+  let b = game.deepBolt;
+  if (!b || t > b.t0 + L.flicker + b.wait) { // the next flash
+    b = game.deepBolt = { t0: t + (b ? 0 : rand(1, 4)), wait: rand(L.every[0], L.every[1]), x: rand(0.1, 0.9) * W, y: rand(0.15, 0.8) * H,
+                          pts: [], branch: [] };
+    let x = b.x, y = b.y - H * 0.25;
+    for (let i = 0; i < 9; i++) { b.pts.push([x, y]); x += rand(-30, 30); y += H * 0.06; }
+    const j = 3 + randInt(0, 3); x = b.pts[j][0]; y = b.pts[j][1];
+    for (let i = 0; i < 4; i++) { b.branch.push([x, y]); x += rand(10, 40) * (j % 2 ? 1 : -1); y += H * 0.04; }
+  }
+  const u = (t - b.t0) / L.flicker;
+  if (u < 0 || u > 1) return;
+  const fl = (u < 0.15 ? u / 0.15 : 1 - (u - 0.15) / 0.85) * (0.6 + 0.4 * Math.sin(u * 40)); // flickering
+  const a = L.maxAlpha * k * Math.max(0, fl), c = L.color;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, Math.max(W, H) * 0.5);
+  g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.filter = 'blur(6px)'; ctx.lineJoin = 'round';
+  ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(a * 1.4).toFixed(3)})`; ctx.lineWidth = 5;
+  for (const line of [b.pts, b.branch]) { ctx.beginPath(); line.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+  ctx.restore();
 }

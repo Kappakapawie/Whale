@@ -60,11 +60,13 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   sonar `onRayHit` hook). Its hologram draws ONLY the revealed cells, in the pose it had at the click
   (`drawKrakenModel`). Complete at `kraken.completeAt` (80%: arm roots always hide behind other arms) for a
   one-time reward of upgrade points. Fish, by contrast, are learned per species by click count.
-- **Echo Lock (upgrade `echolock`, stat `lockLevel`).** Only for fully learned creatures: hit the same one with
+- **Echo Lock is LEARNED, not bought** (no skill): each species unlocks it by being scanned `model.scansForLock`
+  (400) times - learning Echo Lock takes as long as all the steps before it (knows nothing -> 200 scans: knows
+  everything but Echo Lock -> 400: Echo Lock on that species; `Game.canLock`). The food chain panel shows scan %,
+  then ◉ with the lock progress, then ◉L. Once learned: hit the same one with
   the BEAM twice within `sonar.lockWindow` and its model stops being a snapshot and follows the creature live
   (with path arrow and lock brackets) for `stats.lockTime` seconds (`Game.locks`, `lockModels` in `drawModels`).
-  Echo Lock's LEVEL decides what can be locked (`Game.canLock`): 1 = the first third of the food chain, 2 = two
-  thirds, 3 = every fish (and other creatures). The lock TIME is 3 s base + 3 s per Echo Memory level.
+  The lock TIME is 3 s base + 3 s per Echo Memory level.
   Without the upgrade or for unlearned species, models stay snapshots. Re-locking a creature that is still locked continues the running lock
   seamlessly (no gap showing an old snapshot). When a lock runs out, every echo and hologram of that creature
   from before the end is dropped, so no stale snapshot reappears - you see nothing until you click it again.
@@ -301,8 +303,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Lock, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). Echo Lock only
-  needs Echo Focus (no "maxed first" lock); it still only works on fully learned creatures. A nested skill can never have more
+  (Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
   uses it now.) The Evolve screen opens anywhere (U / Tab) so you can READ the skills -
@@ -353,10 +354,18 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
-  (with a soft bloom) fills the view, denser toward 2000 m, and wraps around the camera so it always surrounds you.
+  fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you.
   Each speck has a home spot: you AND every moving creature (prey, fauna, orcas, subs, reef fish, the kraken - with a
   radius of `fishRadius` x its length, at least `fishMinRadius`) part the haze and the specks drift slowly back
   (`springBack`), leaving a wake. They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
+- **Below 3000 m** (`CONFIG.deepSun`, `CONFIG.deepLightning`, life.js): a big glowing particle - a small dim SUN -
+  appears near you and drifts in slow swirls with motes circling it; it is a real light (`collectLights`) and parts
+  the algae (`updateDeepSun`/`drawDeepSun`). Far in the background, ominous lightning flickers now and then: a very
+  dim, hazy glow and a blurred bolt (`drawDeepLightning`, screen space after the darkness, never bright enough to
+  light anything).
+- **Gobble** (`CONFIG.gobble`, `updateGobble`/`drawGobble`): now and then a small round big-eyed fish adopts you and
+  follows you around for a few minutes, hovering just above and behind your head and keeping up even when you
+  sprint. It glows faintly. Turn carelessly and your jaw can gobble it up (a tiny snack, and it's gone).
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
   a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).
