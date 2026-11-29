@@ -559,15 +559,17 @@ class Prey extends Creature {
     // attackers: too big for you to eat yet, the boss - or simply BIGGER than you (CONFIG.aggression), unless you rule its zone
     const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
     const tracked = sp.tracker && trackerUpdate(this, dt, game); // the goblin shark hunts by your sonar pings (life.js)
-    const attacking = !tracked && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) && d < a.range + this.length;
+    const AG = CONFIG.aggression; // attackers notice you from further, chase harder (still below your swim) and longer
+    const attacking = !tracked && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) &&
+                      d < a.range * AG.rangeMult + this.length;
     if (attacking) {
       this.chaseT += dt;
-      if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
+      if (this.chaseT > a.chaseTime * AG.chaseTimeMult) { this.restT = a.rest; this.chaseT = 0; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
 
     if (tracked) { /* steered by trackerUpdate */ }
     else if (attacking) {
-      this.steer(w.x, w.y, a.chaseSpeed, dt, 2);
+      this.steer(w.x, w.y, Math.max(a.chaseSpeed, w.stats.maxSpeed * AG.chaseVsSwim), dt, 2);
       if (this.attackT <= 0 && this.touches(w)) {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
         this.attackT = sp.attack.cooldown;

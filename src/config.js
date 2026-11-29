@@ -308,7 +308,10 @@ const CONFIG = {
 
   // Bigger animals bite: any prey with an attack that is longer than biggerRatio x your body attacks you, even if it is
   // already in your diet (Prey.update). They still give up after chaseTime and chase slower than you swim.
-  aggression: { biggerRatio: 1.0 },
+  // rangeMult: attackers come for you from attack.range x this; chaseVsSwim: they chase at least this x YOUR swim speed
+  // (below 1, so swimming straight away still escapes them - but they catch a whale that dawdles or turns); they keep
+  // chasing attack.chaseTime x chaseTimeMult s before resting
+  aggression: { biggerRatio: 1.0, rangeMult: 2.2, chaseVsSwim: 0.85, chaseTimeMult: 2.5 },
 
   // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
   // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.
@@ -508,7 +511,7 @@ const CONFIG = {
   // sprintCooldown. Reaching the spot it circles it (searchSpeed). It forgets you after memory s; within feel x your
   // body it senses you anyway (feelMemory). Get away by NOT pinging it and reading its wake in the algae haze.
   tracker: { speedVsSwim: 0.88, sprintVsSprint: 0.8, sprintTime: 1.6, sprintCooldown: 7, sprintRange: 3, sprintFresh: 4,
-             searchSpeed: 0.45, memory: 9, feel: 0.9, feelMemory: 1.5 },
+             searchSpeed: 0.45, memory: 9, feel: 2, feelMemory: 2 },
 
   // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
   // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)

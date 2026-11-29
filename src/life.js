@@ -1280,7 +1280,8 @@ function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
 // your diet (a struggle), prey big enough to grab and bite (each bite costs health), prey that throws you off, the
 // boss. Small fish you swallow whole for free get nothing, and so do hunters and mythical creatures (never food).
 function isHunterTarget(game, o) {
-  if (!(o instanceof Prey) || o.dead || o.sp.hunter) return false;
+  if (!(o instanceof Prey) || o.dead) return false;
+  if (o.sp.hunter) return !game.whale.rules(o.sp); // hunters (Goblin Shark, Abyssal Shark...) you fight: an angry eye
   const need = grabNeed(game, o);
   return !(need.mode === 'instant' && !need.struggle);
 }
