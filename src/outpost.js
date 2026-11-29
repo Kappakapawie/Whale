@@ -150,6 +150,7 @@ function updateOutposts(game, dt) {
           game.popup(b.x, b.y - 180 * b.scale, `ENERGY ABSORBED  +${H.mystery} MYSTERY POINT`, '#d8b8ff');
           game.say(`You drank the balloon's energy: +${H.mystery} mystery point (for something yet to come), food and health restored.`, 5, '#d8b8ff');
           game.sfx.enemyPing && game.sfx.enemyPing(0.6);
+          if (H.wanted > game.wanted) game.raiseWanted(H.wanted - game.wanted); // the humans want their balloon back
         }
       }
     }

@@ -516,7 +516,8 @@ const CONFIG = {
              diverEnergy: 30, diverMass: 5, diverScore: 15, callSubAfter: 15, subHelpTime: 90,
              // harvest: bite and hold the balloon's WEAK POINT (its mouth, weakAt in balloon units, within weakReach + your
              // jaw) for `time` s - it never hurts you - for food, `heal` and `mystery` MYSTERY POINTS (for a future upgrade set)
-             harvest: { time: 6, heal: 0.6, mystery: 1, mass: 30, score: 120, weakAt: [0, 100], weakReach: 40 },
+             // wanted: absorbing the energy sets your WANTED level to this many stars (the humans want their balloon back)
+             harvest: { time: 6, heal: 0.6, mystery: 1, mass: 30, score: 120, weakAt: [0, 100], weakReach: 40, wanted: 5 },
              scans: { full: 30, lock: 60 },
              colors: ['#b8402f', '#e9dcc0', '#2f5f8a', '#e9dcc0'],
              energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
@@ -528,11 +529,11 @@ const CONFIG = {
   // you (horizontally) they drop DEPTH MINES every mineCooldown s: they sink (mineSink), blink red, and explode when
   // you come within mineTrigger x your body (or after mineLife s / at the bottom): up to mineDamage within blastRadius
   // x your body, pushing you away. At the surface (surfaceShotDepth x size) their CANNONS shell you from up to
-  // cannonRange x sqrt(size): ballistic shells (shellSpeed), cannonDamage each - more than a whaler's harpoon (28).
+  // cannonRange x sqrt(size): ballistic shells (shellSpeed), cannonDamage each - far more than a whaler's harpoon (28).
   warship: { count: 2, scale: 1.8, speed: 75, lead: 2, trackError: 300, rethink: [3, 6], spawnDist: [2600, 3600],
-             mineRange: 450, mineCooldown: 5, mineSink: 60, mineSize: 16, mineTrigger: 90, mineLife: 45, mineDamage: 40,
+             mineRange: 450, mineCooldown: 5, mineSink: 60, mineSize: 16, mineTrigger: 90, mineLife: 45, mineDamage: 70, /* was 40 */
              blastRadius: 220, blastPush: 320, blastTime: 0.8,
-             cannonRange: 2600, cannonCooldown: 4.5, cannonSpread: 0.025, shellSpeed: 1150, shellLife: 5, cannonDamage: 45,
+             cannonRange: 2600, cannonCooldown: 4.5, cannonSpread: 0.025, shellSpeed: 1150, shellLife: 5, cannonDamage: 80, /* was 45 */
              surfaceShotDepth: 60 },
 
   // The call from below (life.js updateDeepCall/drawDeepCall, Sfx.whaleCall): deeper than nearLimit x your dive limit,

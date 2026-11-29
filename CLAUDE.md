@@ -167,7 +167,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   hunts you for `subHelpTime` s, wanted or not, and doesn't count toward the patrol subs). The balloon has a WEAK POINT
   (its mouth, `harvest.weakAt`, a pulsing ring - `balloonWeakPoint`): bite and hold it for `harvest.time` (6) s - it
   never hurts you, though the divers keep shooting - to drink its energy: food, `harvest.heal` and `harvest.mystery`
-  MYSTERY POINT(s) (`whale.mystery`, shown bottom right as ◆), spent on the Sentient mystery upgrades. The
+  MYSTERY POINT(s) (`whale.mystery`, shown bottom right as ◆) - and sets your WANTED level to `harvest.wanted` (5) stars, spent on the Sentient mystery upgrades. The
   envelope holds COSMIC ENERGY - glowing rings rising from the mouth to the crown (`energy`: period, colours, sparkles,
   a soft halo), drawn after the darkness so you see it in the deep; it drains while you harvest and is gone after.
   Both the balloon and the divers can be ECHO-LOCKED, learned quickly (`scans`: full image 30, lock 60 -
@@ -177,7 +177,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   weak point) `game.warAlert` is set for good and `count` (2) grey warships hunt you - bigger than the whalers, with gun
   turrets. They sail to where they think you are and, when roughly above you, drop DEPTH MINES that sink, blink red and
   explode when you come close (or at the bottom / after `mineLife`): blast damage and a push, a bright flash after the
-  darkness. At the surface their CANNONS shell you (ballistic shells, `cannonDamage` 45 vs a whaler harpoon's 28; edge
+  darkness. At the surface their CANNONS shell you (ballistic shells, `cannonDamage` 80 vs a whaler harpoon's 28; mines `mineDamage` 70; edge
   arrow "SHELL"). Tested: ~15 mines in 80 s; about 20 shells a minute between two ships at the surface.
 - **Zones** (`CONFIG.zones`, `Game.zoneAt`/`updateZone`/`gainAdapt`/`soakZone`, `whale.adapt`, `whale.apex`): the
   Shallows (0-600 m), the Deep (600-2000 m) and the Abyss (2000 m+). In a zone you
