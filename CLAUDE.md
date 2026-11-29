@@ -377,7 +377,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you.
   Each speck has a home spot: you AND every moving creature (prey, fauna, orcas, subs, reef fish, the kraken - with a
   radius of `fishRadius` x its length, at least `fishMinRadius`) part the haze and the specks drift slowly back
-  (`springBack`), leaving a wake. They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (it is ~1700 specks).
+  (`springBack`), leaving a wake. **Negative imprint**: every creature in view, STILL OR MOVING, keeps an ellipse of its body clear
+  (`imprintPad`/`imprintMin`, specks pushed out to its edge at `imprintSnap`), so the haze shows a dark silhouette with
+  a rim of piled-up specks where each animal is - and the haze is dense (`countMult` 3.5 x the levels) so the holes read.
+  They never flash, swell or bloom - the haze must not light up creatures. Drawn after the darkness, batched by alpha buckets (up to ~7700 specks; ~1.5 ms per frame for update + draw).
 - **Below 3000 m** (`CONFIG.deepSun`, `CONFIG.deepLightning`, life.js): a big glowing particle - a small dim SUN -
   appears near you and drifts in slow swirls with motes circling it; it is a real light (`collectLights`) and parts
   the algae (`updateDeepSun`/`drawDeepSun`). Far in the background, ominous lightning flickers now and then: a very

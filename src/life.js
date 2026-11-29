@@ -468,7 +468,7 @@ function updateAlgae(game, dt) {
   const midM = (V.y0 + V.y1) / 2 * mpu, Lv = A.levels; // density by depth: piecewise between the levels
   let want = Lv[Lv.length - 1][1];
   for (let i = 1; i < Lv.length; i++) if (midM < Lv[i][0]) { want = lerp(Lv[i - 1][1], Lv[i][1], clamp((midM - Lv[i - 1][0]) / (Lv[i][0] - Lv[i - 1][0]), 0, 1)); break; }
-  want = V.y1 * mpu < A.startM ? 0 : Math.round(want);
+  want = V.y1 * mpu < A.startM ? 0 : Math.round(want * A.countMult); // countMult: dense enough to show the imprints
   const mX = (V.x1 - V.x0) * 0.12, mY = (V.y1 - V.y0) * 0.12;
   const bx0 = V.x0 - mX, by0 = V.y0 - mY, bw = V.x1 - V.x0 + 2 * mX, bh = V.y1 - V.y0 + 2 * mY;
   while (list.length > want) list.pop();
@@ -480,11 +480,19 @@ function updateAlgae(game, dt) {
   const src = [];
   const movers = [...game.prey, ...game.fauna, ...game.orcas, ...game.subs, ...(game.reefFish || []), ...(game.kraken ? [game.kraken] : []),
                   ...(game.deepSun ? [game.deepSun] : []), ...(game.gobble ? [game.gobble] : [])];
+  const imp = []; // a NEGATIVE IMPRINT: every creature, moving or still, keeps a body-shaped hole in the haze
   for (const c of movers) {
-    if (c.dead || c.x < bx0 || c.x > bx0 + bw || c.y < by0 || c.y > by0 + bh) continue;
+    if (!c || typeof c !== 'object' || c.dead || !(c.x >= bx0 && c.x <= bx0 + bw && c.y >= by0 && c.y <= by0 + bh)) continue;
+    const len = c.length || (c.radius ? c.radius * 2 : 0) || 100 * (c.scale || 1);
+    if (c !== game.deepSun) { // (the deep sun is a light, not a body)
+      const e = c.shapeName && SHAPES[c.shapeName] ? eyeLocal(c.shapeName) : null;
+      const ha = len / 2 * A.imprintPad + A.imprintMin;
+      const hb = (e && e.l ? len * e.h / e.l / 2 : len * 0.16) * A.imprintPad + A.imprintMin;
+      const an = c.angle || c.a || 0;
+      if (isFinite(ha) && isFinite(hb) && ha > 0 && hb > 0 && isFinite(an)) imp.push({ x: c.x, y: c.y, c: Math.cos(an), s: Math.sin(an), ha, hb, r: Math.max(ha, hb) });
+    }
     const sp = Math.hypot(c.vx || 0, c.vy || 0);
     if (sp < 3) continue;
-    const len = c.length || (c.radius ? c.radius * 2 : 0) || 100 * (c.scale || 1);
     const wk = (c.sp && c.sp.algaeWake) || 1; // the goblin shark leaves a bigger wake: the way to see it without sonar
     src.push({ x: c.x, y: c.y, r: Math.max(A.fishMinRadius, len * A.fishRadius) * wk, f: (A.fishPush * sp + 30) * wk });
   }
@@ -510,6 +518,16 @@ function updateAlgae(game, dt) {
     a.vx = a.vx * drag + (a.hx - a.x) * K * dt; a.vy = a.vy * drag + (a.hy - a.y) * K * dt;
     a.hx += Math.sin(t * 0.2 + a.ph) * 2 * dt; a.hy += Math.cos(t * 0.17 + a.ph * 1.3) * 1.5 * dt;
     a.x += a.vx * dt; a.y += a.vy * dt;
+    for (const m of imp) { // push the speck out of any body it sits in, onto the edge of that body's ellipse
+      const dx = a.x - m.x, dy = a.y - m.y;
+      if (dx > m.r || dx < -m.r || dy > m.r || dy < -m.r) continue;
+      const u = (dx * m.c + dy * m.s) / m.ha, v = (-dx * m.s + dy * m.c) / m.hb, q = u * u + v * v;
+      if (q >= 1) continue;
+      const k = q > 1e-6 ? 1 / Math.sqrt(q) : 1, uu = q > 1e-6 ? u * k : 1, vv = q > 1e-6 ? v * k : 0;
+      const nx = (uu * m.ha) * m.c - (vv * m.hb) * m.s, ny = (uu * m.ha) * m.s + (vv * m.hb) * m.c;
+      a.x += (m.x + nx - a.x) * Math.min(1, dt * A.imprintSnap); a.y += (m.y + ny - a.y) * Math.min(1, dt * A.imprintSnap);
+      a.vx *= 0.5; a.vy *= 0.5;
+    }
     a.flash = Math.max(0, a.flash - A.flashDecay * dt);
   }
 }

@@ -709,7 +709,11 @@ const CONFIG = {
   algae: { levels: [[1000, 0], [1100, 1100], [2000, 1650], [3000, 2200]], startM: 1000, fullM: 2000, pushRadius: 0.7, push: 2.4, drag: 2.2, springBack: 0.35,
            // no flashing, no swelling and no bloom: the specks never light up what moves through them, they only part
            fishPush: 2.6, fishRadius: 1.3, fishMinRadius: 45, // every moving creature parts the haze too (radius x its length)
-           glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.4, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },
+           // the negative imprint: every creature, still or moving, keeps an ellipse of its body (x imprintPad, + imprintMin
+           // units) clear of specks; imprintSnap = how fast specks are pushed out to its edge (per s)
+           imprintPad: 1.25, imprintMin: 10, imprintSnap: 12,
+           countMult: 3.5, // x the levels' counts: a dense haze, so the holes creatures leave read as their silhouettes
+           glow: [90, 255, 205], flashColor: [170, 255, 235], baseAlpha: 0.28, flash: 0, flashDecay: 1.2, size: 1.8, bloom: 0, bloomAlpha: 0 },
 
   // Anglerfish (fauna `lure`, life.js): hovers with its lure lit. The lure is a real light: it lights up the water
   // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)
