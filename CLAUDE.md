@@ -374,7 +374,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
-  fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you.
+  fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you (a speck whose home leaves the box is RESEEDED fresh in the
+  off-screen margin it enters - never moved with its disturbance, or your own wake would loop back in front of you).
   Each speck has a home spot: you AND every moving creature (prey, fauna, orcas, subs, reef fish, the kraken - with a
   radius of `fishRadius` x its length, at least `fishMinRadius`) part the haze and the specks drift slowly back
   (`springBack`), leaving a wake. **Negative imprint**: every creature in view, STILL OR MOVING, keeps an ellipse of its body clear

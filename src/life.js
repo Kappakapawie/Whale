@@ -502,8 +502,15 @@ function updateAlgae(game, dt) {
   for (const a of list) {
     a.age += dt;
     // wrap around the camera (home and speck move together), so the haze always surrounds you
-    if (a.x < bx0) { a.x += bw; a.hx += bw; } else if (a.x > bx0 + bw) { a.x -= bw; a.hx -= bw; }
-    if (a.y < by0) { a.y += bh; a.hy += bh; } else if (a.y > by0 + bh) { a.y -= bh; a.hy -= bh; }
+    // a speck that wraps is RESEEDED fresh (new random spot in the off-screen margin it enters, no push, no wake):
+    // moving it with its disturbance would bring your own trail back in front of you
+    const ox = a.hx < bx0 ? 1 : a.hx > bx0 + bw ? -1 : 0, oy = a.hy < by0 ? 1 : a.hy > by0 + bh ? -1 : 0;
+    if (ox || oy) {
+      a.hx = ox > 0 ? bx0 + bw - Math.random() * mX : ox < 0 ? bx0 + Math.random() * mX : bx0 + Math.random() * bw;
+      a.hy = oy > 0 ? by0 + bh - Math.random() * mY : oy < 0 ? by0 + Math.random() * mY : by0 + Math.random() * bh;
+      if (!ox && oy) a.hx = bx0 + Math.random() * bw;
+      a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.flash = 0;
+    }
     let pushed = 0;
     if (w.alive && a.x > ax0 && a.x < ax1 && a.y > ay0 && a.y < ay1) pushed = pushAway(a, w, ax, R, wf, dt);
     for (const c of src) {
