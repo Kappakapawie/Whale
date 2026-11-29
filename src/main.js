@@ -526,7 +526,7 @@ class Game {
 
   allSolids() {
     return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...this.carcasses.map(c => c.solid),
-            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
+            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
 
@@ -567,7 +567,7 @@ class Game {
     this.echoGore(res, h.x, h.y);
     let krakenD = null;
     for (const [solid, d] of res.hitSolids) {
-      if (solid.kind === 'terrain' || solid.kind === 'cable' || solid.kind === 'flora' || solid.kind === 'hazard') continue;
+      if (solid.kind === 'terrain' || solid.kind === 'cable' || solid.kind === 'flora' || solid.kind === 'hazard' || solid.kind === 'pilot') continue;
       if (solid.owner instanceof Kraken) { krakenD = krakenD === null ? d : Math.min(krakenD, d); continue; }
       this.sfx.echo(2 * d / res.speed, 1 - d / res.range, solid.kind);
       this.scanCreature(solid.owner, this.time + d / res.speed, s.echoLifeMult);
@@ -608,6 +608,7 @@ class Game {
     if (solid.kind === 'cable') return 'cable';
     if (solid.kind === 'flora') return 'flora';
     if (solid.kind === 'hazard') return 'hazard';
+    if (solid.kind === 'pilot') return 'old'; // pilot fish: a small snack
     const o = solid.owner;
     // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
     // swimmers and stonefish are seafloor blue; everything else is yellow

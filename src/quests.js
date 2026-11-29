@@ -52,15 +52,15 @@ class Quests {
       const key = 'eatSpecies:' + sp.id;
       if (used.has(key)) continue;
       const gap = w.tierGap(sp);
-      const n = gap > 0 ? 1 : Math.max(2, 6 - Math.floor(this.tierOf(sp) / 2));
+      const n = gap > 0 ? 1 : Math.max(1, Q.eatBase - Math.floor(this.tierOf(sp) / 3));
       options.push({ type: 'eatSpecies', sp, need: n, text: `Eat ${n} ${sp.name}${n > 1 ? '' : ''}${gap > 0 ? ' (a fight!)' : ''}` });
     }
     let top = 0; CONFIG.species.forEach((s, i) => { if (w.diet.has(s.id)) top = i; });
     const tier = Math.max(1, top); // the tier just below the top of your diet: e.g. "eat 2 tier-3 animals"
-    if (!used.has('eatTier:' + tier)) options.push({ type: 'eatTier', tier, need: 2 + randInt(0, 2), text: '' });
+    if (!used.has('eatTier:' + tier)) options.push({ type: 'eatTier', tier, need: randInt(Q.tierNeed[0], Q.tierNeed[1]), text: '' });
     for (const sp of species) {
-      if ((w.scans[sp.id] || 0) >= CONFIG.sonar.model.scansForFull || used.has('learn:' + sp.id)) continue;
-      options.push({ type: 'learn', sp, need: CONFIG.sonar.model.scansForFull, text: `Fully scan a ${sp.name} with sonar` });
+      if ((w.scans[sp.id] || 0) >= Q.learnScans || used.has('learn:' + sp.id)) continue;
+      options.push({ type: 'learn', sp, need: Q.learnScans, text: `Scan a ${sp.name} ${Q.learnScans} times with sonar` });
     }
     if (!g.cosmic && !used.has('dive:')) {
       const m = Math.round(Math.min(w.stats.maxDepth * 0.9, Math.max(300, this.maxDepthM + 250)) / 50) * 50;

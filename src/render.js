@@ -192,7 +192,7 @@ function drawGame(game) {
   for (const s of game.ships) drawShip(ctx, s);
   ctx.fillStyle = '#c9c2b0';
   for (const h of game.harpoons) {
-    tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle)); ctx.fill();
+    tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle, h.lob ? CONFIG.ship.lobScale : 1)); ctx.fill();
     if (h.y > -10) { // rope back to the surface
       ctx.strokeStyle = 'rgba(220,210,180,0.5)'; ctx.lineWidth = px;
       ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x - h.vx * 0.15, -5); ctx.stroke();
@@ -281,6 +281,7 @@ function drawGame(game) {
   }
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
+  drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
@@ -1070,10 +1071,10 @@ function drawHUD(ctx, game) {
 
     drawLearnedIndicators(ctx, game);
 
-    // Torpedo noise: an edge arrow toward every torpedo you can hear but not see
-    for (const tp of game.torpedoes) {
+    // Torpedo noise: an edge arrow toward every torpedo you can hear but not see - and every lobbed harpoon in flight
+    for (const tp of [...game.torpedoes, ...game.harpoons.filter(h => h.lob)]) {
       const d = dist(tp.x, tp.y, w.x, w.y);
-      if (d > CONFIG.subs.hearRange * w.size) continue;
+      if (!tp.lob && d > CONFIG.subs.hearRange * w.size) continue;
       const sx = (tp.x - game.cam.x) * game.cam.z, sy = (tp.y - game.cam.y) * game.cam.z;
       if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
       const a = Math.atan2(sy - H / 2, sx - W / 2);
@@ -1083,7 +1084,7 @@ function drawHUD(ctx, game) {
       ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
       ctx.restore();
       ctx.fillStyle = 'rgba(255,170,140,0.9)'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
+      ctx.fillText(tp.lob ? 'HARPOON' : 'TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
     }
     // Propeller noise indicator (direction only)
     for (const sh of game.ships) {
@@ -1373,4 +1374,22 @@ function overlay(ctx, W, H, title, lines) {
   ctx.font = '16px system-ui, sans-serif'; ctx.fillStyle = '#d8ecf7';
   lines.forEach((l, i) => ctx.fillText(l, W / 2, top + 56 + i * 24));
   ctx.textAlign = 'left';
+}
+
+// Long-range lobbed harpoons are easy to see: a glowing streak along their flight and a hot tip (after the darkness).
+function drawLobs(ctx, game, px) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (const h of game.harpoons) {
+    if (!h.lob || !h.trail || h.trail.length < 2) continue;
+    const n = h.trail.length;
+    for (let i = 1; i < n; i++) {
+      const k = i / n;
+      ctx.strokeStyle = `rgba(255,200,120,${(0.5 * k).toFixed(3)})`; ctx.lineWidth = (2 + 6 * k) * px;
+      ctx.beginPath(); ctx.moveTo(h.trail[i - 1][0], h.trail[i - 1][1]); ctx.lineTo(h.trail[i][0], h.trail[i][1]); ctx.stroke();
+    }
+    const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26 * px);
+    g.addColorStop(0, 'rgba(255,240,200,0.9)'); g.addColorStop(1, 'rgba(255,160,80,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, 26 * px, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
 }

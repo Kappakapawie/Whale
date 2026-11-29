@@ -107,6 +107,14 @@ Fauna.prototype.breathe = function (dt, game) {
   const d = this.def;
   if (this.air === undefined) this.air = rand(d.breathes[0], d.breathes[1]) * Math.random();
   this.air -= dt;
+  if (this.diveY && this.air > 0 && !this.atAir) { // after the blows: a long, steep dive into the deep
+    if (this.y < this.diveY - 30 && this.y < game.world.floorAt(this.x) - 150) {
+      this.steer(this.x + Math.cos(this.angle) * 160, this.diveY, d.speed * 1.15, dt, 0.7);
+      this.avoidTerrain(dt, game, 120); this.integrate(dt, game, this.bodyRadius());
+      return true;
+    }
+    this.diveY = 0; this.wt = 0;
+  }
   if (this.air > 0 && !this.atAir) return false;
   if (this.y > 25) { // swimming up
     this.steer(this.x + Math.cos(this.angle) * 400, 10, d.speed * 1.2, dt, 0.8);
@@ -123,7 +131,10 @@ Fauna.prototype.breathe = function (dt, game) {
     for (let i = 0; i < 30; i++) game.particles.push({ x: b[0], y: Math.min(b[1], 0), vx: rand(-40, 40), vy: rand(-320, -160),
       life: rand(0.7, 1.4), max: 1.4, size: rand(2, 4.5) });
   }
-  if (this.atAir <= 0) { this.atAir = 0; this.air = rand(d.breathes[0], d.breathes[1]); this.wt = 0; } // dive again
+  if (this.atAir <= 0) { // dive again - deep down this time
+    this.atAir = 0; this.air = rand(d.breathes[0], d.breathes[1]); this.wt = 0;
+    this.diveY = Math.min(d.depthMax, game.world.floorAt(this.x) - 200) * rand(0.6, 0.95);
+  }
   return this.atAir > 0;
 };
 

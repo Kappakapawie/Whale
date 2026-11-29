@@ -80,7 +80,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   trade-off between information and exposure.
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
   (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
-  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it).
+  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it) and the burst starts small (`range` 380); Sonar Reach scales both by the same factor.
   The early prey (sardine, mackerel, squid, octopus) swims and flees SLOWER than you (flee 50-58 vs your 65), so the
   first catches are easy; from the Humboldt squid on, prey outruns your swim and you hunt with sprints.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
@@ -171,12 +171,13 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
 - **Upgrade points are scarce.** Evolve (U) costs 1 point per level. Points only come from diet steps
   (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
-  (`points.perNewSpecies`), some quest rewards and the kraken.
-  About 16 points per whole game - keep it scarce.
+  (`points.perNewSpecies`: 2 points per new species), quest rewards and the kraken.
 - **Quests supplement upgrades** (`src/quests.js`, `CONFIG.quests`). Always some active: 3 early, at least 5 in the
   midgame. Types: eat N of a species, eat N of tier T or higher, fully scan a species, dive to X m, swim X km,
   win a struggle, breach. Rewards are free stat levels (`whale.bonusLevels`, may exceed max by `bonusOverMax`) or
-  an upgrade point. Shown in the top-right panel.
+  an upgrade point. Shown in the top-right panel. **Quests are easy to finish** so points flow: small counts
+  (`eatBase`, `tierNeed`), scan quests ask for `learnScans` (80) scans, short swims (`travelKm`), a 45% chance
+  the reward is a point (`pointChance`), new quests after `newQuestDelay` s.
 - **Surfacing is risky.** Near the surface the whale moves at `surfaceSpeedMult` (30%) of its speed (except when you
   swim DOWN - diving is never held back), and whalers can
   lob harpoons over the water from long range at a surfaced whale (`ship.lobRange`).
@@ -187,6 +188,10 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Whalers have minds of their own** (`ship.rethink`/`guessError`/`speedVar`/`hunchChance`): each ship re-plans
   only every few seconds, with its own guess error, its own speed and sometimes a wrong hunch, so they spread out
   and don't trail you perfectly.
+- **Whalers have a dead space** (`ship.deadZone`): close-range harpoons reach `harpoonRange` (x size), lobs only fly
+  at a whale further than deadZone x that, so in between neither weapon hits you. Lobs reach a band beyond it.
+  Lobbed harpoons are big (`lobScale`) and leave a glowing streak drawn over the darkness (`drawLobs`), and a
+  "HARPOON" edge arrow points to any in flight off-screen.
 - **Whalers fire out of step**: every ship's harpoon cooldown is jittered (`ship.cooldownJitter`) and starts random.
 - **Whalers escalate and track you.** From `humansAtSize` a heat value rises 0 -> 1 over `ship.heatRampTime`:
   more ships, faster, longer and more frequent harpoons. Ships sail to where they *predict* you will surface,
@@ -242,7 +247,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   the timer; a bar under the stars shows it); swimmers stay out of the water while you are wanted. Beaches are
   short (`segments.types.beach.width`).
 - **Ambient life (not food)** (`CONFIG.fauna`, `Fauna` class): blue whales and humpbacks (rare giants that dive to
-  ~600 / 400 m and come up to blow - `breathes`, `Fauna.breathe`), the ocean sunfish (big and flat, floats about and
+  ~600 / 400 m and come up to blow - `breathes`, `Fauna.breathe`: when their air runs out they swim up, blow a few
+  times along the surface, then make a long steep dive deep down (`diveY`) before cruising again), the ocean sunfish (big and flat, floats about and
   now and then basks on its side near the surface - `basks`, `Fauna.bask`), dolphin
   pods, turtles, coastal seals, and glowing deep-sea life (anglerfish lures, firefly/vampire squid, comb jellies,
   lanternfish schools), plus seabed crabs. Glow is drawn AFTER the darkness (`drawGlows`), so glowing animals are
@@ -301,7 +307,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
-  mark on the bar). It burns `sprintEnergyDrain` 45/s - 10x what it was - so ~1.5 s from a full bar at size 1. Sprint
+  mark on the bar). It burns `sprintEnergyDrain` 22.5/s - 5x what it was - so ~3 s from a full bar at size 1. Sprint
   Efficiency (under Agility, id `sprintdist`) cuts that by 25% per level; Slow Metabolism helps too. Sprint Muscles
   is +0.36 sprint multiplier per level. (Upgrades can still use `also` / `atMax` fields in `Whale.recomputeStats`.)
 - **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +60% / +80% / +100% speed
@@ -317,7 +323,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   They echo orange (`hazard`) and blink a faint red light in the dark - you really have to avoid them.
 - **Pilot fish** (`CONFIG.pilots`, `updatePilots`/`drawPilots` in life.js): most big animals (length >= `minHost`:
   manta, sleeper shark, oarfish, giant squid, whales, sunfish...) have a crowd of small striped fish streaming along
-  their flank, following every turn with a little lag. Ambient only - not food, not sonar solids.
+  their flank (a few, `count` 2-5), following every turn with a little lag. They echo on sonar (kind `pilot`, seafloor
+  blue) and you can snap one up as a small snack (`energy`/`mass`).
 - **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
   in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
 - **Upgrades are few but strong.** Every upgrade has `max` 3 levels with a big effect per level (e.g. +40% health),
@@ -378,8 +385,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **It's a hunt, not a buffet.** Prey is spread out (few, loose schools: `population.groupSpread`). Prey has
   stamina (`preyStamina`): it bolts at full speed for a few seconds, then tires and slows down, so the loop is
   stalk → make it bolt → wear it out → close in. Sprinting is a short, very expensive burst
-  (`sprintEnergyDrain` 45/s, ~150x normal) and only possible above `sprintMinEnergy` (1/3 of max, marked on the energy
-  bar), so a full bar gives ~1.5 s of sprint. Never a way to travel.
+  (`sprintEnergyDrain` 22.5/s, ~75x normal) and only possible above `sprintMinEnergy` (1/3 of max, marked on the energy
+  bar), so a full bar gives ~3 s of sprint. Never a way to travel.
 - **Bigger needs more meat.** Energy use and stomach size grow with size^1.5 while each species' energy is fixed,
   so small prey becomes a snack that barely registers. Prey you've outgrown also gives less growth and score
   (`Whale.nutrition`: falls over `nutritionFalloff` size units to `minNutrition`). The food chain panel shows

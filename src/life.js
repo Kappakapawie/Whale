@@ -1097,9 +1097,10 @@ function updateMines(game, dt) {
 
 // ================================================================ pilot fish
 // Small fish that keep company with a big animal: each one holds a slot in a stream along the host's flank and
-// chases it with a little lag, so the group trails and wobbles with every turn of the host.
+// chases it with a little lag, so the group trails and wobbles with every turn of the host. They echo on sonar
+// (kind 'pilot', seafloor blue like other small food) and you can eat them as a snack.
 function updatePilots(game, dt) {
-  const P = CONFIG.pilots;
+  const P = CONFIG.pilots, w = game.whale;
   if (game.cosmic) return;
   for (const h of [...game.prey, ...game.fauna]) {
     if (h.dead || (h.def && (h.def.mythic || h.def.reef))) continue;
@@ -1108,8 +1109,9 @@ function updatePilots(game, dt) {
     if (h.pilots === undefined) {
       h.pilots = Math.random() < P.chance ? [] : null;
       if (h.pilots) { const n = randInt(P.count[0], P.count[1]);
-        for (let i = 0; i < n; i++) h.pilots.push({ x: h.x + rand(-40, 40), y: h.y + rand(-40, 40), vx: 0, vy: 0, s: rand(-0.45, 0.45),
-          side: Math.random() < 0.7 ? 1 : -1, ph: rand(0, TAU), len: rand(P.size[0], P.size[1]), col: P.colors[i % P.colors.length], a: 0 }); }
+        for (let i = 0; i < n; i++) { const f = { x: h.x + rand(-40, 40), y: h.y + rand(-40, 40), vx: 0, vy: 0, s: rand(-0.45, 0.45),
+          side: Math.random() < 0.7 ? 1 : -1, ph: rand(0, TAU), len: rand(P.size[0], P.size[1]), col: P.colors[i % P.colors.length], a: 0, pilot: true };
+          f.solid = makeSolid('pilot', [], f); h.pilots.push(f); } }
     }
     if (!h.pilots) continue;
     const c = Math.cos(h.angle), s = Math.sin(h.angle), nx = -s, ny = c, t = game.time;
@@ -1122,7 +1124,18 @@ function updatePilots(game, dt) {
       const v = Math.hypot(f.vx, f.vy); if (v > maxV) { f.vx *= maxV / v; f.vy *= maxV / v; }
       f.x += f.vx * dt; f.y = Math.max(12, f.y + f.vy * dt); // never out of the water
       if (v > 5) f.a = Math.atan2(f.vy, f.vx); else f.a = h.angle;
+      // a sonar outline (a small fish shape) - they echo like any fish
+      const ca = Math.cos(f.a), sa = Math.sin(f.a), hl = f.len * 0.55, hw = f.len * 0.2;
+      f.solid.poly = [[f.x + ca * hl, f.y + sa * hl], [f.x - sa * hw, f.y + ca * hw], [f.x - ca * hl, f.y - sa * hl], [f.x + sa * hw, f.y - ca * hw]];
+      refreshSolid(f.solid);
+      // ...and you can snap one up: a small snack
+      if (w.alive && w.canReach(f.x, f.y, f.len * 0.4)) {
+        f.dead = true; game.sfx.chomp(0.15);
+        w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.score += P.scoreEp; w.eaten++;
+        game.popup(f.x, f.y - 16, 'pilot fish', '#9fd0ff');
+      }
     }
+    h.pilots = h.pilots.filter(f => !f.dead);
   }
 }
 

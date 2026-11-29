@@ -95,7 +95,7 @@ const CONFIG = {
     maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 9, breathDepth: 22, // refilling is slow (9/s): Deep Breath matters
     maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 0.55,
     maxEnergy: 100, energyDrain: 0.3,
-    sprintEnergyDrain: 45,  // 10x what it was (4.5): sprint has no cooldown, but it eats your food fast - ~1.5 s from a full bar to the sprint threshold at size 1
+    sprintEnergyDrain: 22.5, // 5x what it was (4.5): sprint has no cooldown, but it eats your food fast - ~3 s from a full bar to the sprint threshold at size 1
     maxDepth: 1000,         // metres you can dive before the pressure hurts; x size (size 3 = 3000 m)
     pressureDamage: 6,      // health/s when deeper than maxDepth, growing the deeper you go
     sprintMinEnergy: 1 / 3,
@@ -153,7 +153,7 @@ const CONFIG = {
   sonar: {
     speed: 800, // world units per second at size 1 (scales with size so it looks the same on screen)
     beam:  { range: 1400, coneDeg: 23,  rays: 150, cooldown: 1.45, loudness: 1700 },
-    burst: { range: 650,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
+    burst: { range: 380,  coneDeg: 360, rays: 240, cooldown: 3.5, loudness: 1100 },
     echoLife: 6,        // seconds an echo stays visible
     lockWindow: 4,      // Echo Lock: the second beam hit must come within this many seconds of the first
     // Sonar knowledge: every click that hits a creature counts as one scan of its species. With more scans,
@@ -193,7 +193,7 @@ const CONFIG = {
   momentum: { boosts: [0.6, 0.8, 1.0, 1.2], delays: [5, 3.5, 2, 1.2], resetAngle: Math.PI / 4, turnWindow: 1.2, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
-  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
+  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 2 }, // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
   // steps: how many of your top species each diet step needs - the first steps are quick (5, 6, ...), then unlockAfter
   diet: { unlockAfter: 10, steps: [5, 6, 7, 8, 9], start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
@@ -201,7 +201,11 @@ const CONFIG = {
   // Quests: always some active (at least 5 in the midgame). Rewards are free stat levels or a point.
   quests: {
     active: { early: 3, mid: 5, late: 5 }, midSize: 1.3, lateSize: 2.6,
-    newQuestDelay: 6, pointChance: 0.2, bonusOverMax: 1, travelKm: [2, 5],
+    // quests are EASY to finish so you earn more points: small counts, a high chance the reward is a point
+    newQuestDelay: 4, pointChance: 0.45, bonusOverMax: 1, travelKm: [1, 3],
+    eatBase: 4,      // eat quests ask for max(1, eatBase - floor(tier / 3)) of a species (1 for a fight)
+    tierNeed: [1, 2], // "eat N animals of tier T or higher"
+    learnScans: 80,  // "scan a <species> N times" (not full mastery any more)
   },
 
   // Struggle: you may also attack prey 1 or 2 tiers above the top of your diet (tier = position in the
@@ -264,7 +268,7 @@ const CONFIG = {
   // Pilot fish (life.js updatePilots/drawPilots): little striped fish that live with big animals (length >= minHost;
   // not mythical) and swim with them in a loose stream along their flank (`chance` that a host has a crowd of `count`).
   // Ambient only: not food, not sonar solids.
-  pilots: { minHost: 110, chance: 0.75, count: [5, 12], size: [15, 23], speed: 1.6, side: 0.32, wave: 0.12, colors: ['#9fb8cc', '#c7d4dc', '#7f98a8'] },
+  pilots: { minHost: 110, chance: 0.6, count: [2, 5], energy: 3, mass: 1.5, scoreEp: 1, size: [15, 23], speed: 1.6, side: 0.32, wave: 0.12, colors: ['#9fb8cc', '#c7d4dc', '#7f98a8'] },
 
   // Dead fish: carcasses of random species drift down and settle on the seabed. You (and scavengers: octopus,
   // toothfish, sleeper sharks, crabs) can eat them regardless of tier - dead animals don't fight back.
@@ -514,6 +518,9 @@ const CONFIG = {
     rethink: [4, 9], guessError: 900, speedVar: [0.7, 1.1], hunchChance: 0.2, hunchRange: 1800,
     spotDepth: 150, spotRange: 1400, hydrophoneRange: 2500,
     // Long-range lobbed harpoons over the water at a whale at the surface.
+    // DEAD SPACE: lobs are only fired at a whale further away than deadZone x the close-range harpoon reach, so
+    // between the two there is a ring where neither weapon can hit you. Lobbed harpoons are big and glow (lobScale).
+    deadZone: 1.5, lobScale: 2.2,
     lobRange: 1600, maxLobRange: 3000, lobSpeed: 1250, lobLife: 4.5, surfaceShotDepth: 60, // x whale size
     hearingRange: 3000, // whale hears propellers within this distance (HUD indicator)
   },

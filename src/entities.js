@@ -820,8 +820,8 @@ class Ship {
       game.harpoons.push(new Harpoon(sx, sy, Math.atan2(ty - sy, tx - sx), v));
       game.sfx.harpoon(1 - Math.abs(w.x - this.x) / range);
       this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
-    } else if (w.alive && this.cool <= 0 && w.y < c.surfaceShotDepth * w.size &&
-               Math.abs(w.x - this.x) < lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)) {
+    } else if (w.alive && this.cool <= 0 && w.y < c.surfaceShotDepth * w.size && Math.abs(w.x - this.x) > range * c.deadZone && // dead space
+               Math.abs(w.x - this.x) < range * c.deadZone + lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)) { // lobs reach a band beyond it
       // Long-range lob over the water at a whale breathing at the surface.
       const sx = this.x + this.dir * 110, sy = -20, v = c.lobSpeed, g = Harpoon.gravity;
       let tx = w.x, ty = Math.max(w.y, 0), ang = null;
@@ -832,9 +832,9 @@ class Ship {
         tx = w.x + w.vx * t; ty = Math.max(0, w.y + w.vy * t);
       }
       if (ang !== null) {
-        const h = new Harpoon(sx, sy, ang, v); h.life = c.lobLife;
+        const h = new Harpoon(sx, sy, ang, v); h.life = c.lobLife; h.lob = true; h.trail = [];
         game.harpoons.push(h);
-        game.sfx.harpoon(1 - Math.abs(w.x - this.x) / (lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)));
+        game.sfx.harpoon(1 - Math.abs(w.x - this.x) / (range * c.deadZone + lerp(c.lobRange, c.maxLobRange, heat) * Math.max(1, w.size * 0.6)));
         this.cool = lerp(c.harpoonCooldown, c.minHarpoonCooldown, heat) * (1 + rand(-c.cooldownJitter, c.cooldownJitter));
       }
     }
@@ -861,11 +861,12 @@ class Harpoon {
     else { const k = Math.exp(-0.9 * dt); this.vx *= k; this.vy *= k; }
     this.x += this.vx * dt; this.y += this.vy * dt;
     this.angle = Math.atan2(this.vy, this.vx);
+    if (this.trail) { this.trail.push([this.x, this.y]); if (this.trail.length > 40) this.trail.shift(); } // lobs leave a visible streak
     this.life -= dt;
     if (this.life <= 0 || game.world.blocked(this.x, this.y)) { this.dead = true; return; }
     const tip = transformShape([[20, 0]], this.x, this.y, this.angle)[0];
     const w = game.whale;
-    if (w.alive && pointInPoly(tip[0], tip[1], w.poly)) {
+    if (w.alive && (pointInPoly(tip[0], tip[1], w.poly) || (this.lob && dist(this.x, this.y, w.x, w.y) < 30 * w.bodyScale()))) {
       w.damage(CONFIG.ship.harpoonDamage, 'Harpooned by whalers.', game);
       this.dead = true;
     }
