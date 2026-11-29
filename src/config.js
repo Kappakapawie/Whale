@@ -149,7 +149,7 @@ const CONFIG = {
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
-    { id: 'perfection', name: 'Echo Hunter',     desc: 'Echoes warn of even or hard fights (a face) and show weak points on big creatures', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
+    { id: 'perfection', name: 'Echo Hunter',     desc: 'Echoes show each creature\'s eye - calm for prey, angry if it will attack you - and weak points on big creatures', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus',
       also: [{ stat: 'lockTime', add: 3 }] },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
@@ -267,7 +267,9 @@ const CONFIG = {
   // big creatures (length >= weakMinLength, and all mythical ones) show a pulsing WEAK POINT (weakAt: in shape units,
   // facing +x). Biting with your jaw on a weak point: bites x weakMult, being thrown off costs weakBoot x as much, and
   // a mythical creature's bite-back costs weakMythic of your health instead of grab.mythicBoot.
-  perfection: { showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 150, weakAt: [24, -4], weakReach: 0.14,
+  // eye: drawn at the creature's eye (eyeSize x its length, oversized) - calm oval in the Echo Lock colour for prey,
+  // angry with a heavy brow (angryColor) for anything hostile
+  perfection: { eyeSize: 0.07, eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 150, weakAt: [2, 4], // (behind the eye: the gills / flank) weakReach: 0.14,
                 weakMult: 2, weakBoot: 0.5, weakMythic: 0.35, size: 9 },
 
   // The deep sun (life.js updateDeepSun/drawDeepSun): below `depthM` metres one big glowing particle appears near you -
@@ -285,6 +287,13 @@ const CONFIG = {
   // around (keeps up even when you sprint), hovering just behind your head. Careless turns can swallow it - it is
   // edible (a tiny snack) and gone for good then. It glows faintly so you can see it in the deep. One at a time.
   gobble: { chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, glow: [170, 230, 255] },
+
+  // The deep crowd: below fromM metres, `share` of all spawns land within `band` metres of your depth (Game.depthNearYou)
+  deepCrowd: { fromM: 2500, band: 500, share: 0.75 },
+
+  // Bigger animals bite: any prey with an attack that is longer than biggerRatio x your body attacks you, even if it is
+  // already in your diet (Prey.update). They still give up after chaseTime and chase slower than you swim.
+  aggression: { biggerRatio: 1.0 },
 
   // Last chance: a blow that would kill you instead boots you away from the danger (health left at `health` of max,
   // air/food/venom patched up, invulnerable for `invuln` s) - at most once every `cooldown` s.
@@ -363,7 +372,8 @@ const CONFIG = {
     { id: 'octopus',   name: 'Deep Octopus',   shape: 'octopus',   length: 34,  color: '#c08a5a', minSize: 1.3,      // 0.9 m
       mass: 14,  ep: 5,   energy: 19,  depthMin: 700,  depthMax: 2000, count: 9, speed: 18, fleeSpeed: 50, scavenger: true, move: 'jet' }, // plenty of deep octopuses
     { id: 'humboldt',  name: 'Humboldt Squid', shape: 'squid',     length: 57,  color: '#d1a35f', minSize: 1.45,     // 1.5 m
-      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet' },
+      mass: 22,  ep: 7,   energy: 29,  depthMin: 900,  depthMax: 3600, count: 3, group: 3, speed: 40, fleeSpeed: 130, move: 'jet',
+      attack: { damage: 8, cooldown: 1.2, range: 300, chaseSpeed: 30, chaseTime: 4, rest: 25 } }, // humboldt squid are aggressive
     { id: 'toothfish', name: 'Toothfish',      shape: 'fatfish',   length: 68,  color: '#8a7a55', minSize: 1.6,      // 1.8 m
       mass: 32,  ep: 10,  energy: 40,  depthMin: 1300, depthMax: 4200, count: 5, speed: 25, fleeSpeed: 100, scavenger: true },
     { id: 'tuna',      name: 'Bluefin Tuna',   shape: 'tuna',      length: 76,  color: '#3e5d7a', minSize: 1.75,     // 2 m
@@ -376,16 +386,16 @@ const CONFIG = {
       // frame in Game.update), just slow enough that a sprint can catch it. It cruises slowly, so ambush it then.
       // Skittish, and it zigzags constantly ('sword' move)
       mass: 60,  ep: 17,  energy: 72,  depthMin: 2000, depthMax: 7000, count: 4, speed: 28, fleeSpeed: 180, fleeVsSprint: 0.9, move: 'sword',
-      skittish: { run: 3, calm: 7 } },
+      skittish: { run: 3, calm: 7 }, attack: { damage: 10, cooldown: 1.6, range: 320, chaseSpeed: 30, chaseTime: 3, rest: 30 } },
     { id: 'ray',       name: 'Manta Ray',      shape: 'ray',       length: 152, color: '#4b4f5a', minSize: 2.05,     // 4 m
       mass: 80,  ep: 22,  energy: 88,  depthMin: 2300, depthMax: 8000, count: 5, speed: 30, fleeSpeed: 110, move: 'glide' },
     { id: 'shark',     name: 'Sleeper Shark',  shape: 'shark',     length: 171, color: '#5a5f5a', minSize: 2.2,      // 4.5 m
-      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 9500, count: 5, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
+      mass: 110, ep: 30,  energy: 120, depthMin: 2600, depthMax: 18000, count: 5, speed: 40, fleeSpeed: 95, scavenger: true, move: 'stalk',
       attack: { damage: 15, cooldown: 1.4, range: 350, chaseSpeed: 34, chaseTime: 4, rest: 35 } },
     { id: 'oarfish',   name: 'Oarfish',        shape: 'oarfish',   length: 300, color: '#b9c3cf', minSize: 2.4,      // 8 m
-      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 9500, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
+      mass: 150, ep: 40,  energy: 160, depthMin: 3000, depthMax: 18000, count: 4, speed: 25, fleeSpeed: 75, move: 'oarfish' },
     { id: 'giant',     name: 'Giant Squid',    shape: 'giantSquid',length: 460, color: '#b88d6a', minSize: 2.6,      // 12 m
-      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 9800, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
+      mass: 300, ep: 200, energy: 400, depthMin: 3500, depthMax: 18000, count: 1, speed: 30, fleeSpeed: 80, move: 'jet',
       hp: 200, final: true, attack: { damage: 12, cooldown: 0.9, range: 700, chaseSpeed: 28, chaseTime: 10, rest: 15 },
       // two very long feeding tentacles trail behind it along the path it swam (life.js updateTrailTentacles); they
       // echo on sonar. length/spread/width in body lengths; spacing = path sample distance in units
@@ -457,8 +467,11 @@ const CONFIG = {
     minProgress: 0, // (hunters now belong to zones: they hunt you in their zone until you rule it)
     list: [
       { id: 'abyssshark', name: 'Abyssal Shark', shape: 'shark', length: 560, color: '#363c44', minSize: 3, hunter: true, fightGap: 2, hp: 200, zone: 'abyss',
-        mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 9500, count: 2, speed: 40, fleeSpeed: 60,
+        mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 18000, count: 3, speed: 40, fleeSpeed: 60,
         attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 31, chaseTime: 8, rest: 25 } },
+      { id: 'goblinshark', name: 'Goblin Shark', shape: 'shark', length: 420, color: '#8a6a70', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss',
+        mass: 120, ep: 70, energy: 160, depthMin: 9000, depthMax: 18000, count: 2, speed: 38, fleeSpeed: 58,
+        attack: { damage: 18, cooldown: 1.1, range: 900, chaseSpeed: 30, chaseTime: 7, rest: 20 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
         mass: 120, ep: 70, energy: 150, depthMin: 1700, depthMax: 4800, count: 1, speed: 35, fleeSpeed: 55,
         attack: { damage: 15, cooldown: 1.0, range: 800, chaseSpeed: 29, chaseTime: 7, rest: 20 } },
@@ -615,14 +628,22 @@ const CONFIG = {
     { id: 'hatchet',   name: 'Hatchetfish',    shape: 'fatfish', length: 10,   color: '#b8c4cc', depthMin: 1800, depthMax: 6000, count: 3, group: 7, speed: 22,
       glow: { c: [140, 200, 255], pts: [[0, 22]], r: 4, speed: 2.5 } },
     // The deep (~2-4 km): rattails, gulper eels, glowing atolla jellies, dumbo octopuses, giant isopods, sixgill sharks.
-    { id: 'grenadier', name: 'Rattail',        shape: 'fish',    length: 50,   color: '#6d6a66', depthMin: 5000, depthMax: 11000, count: 3, group: 4, speed: 18 },
-    { id: 'gulper',    name: 'Gulper Eel',     shape: 'oarfish', length: 90,   color: '#1c1a20', depthMin: 4500, depthMax: 11000, count: 2, speed: 16,
+    { id: 'grenadier', name: 'Rattail',        shape: 'fish',    length: 50,   color: '#6d6a66', depthMin: 5000, depthMax: 18000, count: 5, group: 4, speed: 18 },
+    { id: 'gulper',    name: 'Gulper Eel',     shape: 'oarfish', length: 90,   color: '#1c1a20', depthMin: 4500, depthMax: 18000, count: 3, speed: 16,
       glow: { c: [255, 120, 160], pts: [[-50, 0]], r: 6, speed: 2 } },
-    { id: 'atolla',    name: 'Atolla Jelly',   shape: 'jelly',   length: 40,   color: '#9a2a3a', depthMin: 4000, depthMax: 10500, count: 4, speed: 5, drift: true,
+    { id: 'atolla',    name: 'Atolla Jelly',   shape: 'jelly',   length: 40,   color: '#9a2a3a', depthMin: 4000, depthMax: 18000, count: 6, speed: 5, drift: true,
       glow: { c: [90, 160, 255], pts: [[0, -22], [0, 22], [14, -16], [14, 16]], r: 8, speed: 3.5 } },
-    { id: 'dumbo',     name: 'Dumbo Octopus',  shape: 'octopus', length: 30,   color: '#e0a8a0', depthMin: 6000, depthMax: 11000, count: 2, speed: 9 },
+    { id: 'dumbo',     name: 'Dumbo Octopus',  shape: 'octopus', length: 30,   color: '#e0a8a0', depthMin: 6000, depthMax: 18000, count: 3, speed: 9 },
     { id: 'isopod',    name: 'Giant Isopod',   shape: 'crab',    length: 32,   color: '#b8a690', depthMin: 4500, depthMax: 11500, count: 4, speed: 6, bottom: true, scavenger: true },
-    { id: 'sixgill',   name: 'Sixgill Shark',  shape: 'shark',   length: 190,  color: '#4a4c4c', depthMin: 4500, depthMax: 10000, count: 1, speed: 22, spawnChance: 0.3 },
+    // the bottomless abyss (4000-7200 m) is alive too
+    { id: 'dragonfish', name: 'Black Dragonfish', shape: 'oarfish', length: 45, color: '#121216', depthMin: 9000, depthMax: 18000, count: 4, speed: 15,
+      glow: { c: [255, 110, 150], pts: [[48, 6], [-10, 0], [-30, 0]], r: 5, speed: 2.2 } },
+    { id: 'barreleye', name: 'Barreleye',       shape: 'fatfish', length: 16, color: '#3a4048', depthMin: 9500, depthMax: 18000, count: 3, group: 3, speed: 10,
+      glow: { c: [120, 255, 170], pts: [[20, -12]], r: 5, speed: 1.4 } },
+    { id: 'siphon',    name: 'Giant Siphonophore', shape: 'oarfish', length: 420, color: '#d8b0c8', depthMin: 10000, depthMax: 18000, count: 2, speed: 4, drift: true,
+      glow: { c: [200, 150, 255], pts: [[40, 0], [10, 0], [-20, 0], [-50, 0], [-80, 0]], r: 7, speed: 1.1 } },
+    { id: 'chimaera',  name: 'Ghost Shark',     shape: 'shark',   length: 120, color: '#8a8f96', depthMin: 10000, depthMax: 18000, count: 2, speed: 18 },
+    { id: 'sixgill',   name: 'Sixgill Shark',  shape: 'shark',   length: 190,  color: '#4a4c4c', depthMin: 4500, depthMax: 18000, count: 2, speed: 22, spawnChance: 0.3 },
     // Stonefish (venom: true): camouflaged as a stone on shallow seabeds and reefs, never moves. You can eat it - but
     // it poisons you (CONFIG.poison).
     { id: 'stonefish', name: 'Stonefish',      shape: 'fatfish', length: 30,   color: '#6f6252', depthMin: 60, depthMax: 700, count: 3, speed: 0, bottom: true, venom: true },
@@ -639,15 +660,15 @@ const CONFIG = {
     { id: 'wrasse',    name: 'Wrasse',         shape: 'fish',    length: 22,   color: '#3bd29a', stripes: '#ff5fa8', depthMin: 0, depthMax: 700, count: 0, speed: 32, reef: true },
     // Mythical creatures (mythic: true): rare (at most mythicMax nearby at once, low spawnChance per check), only below ~2400 m (the deepest deep sea and trenches). Not food, they ignore you; mostly seen by their glow and on sonar. At the trench floor they
     // gather around you before the ascension.
-    { id: 'serpent',   name: 'Sea Serpent',    shape: 'serpent',   length: 900,  color: '#24414a', depthMin: 6000, depthMax: 11600, count: 1, spawnChance: 0.03, speed: 30, mythic: true,
+    { id: 'serpent',   name: 'Sea Serpent',    shape: 'serpent',   length: 900,  color: '#24414a', depthMin: 6000, depthMax: 18500, count: 1, spawnChance: 0.03, speed: 30, mythic: true,
       glow: { c: [90, 230, 210], pts: [[46, -3], [30, 0], [14, 0], [-2, 0], [-18, 0], [-34, 0]], r: 10, speed: 1.3 } },
-    { id: 'leviathan', name: 'Leviathan',      shape: 'leviathan', length: 1700, color: '#151c24', depthMin: 6600, depthMax: 11600, count: 1, spawnChance: 0.015, speed: 20, mythic: true,
+    { id: 'leviathan', name: 'Leviathan',      shape: 'leviathan', length: 1700, color: '#151c24', depthMin: 6600, depthMax: 18500, count: 1, spawnChance: 0.015, speed: 20, mythic: true,
       glow: { c: [255, 120, 90], pts: [[40, -6]], r: 18, speed: 0.6 } },
-    { id: 'ghostjelly', name: 'Ghost Jelly',   shape: 'jelly',     length: 520,  color: '#a8b8d8', depthMin: 6000, depthMax: 11600, count: 1, spawnChance: 0.03, speed: 6, drift: true, mythic: true,
+    { id: 'ghostjelly', name: 'Ghost Jelly',   shape: 'jelly',     length: 520,  color: '#a8b8d8', depthMin: 6000, depthMax: 18500, count: 1, spawnChance: 0.03, speed: 6, drift: true, mythic: true,
       glow: { c: [170, 200, 255], pts: [[0, -14], [0, 14], [20, 0], [-30, 0]], r: 20, speed: 0.9 } },
-    { id: 'dragon',    name: 'Lantern Dragon', shape: 'dragon',    length: 280,  color: '#2a2230', depthMin: 6000, depthMax: 11600, count: 1, spawnChance: 0.03, speed: 40, mythic: true,
+    { id: 'dragon',    name: 'Lantern Dragon', shape: 'dragon',    length: 280,  color: '#2a2230', depthMin: 6000, depthMax: 18500, count: 1, spawnChance: 0.03, speed: 40, mythic: true,
       glow: { c: [255, 200, 120], pts: [[60, -30], [20, 4], [-10, 4], [-40, 2]], r: 9, speed: 2 } },
-    { id: 'boneeel',   name: 'Bone Eel',       shape: 'serpent',   length: 420,  color: '#cfc6b0', depthMin: 6000, depthMax: 11600, count: 1, spawnChance: 0.03, speed: 35, mythic: true,
+    { id: 'boneeel',   name: 'Bone Eel',       shape: 'serpent',   length: 420,  color: '#cfc6b0', depthMin: 6000, depthMax: 18500, count: 1, spawnChance: 0.03, speed: 35, mythic: true,
       glow: { c: [220, 230, 255], pts: [[46, -3]], r: 7, speed: 2.5 } },
     { id: 'crab',      name: 'Deep-sea Crab',  shape: 'crab',    length: 22,   color: '#9a6a3a', depthMin: 0,    depthMax: 7500, count: 6, speed: 8, bottom: true, scavenger: true },
   ],

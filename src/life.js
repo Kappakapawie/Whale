@@ -1209,25 +1209,8 @@ function weakHit(game, o) {
 function drawPerfection(ctx, game, m, mx, my, a, px) {
   const o = m.owner, P = CONFIG.perfection;
   if (!o || o.dead) return;
-  const odds = fightOdds(game, o);
   const len = o.length || 100 * (o.scale || 1);
-  if (odds !== null && odds <= P.showBelow) { // only for fights that are even or worse
-    const r = P.size * px, fx = mx + Math.max(len * 0.35, 30 * px), fy = my - Math.max(len * 0.3, 26 * px);
-    const tier = P.faces.findIndex(v => odds >= v), k = tier < 0 ? 4 : tier; // 0 = sure win .. 4 = doom
-    const cols = [[110, 255, 140], [190, 245, 110], [255, 222, 90], [255, 160, 70], [190, 120, 255]];
-    const c = cols[k], al = Math.min(1, a * 1.6);
-    ctx.save(); ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.9 * al).toFixed(3)})`;
-    ctx.beginPath(); ctx.arc(fx, fy, r, 0, TAU); ctx.fill();
-    ctx.strokeStyle = `rgba(20,24,30,${al.toFixed(3)})`; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = 1.4 * px; ctx.lineCap = 'round';
-    if (k === 4) { // doom: X eyes
-      for (const ex of [-0.35, 0.35]) { const cx = fx + ex * r, cy = fy - 0.2 * r, d = 0.16 * r;
-        ctx.beginPath(); ctx.moveTo(cx - d, cy - d); ctx.lineTo(cx + d, cy + d); ctx.moveTo(cx + d, cy - d); ctx.lineTo(cx - d, cy + d); ctx.stroke(); }
-    } else for (const ex of [-0.35, 0.35]) { ctx.beginPath(); ctx.arc(fx + ex * r, fy - 0.22 * r, 0.12 * r, 0, TAU); ctx.fill(); }
-    const curve = [0.45, 0.25, 0, -0.25, -0.4][k]; // mouth: smile .. frown
-    ctx.beginPath(); ctx.moveTo(fx - 0.45 * r, fy + 0.3 * r); ctx.quadraticCurveTo(fx, fy + 0.3 * r + curve * r * 1.2, fx + 0.45 * r, fy + 0.3 * r); ctx.stroke();
-    ctx.restore();
-  }
+  drawHunterEye(ctx, game, o, m, mx, my, a, px, len);
   const wp = weakPointOf(o, mx, my, m.angle, m.scale);
   if (wp) { // a pulsing target on the weak spot
     const t = game.time, R = (6 + 3 * Math.sin(t * 5)) * px + len * 0.03;
@@ -1368,5 +1351,47 @@ function drawDeepLightning(ctx, game, W, H) { // screen space, after the darknes
   ctx.filter = 'blur(6px)'; ctx.lineJoin = 'round';
   ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(a * 1.4).toFixed(3)})`; ctx.lineWidth = 5;
   for (const line of [b.pts, b.branch]) { ctx.beginPath(); line.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+  ctx.restore();
+}
+
+// Echo Hunter's eye: drawn where the creature's eye is (a bit oversized). A calm oval for prey; a cartoonishly angry
+// eye with a heavy brow pushed down over it for anything hostile (it will attack you).
+function isHostile(game, o) {
+  const w = game.whale;
+  if (o instanceof Orca || o instanceof Submarine) return true;
+  if (!(o instanceof Prey)) return false;
+  const sp = o.sp;
+  if (w.rules(sp)) return false;
+  if (sp.hunter) return true;
+  if (!sp.attack) return false;
+  return !w.canEat(sp) || !!sp.hp || o.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
+}
+const EYE_AT = {}; // per shape: the eye in local shape coordinates (front of the head, a little above the middle)
+function eyeLocal(shape) {
+  if (EYE_AT[shape]) return EYE_AT[shape];
+  const poly = SHAPES[shape];
+  if (!poly) return null;
+  let maxX = -1e9, minY = 1e9;
+  for (const [x, y] of poly) { maxX = Math.max(maxX, x); minY = Math.min(minY, y); }
+  return (EYE_AT[shape] = [maxX * 0.66, minY * 0.12]);
+}
+function drawHunterEye(ctx, game, o, m, mx, my, a, px, len) {
+  const P = CONFIG.perfection, e = eyeLocal(m.shape || o.shapeName);
+  if (!e || !m.scale) return;
+  const hostile = isHostile(game, o), c = hostile ? P.angryColor : P.eyeColor, al = Math.min(1, a * 1.7);
+  const rw = Math.max(len * P.eyeSize, 11 * px), r = rw / m.scale; // radius: world / local units
+  const T = pts => transformShape(pts, mx, my, m.angle, m.scale);
+  const [cE, pup] = T([e, [e[0] + r * 0.3, e[1] + r * 0.05]]);
+  const col = k => `rgba(${c[0]},${c[1]},${c[2]},${(al * k).toFixed(3)})`;
+  ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.lineJoin = 'round';
+  ctx.fillStyle = col(0.28); // the eye white: a soft tint of the eye colour
+  ctx.beginPath(); ctx.ellipse(cE[0], cE[1], rw * 1.25, rw * 0.9, m.angle, 0, TAU); ctx.fill();
+  ctx.strokeStyle = col(1); ctx.lineWidth = Math.max(1.5 * px, rw * 0.18);
+  ctx.beginPath(); ctx.ellipse(cE[0], cE[1], rw * 1.25, rw * 0.9, m.angle, 0, TAU); ctx.stroke();
+  ctx.fillStyle = col(1); ctx.beginPath(); ctx.arc(pup[0], pup[1], rw * 0.42, 0, TAU); ctx.fill(); // pupil, looking forward
+  if (hostile) { // a big angry brow, pushed down over the eye, sloping down toward the nose
+    const brow = T([[e[0] - r * 1.7, e[1] - r * 1.3], [e[0] + r * 1.4, e[1] + r * 0.25], [e[0] + r * 1.55, e[1] - r * 0.4], [e[0] - r * 1.55, e[1] - r * 2.05]]);
+    ctx.fillStyle = col(1); ctx.beginPath(); brow.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
 }

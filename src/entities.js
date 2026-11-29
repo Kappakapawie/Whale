@@ -537,7 +537,9 @@ class Prey extends Creature {
     }
     const a = sp.attack;
     // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
-    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp) && d < a.range + this.length;
+    // attackers: too big for you to eat yet, the boss - or simply BIGGER than you (CONFIG.aggression), unless you rule its zone
+    const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
+    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) && d < a.range + this.length;
     if (attacking) {
       this.chaseT += dt;
       if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up

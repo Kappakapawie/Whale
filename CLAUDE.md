@@ -225,8 +225,15 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   stay below your sprint".)
 - **Lively fish.** Solitary fish cruise, forage (stop-and-go pecking) and rest; schools cruise, mill and rest
   (`CONFIG.fishLife`).
-- **The deep is alive** down to ~4 km: the deep tiers reach the open-ocean floor, and ambient rattails, gulper eels,
-  glowing atolla jellies, dumbo octopuses, giant isopods and sixgill sharks live at ~2-4 km.
+- **The deep is alive all the way down** (to ~7200 m, below any dive limit): rattails, gulper eels, atolla jellies,
+  dumbo octopuses, sixgill sharks, the deep prey tiers (sleeper shark, oarfish, giant squid), the Abyssal Shark and
+  the mythical creatures reach 7200 m+, and the bottomless abyss has its own life: black dragonfish, barreleyes,
+  giant siphonophores, ghost sharks and the Goblin Shark (an Abyss hunter, 3600 m+). **The deep crowd**
+  (`CONFIG.deepCrowd`, `Game.depthNearYou`): below 2500 m, 75% of spawns land within 500 m of YOUR depth, so the
+  water around you is alive instead of spread over kilometres.
+- **Bigger animals bite** (`CONFIG.aggression.biggerRatio`): any prey with an attack that is longer than you attacks
+  you even if it is in your diet. Humboldt squid and swordfish now have attacks too (sleeper shark and giant squid
+  already did). They chase slower than you swim and give up after `chaseTime`.
 - **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
   (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
   accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
@@ -319,10 +326,12 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
-- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `fightOdds`/`drawPerfection`/
-  `weakPointOf`/`weakHit` in life.js): a hologram gets a small face beside it ONLY when a direct fight is 50/50 or
-  harder (`showBelow`): yellow neutral .. frown orange .. X-eyed violet for doom (orcas, subs, mythical creatures). It is drawn
-  with the snapshot, so it shows nothing the echo didn't. Big creatures (length >= `weakMinLength`) and all mythical
+- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `drawPerfection`/
+  `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js): every echo-located creature's hologram shows an
+  oversized EYE where its eye is (`eyeLocal`: front of the head of its shape, `eyeSize`): a calm oval in the Echo Lock
+  colour for prey, or a cartoonishly ANGRY eye (orange, a heavy brow pushed down over it, sloping to the nose) for
+  anything hostile - orcas, subs, zone hunters, and attackers you can't eat yet or that are bigger than you. It is
+  drawn with the snapshot, so it shows nothing the echo didn't. (`fightOdds` still exists, unused for drawing.) Big creatures (length >= `weakMinLength`) and all mythical
   ones show a pulsing WEAK POINT target: seizing/biting with your jaw on it does `weakMult` x bite damage, being
   thrown off costs `weakBoot` x as much, and biting a mythical creature there costs `weakMythic` (35%) of your
   health instead of 85%.

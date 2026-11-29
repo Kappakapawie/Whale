@@ -271,6 +271,14 @@ class Game {
   }
 
   // ------------------------------------------------------------ spawning
+  // In the deep (below deepCrowd.fromM) most spawns land within deepCrowd.band of YOUR depth, so the bottomless abyss
+  // around you is alive instead of everything being spread over kilometres of water.
+  depthNearYou(lo, hi) {
+    const C = CONFIG.deepCrowd, wy = this.whale.y, band = C.band / CONFIG.metersPerUnit;
+    if (this.cosmic || wy * CONFIG.metersPerUnit < C.fromM || Math.random() > C.share) return rand(lo, hi);
+    const a = Math.max(lo, wy - band), b = Math.min(hi, wy + band);
+    return b > a ? rand(a, b) : rand(lo, hi);
+  }
   randomWaterPoint(dMin, dMax, xMin = null, xMax = null, avoid = null, avoidDist = 0, margin = 70) {
     const R = this.activeRadius();
     if (xMin === null) xMin = this.whale.x - R;
@@ -279,7 +287,7 @@ class Game {
       const x = rand(xMin, xMax);
       const hi = Math.min(dMax, this.world.floorAt(x) - margin);
       if (hi <= dMin) continue;
-      const y = rand(dMin, hi);
+      const y = this.depthNearYou(dMin, hi);
       if (this.world.blocked(x, y)) continue;
       if (avoid && dist(x, y, avoid.x, avoid.y) < avoidDist) continue;
       return { x, y };
@@ -459,7 +467,7 @@ class Game {
       else {
         const hi = Math.min(def.depthMax, floor - 150 - Math.min(def.length * 0.12, 60));
         if (hi <= def.depthMin) continue;
-        y = rand(def.depthMin, hi);
+        y = this.depthNearYou(def.depthMin, hi);
       }
       if (dist(x, y, w.x, w.y) < minD || (!def.bottom && this.world.blocked(x, y))) continue;
       return { x, y };
