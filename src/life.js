@@ -1502,57 +1502,94 @@ function hunterEyeImage(kind, c) {
 }
 
 // ---- The Goblin Shark (species `tracker`, CONFIG.tracker) --------------------------------------------------------
-// Every sonar ping that hits it, it answers with a ping of its own (an orange ring + a low click: game.enemyPings) and
-// LOCKS ON: while it tracks you it follows YOU (live) at speedVsYou x your current speed (never slower than that share of
-// your swim speed), so out-swimming it doesn't work - and while tracking it pings you again every pingEvery s. Only
-// silence loses it: memory s after your last ping that hit it, it gives up and roams again. It ignores who rules the
-// Abyss and never flees. A touch always bites.
-function trackerHeard(game, o) {
+// Unaware it just roams. A sonar ping of YOURS that hits it makes it AWARE and tells it exactly where you are. From then
+// on it echolocates you itself: every pingEvery s it fires a narrow beam (like your left click, coneDeg wide) at where
+// it PREDICTS you are - your last known position moved on by your last known velocity, including the beam's travel
+// time. A beam that reaches you LOCATES you again (your outline lights up in the ping colour) and refreshes its memory;
+// while it has you located it follows - and gains on you (speedLocated x your speed). If its beams keep missing - you
+// turned, stopped or dived since it last had you - it swims to where it thinks you are and searches; memory s after it
+// last located you it gives up. So: stop pinging it, and break your line so its predicted ping misses.
+function trackerKnow(game, o) { // it knows exactly where you are right now
+  const w = game.whale;
+  o.kx = w.x; o.ky = w.y; o.kvx = w.vx || 0; o.kvy = w.vy || 0; o.kt = game.time;
+  o.trackT = CONFIG.tracker.memory; o.locatedAt = game.time;
+}
+function trackerGuess(game, o, extra = 0) { // where it thinks you are (dead reckoning from what it last knew)
+  const T = CONFIG.tracker, dt = Math.min(game.time - (o.kt || game.time) + extra, T.predictMax);
+  return [o.kx + o.kvx * dt, o.ky + o.kvy * dt];
+}
+function trackerHeard(game, o) { // your ping hit it
   const T = CONFIG.tracker, w = game.whale;
   if (!w.alive) return;
-  o.trackT = T.memory; o.heardAt = game.time;
+  trackerKnow(game, o);
   if (!o.tracking) {
     o.tracking = true;
     game.popup(o.x, o.y - o.length * 0.5, '!', '#ffaa5a');
     if (!game.goblinHint) { game.goblinHint = true;
-      game.say(`The ${o.sp.name} pinged you back - it has locked on. Out-swimming it won't work: stop pinging it and it loses you.`, 6, '#ffcf9a'); }
+      game.say(`The ${o.sp.name} felt your click - now it echolocates YOU. Stop pinging it and swerve so its pings miss.`, 6, '#ffcf9a'); }
   }
-  if (!(o.pingT > T.pingEvery - T.pingBackDelay)) o.pingT = T.pingBackDelay; // answer the ping (once per short spell)
+  if (!(o.pingT < T.pingBackDelay)) o.pingT = T.pingBackDelay; // it answers at once
 }
-function trackerPing(game, o) { // the shark's own sonar: a ring from it that rolls over you
-  const T = CONFIG.tracker, w = game.whale;
-  (game.enemyPings || (game.enemyPings = [])).push({ x: o.x, y: o.y, t: game.time,
-    r: dist(o.x, o.y, w.x, w.y) * 1.25 + o.length, speed: T.pingSpeed * w.size });
-  if (game.sfx && game.sfx.enemyPing) game.sfx.enemyPing(1 - Math.min(1, dist(o.x, o.y, w.x, w.y) / (T.pingHear * w.size)));
+function trackerPing(game, o) { // a narrow beam toward where it predicts you will be when the sound arrives
+  const T = CONFIG.tracker, w = game.whale, speed = T.pingSpeed * w.size;
+  let [gx, gy] = trackerGuess(game, o);
+  for (let i = 0; i < 2; i++) [gx, gy] = trackerGuess(game, o, dist(o.x, o.y, gx, gy) / speed);
+  (game.enemyPings || (game.enemyPings = [])).push({ owner: o, x: o.x, y: o.y, t: game.time, speed,
+    dir: Math.atan2(gy - o.y, gx - o.x), half: T.coneDeg * Math.PI / 360, r: T.pingRange * w.size });
+  if (game.sfx && game.sfx.enemyPing) game.sfx.enemyPing(0.6 * (1 - Math.min(1, dist(o.x, o.y, w.x, w.y) / (T.pingHear * w.size))));
 }
 function trackerUpdate(o, dt, game) {
   const T = CONFIG.tracker, w = game.whale, sp = o.sp;
-  const bite = () => { if (o.attackT <= 0 && o.touches(w)) { w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game); o.attackT = sp.attack.cooldown; } };
+  const bite = () => { if (o.attackT <= 0 && o.touches(w)) { w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game); o.attackT = sp.attack.cooldown; trackerKnow(game, o); } };
   if (!w.alive) { o.trackT = 0; o.tracking = false; return false; }
-  o.trackT = (o.trackT || 0) - dt;
-  if (o.trackT <= 0) { // lost you: roams, but a touch still bites
-    if (o.tracking) game.popup(o.x, o.y - o.length * 0.5, '?', '#ffcf9a');
-    o.tracking = false; bite(); return false;
-  }
+  if (!o.tracking) { bite(); return false; } // unaware: roams (a touch still bites - and gives you away)
+  o.trackT -= dt;
+  if (o.trackT <= 0) { game.popup(o.x, o.y - o.length * 0.5, '?', '#ffcf9a'); o.tracking = false; return false; } // lost you
   o.pingT = (o.pingT === undefined ? 0 : o.pingT) - dt;
   if (o.pingT <= 0) { trackerPing(game, o); o.pingT = T.pingEvery; }
-  const yours = Math.hypot(w.vx || 0, w.vy || 0);
-  const speed = T.speedVsYou * Math.max(w.stats.maxSpeed, yours); // 95% of you: it hangs on whatever you do
-  o.steer(w.x, w.y, speed, dt, 3);
+  const located = game.time - o.locatedAt < T.fresh;
+  const [gx, gy] = trackerGuess(game, o, located ? T.lead : 0);
+  if (located) { // it has you: follows, and gains
+    o.steer(gx, gy, T.speedLocated * Math.max(w.stats.maxSpeed, Math.hypot(o.kvx, o.kvy)), dt, 3);
+  } else if (dist(o.x, o.y, gx, gy) > o.length * 0.6) { // heading to where it thinks you are
+    o.steer(gx, gy, T.speedSearch * w.stats.maxSpeed, dt, 2.5);
+  } else { // there, and you aren't: circle, searching
+    const a = game.time * 0.9 + (o.phase || 0);
+    o.steer(gx + Math.cos(a) * o.length, gy + Math.sin(a) * o.length * 0.6, T.searchSpeed * w.stats.maxSpeed, dt, 2.2);
+  }
   bite();
   return true;
 }
-function updateEnemyPings(game) {
-  if (game.enemyPings) game.enemyPings = game.enemyPings.filter(p => (game.time - p.t) * p.speed < p.r);
+function updateEnemyPings(game, dt = 1 / 60) {
+  const T = CONFIG.tracker, w = game.whale;
+  if (w.pingLitT > 0) w.pingLitT -= dt;
+  if (!game.enemyPings) return;
+  for (const p of game.enemyPings) {
+    if (p.done || !w.alive) continue;
+    const R = (game.time - p.t) * p.speed, d = dist(p.x, p.y, w.x, w.y);
+    if (R < d) continue;
+    p.done = true; // the front has passed you: hit or miss
+    const tol = p.half + Math.atan2(60 * w.bodyScale(), Math.max(d, 1)); // your body's width as seen from the shark
+    if (d <= p.r && Math.abs(angleDiff(p.dir, Math.atan2(w.y - p.y, w.x - p.x))) <= tol) {
+      w.pingLitT = T.litTime; p.hit = true;
+      if (p.owner && !p.owner.dead && p.owner.tracking) trackerKnow(game, p.owner);
+      if (game.sfx && game.sfx.enemyPing) game.sfx.enemyPing(1);
+    }
+  }
+  game.enemyPings = game.enemyPings.filter(p => (game.time - p.t) * p.speed < p.r);
 }
-function drawEnemyPings(ctx, game, px) { // drawn after the darkness: you hear it, so you see it
+function drawEnemyPings(ctx, game, px) { // a narrow wave like your own beam, drawn after the darkness: you hear it
   const T = CONFIG.tracker, c = T.pingColor;
   for (const p of game.enemyPings || []) {
     const R = (game.time - p.t) * p.speed, f = R / p.r;
     if (R <= 0 || f >= 1) continue;
-    const a = 0.75 * (1 - f);
+    const a = 0.85 * (1 - f) ** 1.3;
     ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
-    ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, TAU); ctx.stroke();
-    ctx.lineWidth = 1.2 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.93, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R, p.dir - p.half, p.dir + p.half); ctx.stroke();
+    ctx.lineWidth = 1.2 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.95, p.dir - p.half * 0.9, p.dir + p.half * 0.9); ctx.stroke();
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(a * 0.18).toFixed(3)})`; ctx.lineWidth = 1 * px; // faint cone edges
+    ctx.beginPath();
+    for (const s of [-1, 1]) { ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + Math.cos(p.dir + s * p.half) * R, p.y + Math.sin(p.dir + s * p.half) * R); }
+    ctx.stroke();
   }
 }

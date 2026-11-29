@@ -136,20 +136,23 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.
-- **The Goblin Shark tracks your sonar** (hunter with `tracker: true`, `CONFIG.tracker`, `trackerHeard`/`trackerUpdate`/
-  `trackerPing`/`drawEnemyPings` in life.js, hooked in `Game.fireSonar` before the target limit): EVERY ping that hits it,
-  it PINGS YOU BACK (`pingBackDelay`): an orange ring rolls out from it over you (`game.enemyPings`, `pingSpeed`,
-  `pingColor`, drawn after the darkness) with a low click (`Sfx.enemyPing`, heard within `pingHear`) and a "!" - it has
-  locked on. While it tracks you it follows YOU live at `speedVsYou` (95%) of your CURRENT speed (never less than 95% of
-  your swim speed), so sprinting doesn't shake it, it cuts your corners and bites when it touches you, and it pings you
-  every `pingEvery` s. It is ALWAYS hostile - ruling the Abyss doesn't scare it - and while tracking it follows you up to
-  `chaseUpTo` (2000 m, the Abyss's top) even though it lives below 3600 m. **The only escape: stop pinging it** - `memory`
-  (8 s) after the last of your pings that hit it, it loses you ("?") and roams again (a touch still bites). Watch the
-  glowing haze for its wake (`algaeWake` 1.6) instead of clicking at it. A first-time hint says so. It always shows the
-  ANGRY eye: with Echo Hunter on every hologram, and without it on an echo-locked one (any echo-locked hostile prey
-  shows the angry eye). It has its own look (shape `goblinShark` in `SHAPES` + `MODELS3D`): a long flat blade of a snout,
-  the pink jaw thrust out below it full of pale teeth, small dorsals set far back, a long upper tail lobe. It doesn't
-  glow and is exempt from the big-animal home depth band.
+- **The Goblin Shark echolocates you** (hunter with `tracker: true`, `CONFIG.tracker`, `trackerHeard`/`trackerKnow`/
+  `trackerGuess`/`trackerPing`/`trackerUpdate`/`updateEnemyPings`/`drawEnemyPings` in life.js, hooked in `Game.fireSonar`
+  before the target limit). Unaware it roams. A ping of YOURS that hits it makes it AWARE (a "!") and tells it where you
+  are. From then on it pings YOU: every `pingEvery` (2.5) s (the first one `pingBackDelay` after your ping) it fires a
+  NARROW beam like your left click (`coneDeg` 14, orange `pingColor`, a travelling arc with faint cone edges, drawn after
+  the darkness, `Sfx.enemyPing`) at where it PREDICTS you are: your last known position moved on by your last known
+  velocity, including the beam's travel time (`predictMax`). If the beam reaches you, you are LOCATED: your outline
+  lights up in the ping colour (`whale.pingLitT`, `litTime`) and its memory refreshes. Located (within `fresh` s) it
+  chases at `speedLocated` (1.15) x your speed - it gains on you, even when you sprint. When its pings miss it swims to
+  its guess at `speedSearch` x your swim and circles there; `memory` (8) s after it last located you it gives up ("?").
+  **How to lose it: stop pinging it and break your line** - turn, zigzag, stop or dive so its predicted ping misses
+  (tested: swimming straight gets caught, a 2 s zigzag loses it in ~11 s). It is ALWAYS hostile - ruling the Abyss
+  doesn't scare it - bites when it touches you, and while aware it follows you up to `chaseUpTo` (2000 m). It always
+  shows the ANGRY eye: with Echo Hunter on every hologram, and without it on an echo-locked one (any echo-locked hostile
+  prey shows the angry eye). Look (shape `goblinShark` in `SHAPES` + `MODELS3D`): a long flat blade of a snout, the pink
+  jaw thrust out below it full of pale teeth, small dorsals set far back, a long upper tail lobe. It doesn't glow and is
+  exempt from the big-animal home depth band; its wake parts the algae haze (`algaeWake` 1.6).
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and

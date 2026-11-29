@@ -505,13 +505,17 @@ const CONFIG = {
     ],
   },
 
-  // The Goblin Shark (hunter with `tracker`, life.js trackerHeard/trackerUpdate/trackerPing): every sonar ping that
-  // HITS it, it answers (pingBackDelay s later) with its own ping - an orange ring (pingColor, pingSpeed x your size)
-  // and a low click heard within pingHear x your size - and locks on: while tracking it follows you live at speedVsYou
-  // x your current speed (at least that share of your swim speed) and pings you every pingEvery s. memory s after the
-  // last of YOUR pings that hit it, it loses you. Get away only by NOT pinging it (read its wake in the algae haze).
-  tracker: { speedVsYou: 0.95, memory: 8, pingEvery: 2.5, pingBackDelay: 0.35, pingSpeed: 450, pingHear: 3000,
-             pingColor: [255, 150, 70], chaseUpTo: 5000 }, // chaseUpTo: while tracking it follows you up to here (units, 2000 m)
+  // The Goblin Shark (hunter with `tracker`, life.js trackerHeard/trackerPing/trackerUpdate/updateEnemyPings): your ping
+  // hitting it makes it AWARE and tells it where you are. Then every pingEvery s (the first pingBackDelay s after your
+  // ping) it fires a narrow beam (coneDeg, pingSpeed x your size, reach pingRange x your size) at where it PREDICTS you
+  // are (last known position + last known velocity x elapsed time, at most predictMax s). A beam that reaches you
+  // locates you again (your outline lights in pingColor for litTime s). Located (within fresh s) it chases at
+  // speedLocated x your speed (it gains on you), aiming lead s ahead; otherwise it swims to its guess at speedSearch x
+  // your swim and searches (searchSpeed). memory s after it last located you it gives up. While aware it follows you up
+  // to chaseUpTo (units, 2000 m). Sound heard within pingHear x your size.
+  tracker: { coneDeg: 14, pingEvery: 2.5, pingBackDelay: 0.35, pingSpeed: 450, pingRange: 2600, predictMax: 4,
+             fresh: 3.2, lead: 0.6, speedLocated: 1.15, speedSearch: 0.95, searchSpeed: 0.45, memory: 8, litTime: 0.8,
+             pingHear: 3000, pingColor: [255, 150, 70], chaseUpTo: 5000 },
 
   // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
   // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)

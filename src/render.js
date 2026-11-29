@@ -249,6 +249,13 @@ function drawGame(game) {
     ctx.strokeStyle = `rgba(150,180,210,${selfA})`;
     drawWhaleModel(ctx, w, 'outline', px);
   }
+  if (w.pingLitT > 0 && !blink) { // the Goblin Shark's ping just found you: you light up in its colour
+    const c = CONFIG.tracker.pingColor, k = Math.min(1, w.pingLitT / CONFIG.tracker.litTime);
+    ctx.save(); ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; ctx.shadowBlur = 14;
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
+    drawWhaleModel(ctx, w, 'outline', px); drawWhaleModel(ctx, w, 'outline', px * 0.6);
+    ctx.restore();
+  }
 
   // Surface line
   if (y0 < 30 && !game.cosmic) {
