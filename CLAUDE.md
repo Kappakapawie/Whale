@@ -155,8 +155,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   edge arrow "TORPEDO" points to any you can hear off-screen (`subs.hearRange`).
 - **Balloon outposts** (`src/outpost.js`, `CONFIG.outpost`, `Balloon`/`Diver` classes, `manageOutposts`/`updateOutposts`/
   `drawOutposts`/`drawOutpostEnergy`/`outpostSolids`): rare balloons that look almost like real hot-air balloons (striped
-  gores, shading, ropes, a wicker basket), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
-  at least `minY` deep - below 1000 m, where submarines go), tugging gently at it. Rare: `chance` per `checkEvery` s,
+  gores, shading, ropes, a wicker basket), anchored to the seabed by a long line (`line`, over any floor deeper than `floorMin`,
+  the deep sea and open ocean too; at least `minY` deep - below 1000 m, where submarines go - and over deep water never
+  below `maxY`, so the anchor line runs all the way down to the bottom), tugging gently at it. Rare: `chance` per `checkEvery` s,
   not before `firstAfter` s, `cooldown` s after the last one, one at a time, never near the start. Around each float
   `divers` small DIVERS in very heavy suits (brass helmet with a porthole, lead boots) on air hoses to the basket. They
   notice you within `sense` + `sensePerSize` x size, back away from your jaws (`keepAway`), and fire harpoons from

@@ -500,8 +500,9 @@ const CONFIG = {
           torpedoScale: 2.4, hearRange: 3500 },
 
   // Balloon outposts (src/outpost.js): rare balloons that look almost like real hot-air balloons, anchored to the seabed
-  // by a long line (line units) over floors between floorMin and floorMax, at least minY deep (so submarines can reach
-  // them). `divers` small divers in heavy suits float around each on air hoses (orbit); they notice you within sense +
+  // by a long line (line units) over any floor deeper than floorMin - shelf slopes, deep sea and the open ocean alike -
+  // at least minY deep (so submarines can reach them). Over deep water the balloon never sinks below maxY: it floats at
+  // minY..maxY and its anchor line simply runs all the way down to the seabed (thousands of units long in open ocean). `divers` small divers in heavy suits float around each on air hoses (orbit); they notice you within sense +
   // sensePerSize x your size, back away from your jaws (keepAway x your body), and fire harpoons (fireRange x sqrt(size),
   // harpoonSpeed/Damage/Cooldown/Spread). Edible (diverEnergy/Mass/Score). Fight them for callSubAfter s and a submarine
   // comes to help them (subHelpTime s). Beat them all and swim into the balloon: harvest.time s inside fills your food,
@@ -509,7 +510,7 @@ const CONFIG = {
   // before firstAfter s, cooldown s after the last one, at most one at a time. scans: learning the balloon and the divers
   // is quick (full image / Echo Lock after these many scans). energy: the cosmic pulses inside the envelope.
   outpost: { chance: 0.12, checkEvery: 3, firstAfter: 150, cooldown: 300, notNearStart: 4000,
-             floorMin: 3200, floorMax: 7000, minY: 2500, line: [500, 1300], balloonScale: 1.2,
+             floorMin: 3200, minY: 2500, maxY: 5500, line: [500, 1300], balloonScale: 1.2,
              divers: 4, diverScale: 1, orbit: [170, 320], diverSpeed: 26, sense: 800, sensePerSize: 250, keepAway: 160,
              fireRange: 520, harpoonSpeed: 430, harpoonDamage: 7, harpoonCooldown: 3.2, harpoonSpread: 0.08,
              diverEnergy: 30, diverMass: 5, diverScore: 15, callSubAfter: 15, subHelpTime: 90,
