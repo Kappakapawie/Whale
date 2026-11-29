@@ -544,7 +544,7 @@ const CONFIG = {
       { id: 'deep',     name: 'the Deep',     top: 1500, meals: 16, soak: 270, penalty: 0.3 },
       { id: 'abyss',    name: 'the Abyss',    top: 5000, meals: 18, soak: 300, penalty: 0.35 },
     ],
-    cosmic: { id: 'cosmos', name: 'the Cosmos', meals: 18, soak: 300, penalty: 0.35 },
+    cosmic: { id: 'white', name: 'the White', meals: 18, soak: 300, penalty: 0.35 }, // the zone beyond the Veil (key kept from the old realm)
     fightMult: 2, predatorMult: 3, apexPoints: 1, // predatorMult: killing (never eating) a zone predator
   },
 
@@ -592,6 +592,22 @@ const CONFIG = {
   cosmic: { ceiling: 250, darkness: 0.35, countMult: 1.5,
             mealDirector: { huntRange: 550, spawnMinDist: 420, spawnMaxDist: 650, graceTime: 6, hungryGraceTime: 3 },
             types: { void: { weight: [1, 1], width: [4000, 9000], depth: [6200, 7000] } } },
+
+  // THE VEIL and THE WHITE (src/neon.js). A glowing barrier lies across the open ocean at barrierY units (4800 m) -
+  // everything in the ocean stays above it (depth bands are capped keepAbove units over it). You can reach it, but it
+  // throws you back (bounce) until you have beaten `unlockBy` (the Star Serpent). Then you pass through into the White:
+  // a bright white sea down to floorY with the WHOLE food chain again (sardine .. giant squid) as neon clones, sized for
+  // a full-grown whale (lengthMult; speeds x speedMult, energy x energyMult, attacks x damageMult, boss hp x hpMult).
+  // No air and no pressure down there, and you can evolve anywhere. A white-out fog hides what is further than
+  // `sight` x size (clear within fogFrom of that). halo: neon glow around each neon creature. Rise back up through the
+  // Veil wherever open ocean lies above it.
+  neon: { barrierY: 12000, floorY: 19500, realmPad: 380, keepAbove: 160, unlockBy: 'starserpent',
+          bounce: 150, touchCooldown: 2.5, passDepth: 260,
+          lengthMult: 3.2, massMult: 1, epMult: 3, energyMult: 5, speedMult: 0.6, damageMult: 2, hpMult: 2,
+          prefixes: ['Glitch', 'Volt', 'Laser', 'Synth', 'Chrome', 'Pulse', 'Holo', 'Arc', 'Neon', 'Static', 'Wire', 'Prism'],
+          palette: ['#ff2bd6', '#00e5ff', '#39ff14', '#b026ff', '#ff9f1c', '#ff3864', '#00ffa3', '#ffe600', '#7b5cff', '#ff5ef0', '#14f1ff', '#ff1f6b'],
+          sight: 900, fogFrom: 0.35, fogAlpha: 0.94, halo: 0.42, grid: 260, rock: '#d7dcea',
+          types: { white: { weight: [1, 1], width: [5000, 10000], depth: [19500, 19900] } } },
 
   orca: {
     podSize: 3, depthMin: 30, depthMax: 1925, // orcas dive to ~770 m

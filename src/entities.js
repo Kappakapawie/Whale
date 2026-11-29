@@ -93,7 +93,7 @@ class Whale {
   // Tier = position in the food chain. Gap = how many tiers above the top of your diet a species is.
   tierGap(sp) {
     let top = 0;
-    CONFIG.species.forEach((s, i) => { if (this.diet.has(s.id)) top = i; });
+    CONFIG.species.forEach((s, i) => { if (this.diet.has(s.id) && this.inRealm(s)) top = i; });
     return CONFIG.species.indexOf(sp) - top;
   }
   // Anything can be attacked; tiers above your diet are fights that cost health (see struggleFor).
@@ -113,17 +113,19 @@ class Whale {
     const ns = 1 + (G.maxSize - 1) * Math.sqrt(Math.min(1, this.mass / G.massForMax));
     if (ns !== this.size) { this.size = ns; this.recomputeStats(); this.updatePoly(); }
   }
-  topSpecies() { let top = CONFIG.species[0]; for (const s of CONFIG.species) if (this.diet.has(s.id)) top = s; return top; }
+  // the realm: the ocean chain, or the neon chain beyond the Veil (this.cosmic = you are in the White, neon.js)
+  inRealm(s) { return !!s.neon === !!this.cosmic; }
+  topSpecies() { let top = null; for (const s of CONFIG.species) if (this.diet.has(s.id) && this.inRealm(s)) top = s; return top || CONFIG.species.find(s => this.inRealm(s)); }
   // The next species in the CURRENT realm (the ocean chain ends at the giant squid; the cosmic chain starts after
   // the ascension, see Game.enterCosmic).
   nextSpecies() {
     const n = CONFIG.species[CONFIG.species.indexOf(this.topSpecies()) + 1];
-    return n && !!n.cosmic === !!this.cosmic ? n : null;
+    return n && this.inRealm(n) ? n : null;
   }
   // How many of your top species this diet step needs: quick at first (diet.steps), then diet.unlockAfter.
   unlockNeed() {
-    const D = CONFIG.diet, chain = CONFIG.species.filter(s => !!s.cosmic === !!this.cosmic);
-    const first = this.cosmic ? 0 : D.start.length - 1, step = chain.indexOf(this.topSpecies()) - first;
+    const D = CONFIG.diet, chain = CONFIG.species.filter(s => this.inRealm(s));
+    const first = D.start.length - 1, step = chain.indexOf(this.topSpecies()) - first;
     return step >= 0 && step < D.steps.length ? D.steps[step] : D.unlockAfter;
   }
   isSquid(sp) { return sp.shape === 'squid' || sp.shape === 'giantSquid'; }

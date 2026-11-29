@@ -29,7 +29,7 @@ down makes you weak again.
 **After the boss - the abyss glimmer chain.** (The cosmic realm and the trench ascension were REMOVED at the user's
 request - don't bring them back.) Beating the Giant Squid (a popup + message, the game goes on - no win screen) opens a second food chain of glowing creatures in the
 bottomless abyss (3000-7200 m): Star Minnow -> Comet Eel -> Nebula Ray -> Moon Jelly -> Void Squid -> Starfin -> the
-Star Serpent boss - only the Star Serpent ends the chain with the win screen. Before that they already swim down there as glowing mysteries you can't eat yet. Only some of
+Star Serpent boss - beating the Star Serpent opens the Veil at the bottom (see "The Veil and the White"); the neon chain's giant squid is the win. Before that they already swim down there as glowing mysteries you can't eat yet. Only some of
 them glow (`CONFIG.glimmerGlow`: `share` 35%, Star Minnows 15%, at `alpha` 0.75) so the abyss isn't cluttered.
 (Leftovers: `game.cosmic` is always false; the remaining `cosmic` guards, `CONFIG.cosmic`, the `World` cosmic option
 and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
@@ -111,6 +111,23 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   forgotten - coming back rolls new ones. Code that probes far away (e.g. the kraken spawn) must use
   `World.isGenerated` so it doesn't decide segments early. Between segments the seabed slopes inside the deeper one (flat tops stay flat).
   The start (x = 0) is always a small shelf with open sea right next to it on both sides.
+- **The Veil and the White** (`src/neon.js`, `CONFIG.neon`, `updateVeil`/`enterNeon`/`leaveNeon`/`drawVeil`/`drawNeonBack`/
+  `drawWhiteout`/`drawNeonHalos`; World `opts.neon`). A glowing barrier lies across the open ocean at `barrierY` (4800 m - in
+  practice under the bottomless open ocean; elsewhere it is inside the rock). All ocean life stays above it (depth bands
+  capped `keepAbove` over it at load, and held there every frame). It is drawn after the darkness so you see it from far
+  above: a glitching magenta/cyan/white membrane with light threads rising off it and a WHITE field below. SEALED it throws
+  you back (`bounce`, a hexagon ripple, a hint) until you beat the Star Serpent (`unlockBy` - that no longer ends the game:
+  `veilUnlocked`). OPEN you swim through into **the White**: its own World (flat white floor at `floorY`, no decor), a white
+  sea with a faint cyber grid, blinking neon data motes and glitch bars, and a WHITE-OUT fog instead of darkness (clear
+  within `fogFrom` x `sight` x size, milky beyond; sonar still finds things in it - echoes and holograms are drawn with
+  `multiply` there, `echoBlend`). It holds the WHOLE FOOD CHAIN AGAIN (sardine .. giant squid) as neon clones ('neo_<id>',
+  names like Glitch Sardine / Volt Mackerel, colours from `palette`, a neon halo each), sized for a full-grown whale
+  (`lengthMult` 3.2 = the calf-to-adult body growth, so fights feel like the first time; speeds x `speedMult`, energy x
+  `energyMult`, attacks x `damageMult`, boss hp x `hpMult`). You start over at the bottom of that chain (Whale.inRealm: the
+  diet, top species, tier gaps, quests and the food chain panel are per realm). No air, no pressure, Evolve works anywhere,
+  its zone is "the White" (`zones.cosmic` - the old key). Beating the neon Giant Squid is the win. Rise back up through the
+  Veil wherever open ocean lies above it ("Solid rock lies above the Veil here" otherwise). The old `game.cosmic` guards now
+  mean "beyond the Veil" (`Game.cosmic` is a getter for `game.neon`). Testing: pause menu "Go to the Veil (open)" (`veilTest`).
 - **Mythical creatures** (`CONFIG.fauna` entries with `mythic: true`: sea serpent, leviathan, ghost jelly, lantern
   dragon, bone eel; shapes in fauna.js) are rare: only below ~2400 m, at most `CONFIG.mythicMax` (1) near you at once,
   low `spawnChance` per check. Not food, they
@@ -575,6 +592,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
 | `src/warships.js` | Warships (after you attack a balloon): depth mines and surface cannons |
+| `src/neon.js` | The Veil (barrier at the bottom) and the White beyond it: the neon food chain clones, realm switch, drawing |
 | `assets/` | The user's art (.psd sources + exported .png): Echo Hunter calm/angry eyes |
 | `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
 | `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |

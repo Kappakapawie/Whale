@@ -37,7 +37,7 @@ class Game {
     this.time = 0; this.flash = 0; this.popTimer = 0;
     this.message = null; this.giantDefeated = false; this.humansAnnounced = false;
     this.finalsBeaten = new Set(); this.wonSpecies = null;
-    this.cosmic = false; // (the cosmic realm was removed - always false; the old cosmic guards are inert)
+    this.neon = false; this.oceanWorld = null; this.veilForced = false; // the White beyond the Veil (neon.js); `cosmic` (a getter) = you are there
     this.dayT = CONFIG.dayNight.start; this.updateDay(0);
     this.noMealT = 0; this.lastMealSpawn = null; this.fight = null; this.grab = null; this.shake = 0;
     this.algae = []; this.drift = []; this.reefFish = null; this.reefSeen = false; // life.js
@@ -110,14 +110,16 @@ class Game {
     if (w.adapt[z.id] >= 1) {
       w.apex.add(z.id); w.points += Z.apexPoints; w.zonePenalty = 0; w.recomputeStats();
       const prey = { shallows: 'The orcas still hunt you - they always will.', deep: 'The Frilled Hunters fear you now.',
-                     abyss: 'The Abyssal Sharks fear you now, and the Kraken lets you be.', cosmos: 'The stars are yours.' }[z.id] || '';
+                     abyss: 'The Abyssal Sharks fear you now, and the Kraken lets you be.', white: 'The neon sea is yours.' }[z.id] || '';
       this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point. ${prey}`, 7, '#ffd166');
       this.sfx.chomp();
     }
   }
 
   // The food chain (all ocean species now: the cosmic realm was removed).
-  realmSpecies() { return CONFIG.species.filter(sp => !!sp.cosmic === this.cosmic); }
+  realmSpecies() { return CONFIG.species.filter(sp => !!sp.neon === this.neon); }
+  // The old cosmic-realm guards now mean "beyond the Veil": no ocean life, ships, air or pressure there (neon.js).
+  get cosmic() { return !!this.neon; }
 
   // You can only evolve at the surface (anywhere in the cosmic realm, which has none).
   canEvolve() { const w = this.whale; return w.alive && (this.cosmic || w.y < w.stats.breathDepth * 2.2); }
@@ -154,7 +156,7 @@ class Game {
     for (const sp of this.realmSpecies()) {
       if (sp.final && this.finalsBeaten.has(sp.id)) continue;
       if (!this.bandNearYou(sp.depthMin, sp.depthMax)) continue; // its water is far above / below you
-      const count = sp.count * (sp.cosmic ? CONFIG.cosmic.countMult : 1);
+      const count = sp.count;
       if (sp.group) {
         const groups = this.groups.filter(g => g.sp === sp);
         for (let i = groups.length; i < count; i++) this.spawnGroup(sp, minD);
@@ -284,7 +286,7 @@ class Game {
   // has been within huntRange for `graceTime` seconds, spawn one (a random unlocked species - not
   // necessarily the best one) just out of sight but within reach of the sonar.
   updateMealDirector(dt) {
-    const D = this.cosmic ? { ...CONFIG.mealDirector, ...CONFIG.cosmic.mealDirector } : CONFIG.mealDirector, w = this.whale;
+    const D = CONFIG.mealDirector, w = this.whale;
     if (!w.alive) return;
     const range = D.huntRange * w.size;
     this.updateTopSupply(dt, D, range);
@@ -303,7 +305,7 @@ class Game {
     options = options.map(sp => ({ sp, k: Math.random() * Math.pow(1 + Math.max(0, 4 - (topI - CONFIG.species.indexOf(sp))), 2) }))
                      .sort((a, b) => b.k - a.k).map(o => o.sp);
     const halfView = this.cw / (2 * this.cam.z);
-    const minD = this.cosmic ? D.spawnMinDist * w.size : halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
+    const minD = halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
     for (const sp of options) {
       const ok = sp.group ? this.spawnGroup(sp, minD, maxD) : (() => {
         const p = this.spawnPoint(sp, minD, maxD, true);
@@ -326,7 +328,7 @@ class Game {
     if (this.noTopT < D.topGrace) return;
     this.noTopT = D.topGrace - D.retryTime;
     const halfView = this.cw / (2 * this.cam.z);
-    const minD = this.cosmic ? D.spawnMinDist * w.size : halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
+    const minD = halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
     const ok = top.group ? this.spawnGroup(top, minD, maxD) : (() => { const q = this.spawnPoint(top, minD, maxD, true); if (q) this.prey.push(new Prey(top, q.x, q.y)); return !!q; })();
     if (ok) this.noTopT = 0;
   }
@@ -735,6 +737,7 @@ class Game {
       else if (r.action === 'mute') this.sfx.toggleMute();
       else if (r.action === 'continue') this.state = 'playing';
       else if (r.action === 'unstuck') this.unstuck();
+      else if (r.action === 'veil') veilTest(this);
       else if (r.stage) this.loadStage(r.stage);
       return;
     }
@@ -918,13 +921,14 @@ class Game {
     if (sp.final) {
       this.finalsBeaten.add(sp.id); if (sp.id === 'giant') this.giantDefeated = true;
       // a boss never comes back, so it can't be eaten 10 times: beating it opens the next species at once
-      const nx = CONFIG.species[CONFIG.species.indexOf(sp) + 1];
+      const nx0 = CONFIG.species[CONFIG.species.indexOf(sp) + 1], nx = nx0 && !!nx0.neon === !!sp.neon ? nx0 : null; // (the chains don't run into each other)
       if (nx && !w.diet.has(nx.id)) { w.diet.add(nx.id); w.points += CONFIG.points.perDietStep;
         this.say(`You beat the ${sp.name}! Something glimmers in the abyss below: you can now hunt the ${nx.name}. +${CONFIG.points.perDietStep} upgrade point`, 7, '#ffd166');
         this.popup(w.x, w.y - 120 * w.bodyScale(), `${sp.name.toUpperCase()} DEFEATED`, '#ffd166');
       }
       this.saveBest();
-      if (!nx) { this.wonSpecies = sp; this.state = 'won'; } // only the very last boss (the Star Serpent) ends the chain
+      if (!nx && sp.id === CONFIG.neon.unlockBy) veilUnlocked(this); // the Star Serpent opens the Veil (neon.js)
+      else if (!nx) { this.wonSpecies = sp; this.state = 'won'; } // only the neon chain's last boss ends the game
     }
   }
 
@@ -1145,6 +1149,7 @@ class Game {
     updateEnemyPings(this, dt);
     updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
     updateWarships(this, dt);
+    updateVeil(this, dt); // the barrier at the bottom and the White beyond it (neon.js)
     updateDeepCall(this, dt); // at your dive limit: a call and clicks from far below // warships after you once you attacked a balloon
     updateKelp(this, dt); // kelp strands that swallow sonar
     this.updateDay(dt);

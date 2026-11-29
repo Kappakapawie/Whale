@@ -10,11 +10,14 @@ class World {
     this.seed = seed;
     this.progressFn = progressFn;
     this.cosmic = !!opts.cosmic;
-    this.types = this.cosmic ? CONFIG.cosmic.types : CONFIG.segments.types;
+    this.neon = !!opts.neon; // the White beyond the Veil (neon.js): flat white floor, no decor or cables
+    this.types = this.cosmic ? CONFIG.cosmic.types : this.neon ? CONFIG.neon.types : CONFIG.segments.types;
     const S = CONFIG.segments;
     this.segRng = { L: mulberry32((seed ^ 0x51ED27) >>> 0), R: mulberry32((seed ^ 0xA11CE5) >>> 0) };
     this.segCount = { L: 0, R: 0 };
+    const ox = opts.x || 0;
     this.segs = this.cosmic ? [{ type: 'void', x0: -3000, x1: 3000, depth: 6600 }]
+      : this.neon ? [{ type: 'white', x0: ox - 3000, x1: ox + 3000, depth: CONFIG.neon.floorY }]
       : [{ type: S.start.type, x0: -S.start.halfWidth, x1: S.start.halfWidth, depth: CONFIG.world.shelfDepth }];
     this.D = CONFIG.world.depth;
     this.step = 50;
@@ -49,7 +52,7 @@ class World {
   extend(side) {
     const S = CONFIG.segments, rng = this.segRng[side], n = this.segCount[side]++;
     const roll = this.rollType(rng);
-    const type = this.cosmic ? roll : n === 0 ? S.start.neighbour : roll; // open water is always right next to the start
+    const type = this.cosmic || this.neon ? roll : n === 0 ? S.start.neighbour : roll; // open water is always right next to the start
     const T = this.types[type], w = lerp(T.width[0], T.width[1], rng()), depth = lerp(T.depth[0], T.depth[1], rng());
     if (side === 'R') { const e = this.segs[this.segs.length - 1]; this.segs.push({ type, x0: e.x1, x1: e.x1 + w, depth }); }
     else { const e = this.segs[0]; this.segs.unshift({ type, x0: e.x0 - w, x1: e.x0, depth }); }
@@ -75,7 +78,7 @@ class World {
     if (seg.type === 'beach') return seg.depth + 15 * Math.sin(x / 240 + p[1]); // flat sandy plateau
     const m = clamp((seg.depth - c.shelfDepth) / (c.abyssDepth - c.shelfDepth), 0, 1);
     let d = seg.depth;
-    if (seg.type !== 'shelf' && seg.type !== 'trench' && seg.type !== 'pelagic') { // (trench = deepest point; open ocean stays flat)
+    if (seg.type !== 'shelf' && seg.type !== 'trench' && seg.type !== 'pelagic' && seg.type !== 'white') { // (trench = deepest point; open ocean stays flat)
       const ridge = Math.max(0, this.noise1(x, 1100, 2) - 0.65) / 0.35; // occasional undersea ridges
       d -= m * c.ridgeHeight * ridge * ridge * (3 - 2 * ridge);
     }
@@ -96,7 +99,7 @@ class World {
   // 0 = shallow shelf, 1 = abyss (deep sea segments). Used for pillars.
   abyssness(x) {
     const s = this.segAt(x), c = CONFIG.world;
-    return s.type === 'deep' || s.type === 'trench' || s.type === 'void' ? 1 : s.type === 'beach' ? 0 : clamp((s.depth - c.shelfDepth) / (c.abyssDepth - c.shelfDepth), 0, 1);
+    return s.type === 'deep' || s.type === 'trench' || s.type === 'void' || s.type === 'white' ? 1 : s.type === 'beach' ? 0 : clamp((s.depth - c.shelfDepth) / (c.abyssDepth - c.shelfDepth), 0, 1);
   }
 
   floorRaw(x) {
@@ -193,14 +196,14 @@ class World {
     }
     // Seafloor cable lying along the seabed across the whole chunk (consistent: built from the seeded rng).
     const cables = [];
-    if (!this.cosmic && rng() < CONFIG.cables.chancePerChunk && Math.abs(x0) > 800) {
+    if (!this.cosmic && !this.neon && rng() < CONFIG.cables.chancePerChunk && Math.abs(x0) > 800) {
       const line = [];
       for (let x = x0; x <= x0 + cw; x += this.step) line.push([x, this.floorRaw(x) - CONFIG.cables.lift]);
       const poly = [...line.map(p => [p[0], p[1] - 3]), ...line.slice().reverse().map(p => [p[0], p[1] + 3])];
       const solid = makeSolid('cable', poly);
       cables.push({ line, solid, x0: solid.x0, x1: solid.x1, y0: solid.y0, y1: solid.y1 });
     }
-    const decor = this.cosmic ? [] : buildDecor(this, x0, cw, rng);
+    const decor = this.cosmic || this.neon ? [] : buildDecor(this, x0, cw, rng);
     return { floor, rocks, cables, decor };
   }
 

@@ -133,7 +133,7 @@ function drawGame(game) {
   // --- Sky and water (or, after the ascension, outer space)
   const wy = game.cosmic ? y0 : Math.max(0, y0);
   if (game.cosmic) {
-    ctx.setTransform(1, 0, 0, 1, 0, 0); drawCosmos(ctx, game, W, H, t); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
+    drawNeonBack(ctx, game, x0, y0, x1, y1, px, t); // the White beyond the Veil (neon.js)
   } else {
   if (y0 < 0) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); drawSky(ctx, game, W, H); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
@@ -162,12 +162,13 @@ function drawGame(game) {
   }
 
   // --- Terrain (cosmic rock in space)
-  ctx.fillStyle = game.cosmic ? game.grad.cosmicRock : game.grad.terrain;
+  ctx.fillStyle = game.neon ? CONFIG.neon.rock : game.grad.terrain;
   for (const s of game.world.solids) {
     if (!inView(s)) continue;
     tracePoly(ctx, s.poly); ctx.fill();
   }
 
+  if (game.neon) drawNeonHalos(ctx, game, inView, px); // neon edges on the white floor + a glow around every neon creature
   // --- Creatures, humans
   for (const p of game.prey) {
     if (p.tentacles) drawTrailTentacles(ctx, p, t); // (they reach far beyond the body)
@@ -241,7 +242,7 @@ function drawGame(game) {
   }
 
   // ================= DARKNESS =================
-  if (game.cosmic) { ctx.fillStyle = `rgba(2,0,12,${CONFIG.cosmic.darkness})`; ctx.fillRect(x0, y0, VW, VH); }
+  if (game.neon) drawWhiteout(ctx, game, x0, y0, VW, VH); // beyond the Veil the 'darkness' is a white-out fog
   else {
     if (Math.abs(DAYLIGHT.k - game.grad.darkK) > 0.01) { game.grad.dark = buildDark(ctx); game.grad.darkK = DAYLIGHT.k; }
     const lights = collectLights(game, x0, x1, y0, y1);
@@ -312,6 +313,7 @@ function drawGame(game) {
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
   drawDeepCall(ctx, game, px); // the call from below: pale arcs rising past you
   drawWarLights(ctx, game, px); // depth-mine lights and explosions
+  drawVeil(ctx, game, x0, x1, y0, y1, px, t); // the barrier at the bottom (neon.js)
   drawRadGlow(ctx, game, px); // radioactive whale: neon green aura, wider per fish eaten
   drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
@@ -696,7 +698,7 @@ function shapeRibs(name) {
 function drawModels(ctx, game, px) {
   const t = game.time, S = CONFIG.sonar, drawn = new Set();
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = echoBlend(game);
   // Echo-locked creatures: a live model that follows the creature (drawn first, so it wins over snapshots).
   const lockModels = [];
   for (const [o, L] of game.locks) {
@@ -808,7 +810,7 @@ function drawPath(ctx, pts, col, a, px) {
 function drawSonar(ctx, game, px) {
   const S = CONFIG.sonar, t = game.time;
   ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalCompositeOperation = echoBlend(game);
   ctx.lineCap = 'round';
 
   for (const p of game.sonar.pings) {
@@ -990,8 +992,9 @@ function drawHUD(ctx, game) {
 
     ctx.textAlign = 'right';
     hudFont(ctx, 36, true, true); ctx.fillStyle = w.overDepth && blinkOn ? HUD.warn : HUD.ink;
-    const dTxt = game.cosmic ? '∞' : `${Math.round(depthM)}`; ctx.fillText(dTxt, W - 72, 40);
-    ctx.textAlign = 'left'; hudFont(ctx, 15, true); ctx.fillStyle = HUD.label; if (!game.cosmic) ctx.fillText('m', W - 68, 46);
+    if (game.neon) { ctx.save(); ctx.fillStyle = HUD.panel; ctx.fillRect(W - 230, 8, 222, 72); ctx.restore(); } // readable on the White
+    const dTxt = `${Math.round(depthM)}`; ctx.fillText(dTxt, W - 72, 40);
+    ctx.textAlign = 'left'; hudFont(ctx, 15, true); ctx.fillStyle = HUD.label; ctx.fillText('m', W - 68, 46);
     ctx.textAlign = 'right';
     if ('letterSpacing' in ctx) ctx.letterSpacing = '1.5px';
     hudFont(ctx, 11, true); ctx.fillStyle = w.overDepth ? HUD.warn : HUD.label;
@@ -1161,6 +1164,7 @@ function drawLearnedIndicators(ctx, game) {
 function drawHunting(ctx, game) {
   const w = game.whale, top = w.topSpecies(), next = w.nextSpecies(), H = game.ch, x = 28;
   const n = Math.min(w.eatenBy[top.id] || 0, w.unlockNeed());
+  if (game.neon) { ctx.fillStyle = HUD.panel; ctx.fillRect(x - 12, H - 76, 380, 64); } // readable on the White
   hudLabel(ctx, 'HUNTING', x, H - 58);
   hudFont(ctx, 18, false, true); ctx.fillStyle = HUD.green; ctx.fillText(top.name, x, H - 36);
   const tw = ctx.measureText(top.name).width;
@@ -1170,7 +1174,7 @@ function drawHunting(ctx, game) {
 }
 
 function drawFoodChain(ctx, game) {
-  const w = game.whale, list = CONFIG.species, rowH = 17;
+  const w = game.whale, list = game.realmSpecies(), rowH = 17;
   const x = 28, y = game.ch - 30 - (list.length + 1) * rowH;
   ctx.fillStyle = HUD.panel;
   ctx.fillRect(x - 10, y - 30, 312, (list.length + 1) * rowH + 40);
@@ -1370,7 +1374,9 @@ function drawSoundMenu(ctx, game) {
   if (tools) {
     const ty = py + 116 + rows.length * rowH;
     ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#c9b37a'; ctx.fillText('TESTING', px + 20, ty + 4);
-    button(px + 20, ty + 16, pw - 40, 30, 'Unstuck: move to open water', { action: 'unstuck' });
+    const hw = (pw - 48) / 2;
+    button(px + 20, ty + 16, hw, 30, 'Unstuck', { action: 'unstuck' });
+    button(px + 28 + hw, ty + 16, hw, 30, 'Go to the Veil (open)', { action: 'veil' });
     ctx.font = '12px system-ui'; ctx.fillStyle = '#8fa6b8'; ctx.fillText('Start from save:', px + 20, ty + 60);
     const n = CONFIG.debug.stages.length, gap = 8, sw = (pw - 40 - gap * (n - 1)) / n;
     CONFIG.debug.stages.forEach((f, i) => button(px + 20 + i * (sw + gap), ty + 70, sw, 36, `${i + 1}`,

@@ -22,7 +22,7 @@ class Quests {
     return s < Q.midSize ? Q.active.early : s < Q.lateSize ? Q.active.mid : Q.active.late;
   }
 
-  tierOf(sp) { return CONFIG.species.indexOf(sp) + 1; } // 1-based, as shown in the food chain panel
+  tierOf(sp) { return this.game.realmSpecies().indexOf(sp) + 1; } // 1-based, as shown in the food chain panel
 
   pickReward() {
     const Q = CONFIG.quests, w = this.game.whale;
@@ -55,7 +55,7 @@ class Quests {
       const n = gap > 0 ? 1 : Math.max(1, Q.eatBase - Math.floor(this.tierOf(sp) / 3));
       options.push({ type: 'eatSpecies', sp, need: n, text: `Eat ${n} ${sp.name}${n > 1 ? '' : ''}${gap > 0 ? ' (a fight!)' : ''}` });
     }
-    let top = 0; CONFIG.species.forEach((s, i) => { if (w.diet.has(s.id)) top = i; });
+    let top = 0; g.realmSpecies().forEach((s, i) => { if (w.diet.has(s.id)) top = i; });
     const tier = Math.max(1, top); // the tier just below the top of your diet: e.g. "eat 2 tier-3 animals"
     if (!used.has('eatTier:' + tier)) options.push({ type: 'eatTier', tier, need: randInt(Q.tierNeed[0], Q.tierNeed[1]), text: '' });
     for (const sp of species) {
