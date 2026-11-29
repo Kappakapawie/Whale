@@ -299,11 +299,13 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Memory, Echo Perfection), Pressure Tolerance (Surface Agility, Breach Strike) - and Echo Lock, its own main skill, open from the
-  start (it still only works on fully learned creatures). A nested skill can never have more
+  (Echo Lock, Echo Perfection, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). Echo Lock only
+  needs Echo Focus (no "maxed first" lock); it still only works on fully learned creatures. A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
-  uses it now.) The Evolve screen (surface only) offers THREE random
+  uses it now.) The Evolve screen opens anywhere (U / Tab) so you can READ the skills -
+  hover any skill in the tree for a tooltip (`drawSkillTip`: what it does, level, parent, what it opens) - but you can
+  only BUY at the surface (`Game.canEvolve`; underwater the header says READ ONLY). It offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
@@ -469,8 +471,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 
 - WASD/arrows swim, Shift sprint (burns more air + energy).
 - Left click / Space: narrow long-range sonar beam toward the mouse. Right click / E: short 360° burst.
-- U / Tab: evolve menu (spend upgrade points on stats) - **only at the surface** (`Game.canEvolve`): an EVOLVE button
-  shows bottom right while you are up for air and disappears when you dive (anywhere in the cosmic realm). Quests are shown top right. F: full food chain panel.
+- U / Tab: evolve menu - opens anywhere to read (hover skills for tooltips); spending points works **only at the
+  surface** (`Game.canEvolve`): an EVOLVE button shows bottom right while you are up for air (anywhere in the cosmic realm). Quests are shown top right. F: full food chain panel.
 - **HUD style "Sonar Instrument"** (`HUD` palette + helpers in render.js, Space Mono / Space Grotesk from Google Fonts in
   `index.html`): thin cyan stat lines without numbers (AIR, HP, FOOD, SIZE) top left; big depth readout + dive limit
   top right with all active quests under it; a depth thread down the right edge (glowing marker = you, warm tick =

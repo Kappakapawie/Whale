@@ -1040,7 +1040,7 @@ function drawHUD(ctx, game) {
     }
     if (w.points > 0) {
       ctx.textAlign = 'right';
-      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'}${game.canEvolve() ? '' : ' · SURFACE TO EVOLVE'}`;
+      const txt = `${w.points} UPGRADE POINT${w.points === 1 ? '' : 'S'}${game.canEvolve() ? '' : ' · U TO READ · SURFACE TO EVOLVE'}`;
       hudLabel(ctx, txt, W - 54, H - 30, canAffordAny(w) && blinkOn ? HUD.cyan : HUD.text);
       ctx.textAlign = 'left';
     }
@@ -1270,15 +1270,17 @@ function drawUpgradeMenu(ctx, game) {
   ctx.fillStyle = 'rgba(0,6,16,0.8)'; ctx.fillRect(0, 0, W, H);
   ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   ctx.fillStyle = '#bfefff'; ctx.font = 'bold 28px system-ui'; ctx.fillText('EVOLVE', W / 2, 46);
-  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 ? '#ffd166' : '#8fa6b8';
-  ctx.fillText(w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - choose one of three  ·  1 / 2 / 3 or click  ·  U / Esc to close`
+  const atSurface = game.canEvolve();
+  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 && atSurface ? '#ffd166' : '#8fa6b8';
+  ctx.fillText(!atSurface ? `${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  READ ONLY - surface to evolve  ·  hover a skill to read it  ·  U / Esc to close`
+             : w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - choose one of three  ·  1 / 2 / 3 or click  ·  hover a skill to read it  ·  U / Esc to close`
                             : 'No upgrade points - grow your diet and finish quests to earn them  ·  U / Esc to close', W / 2, 74);
   game.menuRects = [];
   const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);
   const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
   if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Nothing left to evolve right now.', W / 2, y0 + 60); }
   choices.forEach((u, i) => {
-    const x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points > 0;
+    const x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.points > 0 && atSurface;
     const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
     ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
     ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
@@ -1294,18 +1296,25 @@ function drawUpgradeMenu(ctx, game) {
     for (let k = 0; k < u.max; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
     for (let k = 0; k < bonus; k++) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(x + 16 + (u.max + k) * 16 + 4, y0 + ch - 34, 12, 12); }
     if (u.requiresFull) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed`, x + 16, y0 + ch - 50); }
-    if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`unlocks levels of ${kids.map(k => k.name).join(', ')}`, x + 16, y0 + ch - 50); }
+    if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4';
+      let txt = `unlocks levels of ${kids.map(k => k.name).join(', ')}`; // trimmed to the card
+      while (txt.length > 4 && ctx.measureText(txt).width > cw - 32) txt = txt.slice(0, -2).trimEnd() + '…';
+      if (txt.endsWith('……')) txt = txt.replace(/…+$/, '…');
+      ctx.fillText(txt, x + 16, y0 + ch - 50); }
     ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillText(can ? '1 pt' : '—', x + cw - 16, y0 + ch - 28);
     game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
   // the skill tree (overview, not clickable)
   const mains = U.filter(u => !u.requires), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
+  let hoverU = null;
   const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34;
   ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than its main skill', tx0, ty0 - 14);
   mains.forEach((m, i) => {
     const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
     ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
     const row = (u, yy, indent, bold) => {
+      const hov = mx > x + 4 && mx < x + tw - 4 && my > yy - 8 && my < yy + 9;
+      if (hov) { hoverU = u; ctx.fillStyle = 'rgba(127,227,240,0.12)'; ctx.fillRect(x + 6, yy - 8, tw - 12, 17); }
       ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = bold ? '#e8f4ff' : '#a9c8dc';
       ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
       const lv = w.totalLevel(u.id);
@@ -1314,7 +1323,28 @@ function drawUpgradeMenu(ctx, game) {
     row(m, y + 14, 0, true);
     kids.forEach((k, j) => row(k, y + 32 + j * 17, 10, false));
   });
+  if (hoverU) drawSkillTip(ctx, game, hoverU, mx, my);
   ctx.textAlign = 'left';
+}
+
+// Tooltip for a skill in the tree: what it does, your level, what it needs and what it opens up.
+function drawSkillTip(ctx, game, u, mx, my) {
+  const w = game.whale, U = CONFIG.upgrades, W = game.cw, H = game.ch;
+  const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
+  const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
+  const lines = [[u.name, 'bold 14px system-ui', '#e8f4ff'], [u.desc + (u.max > 1 ? ' (per level)' : ''), '13px system-ui', '#cfe3f0'],
+    [`Level ${lv}/${u.max}${bonus ? ` + ${bonus} bonus from quests` : ''}`, '12px system-ui', '#ffd166']];
+  if (parent) lines.push([`Under ${parent.name}: can't have more levels than it (${w.totalLevel(parent.id)} now)`, '12px system-ui', '#9ed9e3']);
+  if (u.requiresFull) lines.push([`Needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed first`, '12px system-ui', '#9ed9e3']);
+  if (kids.length) lines.push([`Opens up: ${kids.map(k => k.name).join(', ')}`, '12px system-ui', '#9ed9e3']);
+  if (!game.canEvolve()) lines.push(['Surface to buy it', '12px system-ui', '#8fa6b8']);
+  ctx.textAlign = 'left';
+  let tw = 0; for (const [t, f] of lines) { ctx.font = f; tw = Math.max(tw, ctx.measureText(t).width); }
+  const bw = Math.min(W - 20, tw + 24), bh = lines.length * 19 + 14;
+  const bx = clamp(mx + 16, 10, W - bw - 10), by = clamp(my + 16, 10, H - bh - 10);
+  ctx.fillStyle = 'rgba(6,20,34,0.97)'; roundRect(ctx, bx, by, bw, bh, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(127,227,240,0.6)'; ctx.lineWidth = 1; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 8); ctx.stroke();
+  lines.forEach(([t, f, c], i) => { ctx.font = f; ctx.fillStyle = c; ctx.fillText(t, bx + 12, by + 17 + i * 19); });
 }
 
 // Pause screen with the sound menu: a slider per channel (drag or click), a mute toggle and Continue.

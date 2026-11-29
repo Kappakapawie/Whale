@@ -176,10 +176,8 @@ class Game {
 
   // You can only evolve at the surface (anywhere in the cosmic realm, which has none).
   canEvolve() { const w = this.whale; return w.alive && (this.cosmic || w.y < w.stats.breathDepth * 2.2); }
-  openEvolve() {
-    if (this.canEvolve()) { this.state = 'upgrades'; return; }
-    this.say('Surface to evolve - the EVOLVE button appears when you are up for air.', 3, '#bfe3ff');
-  }
+  // The menu opens anywhere (to read the skills); buying only works at the surface.
+  openEvolve() { this.state = 'upgrades'; }
   // Orcas grow bolder over the game: 0 at the start .. 1 late (CONFIG.orca.aggression).
   orcaAggression() { const G = CONFIG.orca.aggression; return clamp(this.progress() * G.progressShare + Math.min(1, this.time / G.timeRamp) * (1 - G.progressShare), 0, 1); }
 
@@ -682,7 +680,7 @@ class Game {
       if (e.code === 'KeyM') this.sfx.toggleMute();
       if (this.state === 'upgrades' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { // pick one of the three choices
         const r = this.menuRects[+e.code.slice(5) - 1];
-        if (r && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
+        if (r && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
       }
       if (e.code === 'KeyF') this.showChain = !this.showChain; // full food chain panel
       if (e.code === 'Enter' && this.state === 'title') this.state = 'playing';
@@ -755,7 +753,7 @@ class Game {
     for (const r of this.menuRects) {
       if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
       if (r.close) { this.state = 'playing'; return; }
-      if (this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; } // new choices after each pick
+      if (r.upgrade && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; } // new choices after each pick (surface only)
       return;
     }
   }
