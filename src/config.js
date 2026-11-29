@@ -112,6 +112,7 @@ const CONFIG = {
     sprintMinEnergy: 1 / 3,
     lockTime: 3,            // seconds a lock lasts; Echo Memory adds to it
     breachPower: 0,         // Breach Strike level (upgrade): leap boost out of the water + damage to ships you hit
+    airGravity: 900,        // gravity in the air (breaching)
     surfaceSpeedMult: 0.3,  // near the surface (breathing) you are slow: getting air is a risk // can only sprint while energy is above this fraction of max (so ~9 s of sprint per full bar)
     damageTaken: 1,
     bite: 10,               // damage per bite against prey with hp (giant squid)
@@ -622,7 +623,11 @@ const CONFIG = {
   // cooldown s. While breaching, hitting a ship (your body touches its hull, speed > minImpact) deals
   // damage x level x clamp(speed / refSpeed, 0.5, 2) and slows you down; each ship can be hit once per hitCooldown.
   // A sunk ship raises your WANTED level. Without the upgrade you just bump off ships.
-  breach: { airBonus: 0.5, airBonusMax: 2, /* a breach leap breathes in +50% faster per rank, at most +200% */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
+  // Breach leap: the jump height is SET (not added): heightM metres (body scale, ~whale lengths) per rank (rank 1 ..
+  // rank 4), x your body size / growth.bodyEnd - a full-size whale at rank 4 clears ~10 m. While airborne you can steer a
+  // little (airControl units/s^2 x sqrt(size), horizontal only) and the whole game runs in slow motion (slowMo, eased
+  // in/out at slowEase per s) while the camera follows you up.
+  breach: { heightM: [4, 6, 8, 10], airControl: 150, slowMo: 0.4, slowEase: 6, airBonus: 0.5, airBonusMax: 2, /* a breach leap breathes in +50% faster per rank, at most +200% */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
             hitCooldown: 0.8, sinkTime: 6 },
 
   ship: {

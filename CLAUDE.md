@@ -620,8 +620,11 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   like a sonar hit, but no scan is counted and no noise is made.
 - Holograms keep a frozen position and pose but keep their swim cycle (they swim in place).
 - **Breach Strike** (stat `breachPower`, upgrade `breach`, `CONFIG.breach`, `Game.updateBreach`): crossing the surface
-  going up launches you high out of the water and you breathe in +`airBonus` (50%) faster PER RANK while airborne
-  (at most +`airBonusMax` 200%; `whale.breachAir`) (level 3 at full size: ~1000 units), at most once per `cooldown`. While
+  going up launches you out of the water to a SET height (`breach.heightM` 4/6/8/10 m per rank on the body scale, x your
+  body size - a full-size whale at rank 4 clears ~10 m, about one body length; the old leaps went several lengths up).
+  In the air you can steer a little (`airControl`, horizontal only), the whole game runs in SLOW MOTION (`slowMo` 0.4,
+  eased by `slowEase`, `Game.timeScale`) and the camera follows you up; and you breathe in +`airBonus` (50%) faster PER RANK while airborne
+  (at most +`airBonusMax` 200%; `whale.breachAir`) at most once per `cooldown`. While
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.

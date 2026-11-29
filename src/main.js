@@ -977,7 +977,8 @@ class Game {
     this.breachCool = Math.max(0, (this.breachCool || 0) - dt);
     if (this.cosmic || !w.alive) return;
     if (lv > 0 && prevY > 0 && w.y <= 0 && w.vy < -B.minExitSpeed && this.breachCool <= 0) {
-      w.vy -= B.boost * (1 + (lv - 1) * B.boostPerLevel) * Math.sqrt(w.size);
+      const hM = B.heightM[Math.min(B.heightM.length, Math.round(lv)) - 1], h = hM / CONFIG.bodyMetersPerUnit * w.bodyScale() / CONFIG.growth.bodyEnd;
+      w.vy = Math.min(w.vy, -Math.sqrt(2 * CONFIG.whale.airGravity * h)); // a leap of a set height (not stacked on your speed)
       this.breachCool = B.cooldown; w.breachAir = true; // breathes in harder while airborne (breach.airBonus)
       this.splash(w.x, w.size, 50);
     }
@@ -1072,8 +1073,11 @@ class Game {
   }
 
   update(dt) {
+    const w = this.whale, B = CONFIG.breach; // breach slow motion: the world slows while you are in the air after a leap
+    const slowTarget = w.breachAir && w.y < 0 && w.alive ? B.slowMo : 1;
+    this.timeScale = (this.timeScale || 1) + (slowTarget - (this.timeScale || 1)) * Math.min(1, dt * B.slowEase);
+    dt *= this.timeScale;
     this.time += dt;
-    const w = this.whale;
     const sizeBefore = w.size;
     const prevY = w.y;
     // prey whose flee speed follows yours (swordfish: always a bit quicker than you, whatever you do - ambush it)

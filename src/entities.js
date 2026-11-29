@@ -221,7 +221,8 @@ class Whale {
       const sp = Math.hypot(this.vx, this.vy), max = s.maxSpeed * mult * (1 + 0.35 * P * beat);
       if (sp > max) { const f = lerp(1, max / sp, Math.min(1, dt * 4)); this.vx *= f; this.vy *= f; }
     } else {
-      this.vy += 900 * dt; // breaching: gravity in the air
+      this.vy += CONFIG.whale.airGravity * dt; // breaching: gravity in the air
+      if (moving) this.vx += Math.sign(ix) * CONFIG.breach.airControl * Math.sqrt(this.size) * dt; // a little steering in the air
     }
 
     this.x += this.vx * dt; this.y += this.vy * dt;
