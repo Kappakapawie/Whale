@@ -1163,7 +1163,7 @@ function drawPilots(ctx, game, inView) {
   }
 }
 
-// ================================================================ Echo Perfection
+// ================================================================ Echo Hunter (upgrade id 'perfection')
 // How likely you are to win a direct fight with this creature, 0..1 (a rough estimate from the grab rules).
 function fightOdds(game, o) {
   const w = game.whale, G = CONFIG.grab, hp = w.health / w.stats.maxHealth;
@@ -1206,7 +1206,7 @@ function drawPerfection(ctx, game, m, mx, my, a, px) {
   if (!o || o.dead) return;
   const odds = fightOdds(game, o);
   const len = o.length || 100 * (o.scale || 1);
-  if (odds !== null) {
+  if (odds !== null && odds <= P.showBelow) { // only for fights that are even or worse
     const r = P.size * px, fx = mx + Math.max(len * 0.35, 30 * px), fy = my - Math.max(len * 0.3, 26 * px);
     const tier = P.faces.findIndex(v => odds >= v), k = tier < 0 ? 4 : tier; // 0 = sure win .. 4 = doom
     const cols = [[110, 255, 140], [190, 245, 110], [255, 222, 90], [255, 160, 70], [190, 120, 255]];

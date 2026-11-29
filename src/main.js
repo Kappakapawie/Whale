@@ -519,6 +519,15 @@ class Game {
   isMythic(o) { return o instanceof Fauna && !!o.def.mythic; }
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
+  // Echo Lock level 1 / 2 / 3: the first third / two thirds / all of the food chain (and other creatures only at 3)
+  canLock(o) {
+    const lv = Math.round(this.whale.stats.lockLevel || 0);
+    if (lv <= 0) return false;
+    if (lv >= 3) return true;
+    if (!(o instanceof Prey) || o.sp.hunter) return false;
+    const list = this.realmSpecies().filter(sp => !sp.hunter), i = list.indexOf(o.sp);
+    return i >= 0 && i < Math.ceil(list.length * lv / 3);
+  }
   isCreature(o) { return o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
   creatureName(o) { return o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
@@ -571,11 +580,12 @@ class Game {
       this.scanCreature(solid.owner, this.time + d / res.speed, s.echoLifeMult);
     }
     // Echo Lock (upgrade): a fully learned creature hit by the beam twice within lockWindow gets locked -
-    // its model follows it live for stats.lockTime seconds.
-    if (type === 'beam' && s.lockTime > 0) {
+    // its model follows it live for stats.lockTime seconds (Echo Memory). Echo Lock's level decides which fish can
+    // be locked at all (canLock).
+    if (type === 'beam' && s.lockLevel > 0) {
       for (const [solid, d] of res.hitSolids) {
         const o = solid.owner;
-        if (!this.isCreature(o)) continue;
+        if (!this.isCreature(o) || !this.canLock(o)) continue;
         if (this.isVeiled(o) || (w.scans[this.speciesKey(o)] || 0) < CONFIG.sonar.model.scansForFull) continue; // mythical/subs: never locked
         const prev = this.acquired.get(o), reveal = this.time + d / res.speed;
         if (prev !== undefined && this.time - prev < CONFIG.sonar.lockWindow) {

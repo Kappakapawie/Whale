@@ -60,9 +60,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   sonar `onRayHit` hook). Its hologram draws ONLY the revealed cells, in the pose it had at the click
   (`drawKrakenModel`). Complete at `kraken.completeAt` (80%: arm roots always hide behind other arms) for a
   one-time reward of upgrade points. Fish, by contrast, are learned per species by click count.
-- **Echo Lock (upgrade `echolock`, stat `lockTime`).** Only for fully learned creatures: hit the same one with
+- **Echo Lock (upgrade `echolock`, stat `lockLevel`).** Only for fully learned creatures: hit the same one with
   the BEAM twice within `sonar.lockWindow` and its model stops being a snapshot and follows the creature live
-  (with path arrow and lock brackets) for `lockTime` seconds (`Game.locks`, `lockModels` in `drawModels`).
+  (with path arrow and lock brackets) for `stats.lockTime` seconds (`Game.locks`, `lockModels` in `drawModels`).
+  Echo Lock's LEVEL decides what can be locked (`Game.canLock`): 1 = the first third of the food chain, 2 = two
+  thirds, 3 = every fish (and other creatures). The lock TIME is 3 s base + 3 s per Echo Memory level.
   Without the upgrade or for unlearned species, models stay snapshots. Re-locking a creature that is still locked continues the running lock
   seamlessly (no gap showing an old snapshot). When a lock runs out, every echo and hologram of that creature
   from before the end is dropped, so no stale snapshot reappears - you see nothing until you click it again.
@@ -299,7 +301,7 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Lock, Echo Perfection, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). Echo Lock only
+  (Echo Lock, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). Echo Lock only
   needs Echo Focus (no "maxed first" lock); it still only works on fully learned creatures. A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
@@ -316,9 +318,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
-- **Echo Perfection** (upgrade under Echo Focus, 1 level, `CONFIG.perfection`, `fightOdds`/`drawPerfection`/
-  `weakPointOf`/`weakHit` in life.js): every hologram gets a small face beside it showing your odds in a direct fight
-  (big smile green .. frown orange .. X-eyed violet for doom; orcas, subs and mythical creatures are doom). It is drawn
+- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `fightOdds`/`drawPerfection`/
+  `weakPointOf`/`weakHit` in life.js): a hologram gets a small face beside it ONLY when a direct fight is 50/50 or
+  harder (`showBelow`): yellow neutral .. frown orange .. X-eyed violet for doom (orcas, subs, mythical creatures). It is drawn
   with the snapshot, so it shows nothing the echo didn't. Big creatures (length >= `weakMinLength`) and all mythical
   ones show a pulsing WEAK POINT target: seizing/biting with your jaw on it does `weakMult` x bite damage, being
   thrown off costs `weakBoot` x as much, and biting a mythical creature there costs `weakMythic` (35%) of your
