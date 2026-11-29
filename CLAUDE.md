@@ -511,9 +511,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   upgrade you only bump off ships.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
-  behind that flag). **The sky is magical and hazy** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl
-  gradient, a big soft glowing sun with faint slow rays, three parallax layers of soft clouds, mist bands lying over
-  the horizon and slow glittering light motes.
+  behind that flag). **The sky** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl gradient, a big soft
+  glowing sun, three parallax layers of real-looking cumulus clouds (overlapping puffs on a flat base, sunlit white
+  tops over a shaded lilac body), a little mist over the horizon, and seagulls gliding and flapping across the sky
+  (`gulls`). No glittering specks or sun rays - the user didn't like them.
 - **Stat bars**: 8 px rounded bars with a soft glow, bold labels and a dark backing panel (no numbers), in classic
   readable colours (`BARS` in render.js): red health (yellow-green VENOM while poisoned), blue air, amber food,
   violet size, green zone (gold when ruled).

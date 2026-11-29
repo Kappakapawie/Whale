@@ -66,26 +66,34 @@ function drawSky(ctx, game, W, H) {
   const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, S.sunGlow);
   sg.addColorStop(0, 'rgba(255,250,235,0.7)'); sg.addColorStop(0.1, 'rgba(255,236,210,0.3)'); sg.addColorStop(0.45, 'rgba(255,210,220,0.08)'); sg.addColorStop(1, 'rgba(255,200,220,0)');
   ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, S.sunGlow, 0, TAU); ctx.fill();
-  for (let i = 0; i < S.rays; i++) {
-    const a = i / S.rays * TAU + t * 0.015, w2 = 0.06 + 0.04 * Math.sin(t * 0.3 + i), L = S.sunGlow * (1.6 + 0.5 * Math.sin(t * 0.2 + i * 2));
-    ctx.fillStyle = `rgba(255,240,220,${(0.022 + 0.014 * Math.sin(t * 0.5 + i)).toFixed(3)})`;
-    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a - w2) * L, sy + Math.sin(a - w2) * L); ctx.lineTo(sx + Math.cos(a + w2) * L, sy + Math.sin(a + w2) * L); ctx.fill();
-  }
   ctx.fillStyle = 'rgba(255,252,240,0.95)'; ctx.beginPath(); ctx.arc(sx, sy, 18, 0, TAU); ctx.fill();
   ctx.restore();
-  // layered clouds: far ones small, pale and slow, near ones big and soft (parallax)
+  // real-looking cumulus clouds in parallax layers: a cluster of puffs with a bright sunlit top, a shaded flat base
   for (let L = 0; L < S.cloudLayers; L++) {
-    const depth = (L + 1) / S.cloudLayers, cell = 300 + 260 * depth, ox = game.cam.x * z * (0.05 + 0.2 * depth) - t * (2 + 5 * depth);
+    const depth = (L + 1) / S.cloudLayers, cell = 340 + 300 * depth, ox = game.cam.x * z * (0.05 + 0.2 * depth) - t * (2 + 5 * depth);
     for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
-      const h = hash(gx, 21 + L * 7); if (h > 0.75) continue;
-      const cx = gx * cell - ox + h * 180, cy = horizon - (0.25 + 0.55 * hash(gx, 33 + L)) * band * (1.1 - depth * 0.3), sc = (0.5 + h) * (0.6 + 0.7 * depth);
-      if (cy < -80) continue;
-      for (let p = 0; p < 7; p++) {
-        const px2 = cx + (p - 3) * 30 * sc, py = cy + Math.sin(p * 1.7 + gx) * 9 * sc - (p > 1 && p < 5 ? 10 * sc : 0), r = (24 + 14 * Math.sin(p + gx)) * sc;
-        const cg = ctx.createRadialGradient(px2, py, 0, px2, py, r * 1.6);
-        cg.addColorStop(0, `rgba(255,252,255,${(0.45 + 0.35 * depth).toFixed(3)})`); cg.addColorStop(0.6, `rgba(250,238,250,${(0.25 + 0.2 * depth).toFixed(3)})`); cg.addColorStop(1, 'rgba(255,240,250,0)');
-        ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(px2, py, r * 1.6, r * 0.9, 0, 0, TAU); ctx.fill();
+      const h = hash(gx, 21 + L * 7); if (h > 0.7) continue;
+      const cx = gx * cell - ox + h * 160, base = horizon - (0.2 + 0.55 * hash(gx, 33 + L)) * band * (1.1 - depth * 0.3);
+      const sc = (0.55 + 0.8 * hash(gx, 41 + L)) * (0.5 + 0.7 * depth), wid = (90 + 90 * hash(gx, 57)) * sc;
+      if (base < -40) continue;
+      // a body of overlapping puffs: a row along the flat base plus a few big towers on top
+      const puffs = [], n = 7 + Math.floor(hash(gx, 63 + L) * 5), step = wid * 2 / (n - 1);
+      for (let k = 0; k < n; k++) { const u = k / (n - 1), bump = Math.sin(u * Math.PI);
+        const r = step * (0.85 + 0.5 * hash(gx * 3 + k, 11)) * (0.6 + 0.6 * bump);
+        puffs.push([cx - wid + u * wid * 2, base - r * 0.55, r]); }
+      const towers = 2 + Math.floor(hash(gx, 67 + L) * 3);
+      for (let k = 0; k < towers; k++) { const u = 0.25 + 0.5 * hash(gx * 5 + k, 13), r = wid * (0.22 + 0.16 * hash(gx + k * 3, 17));
+        puffs.push([cx - wid + u * wid * 2, base - r * 0.9 - wid * 0.12 * Math.sin(u * Math.PI), r]); }
+      const al = 0.7 + 0.3 * depth;
+      ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.rect(cx - wid * 2, 0, wid * 4, base); ctx.clip(); // flat base
+      ctx.fillStyle = 'rgb(200,194,222)'; // shaded body
+      for (const [x, y, r] of puffs) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+      for (const [x, y, r] of puffs) { // sunlit tops: soft white, lit from above
+        const lg = ctx.createRadialGradient(x + r * 0.15, y - r * 0.35, 0, x + r * 0.15, y - r * 0.35, r * 1.05);
+        lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.6, 'rgba(250,248,252,0.85)'); lg.addColorStop(1, 'rgba(250,248,252,0)');
+        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
       }
+      ctx.restore();
     }
   }
   // haze: drifting mist bands lying over the horizon
@@ -95,19 +103,18 @@ function drawSky(ctx, game, W, H) {
     mg.addColorStop(0, 'rgba(255,236,240,0)'); mg.addColorStop(0.5, `rgba(255,236,240,${(0.22 - 0.04 * i).toFixed(3)})`); mg.addColorStop(1, 'rgba(255,236,240,0)');
     ctx.fillStyle = mg; ctx.fillRect(drift - 60, y - hgt, W + 120, hgt * 2);
   }
-  // floating light motes: slow glittering specks in the air
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < S.motes; i++) {
-    const mx = ((hash(i, 3) * W * 1.4 - game.cam.x * z * 0.08 + Math.sin(t * 0.13 + i) * 30 + t * 4 * (0.5 + hash(i, 5))) % W + W) % W;
-    const my = horizon - ((hash(i, 7) * band * 0.95 + t * 3 * (0.3 + hash(i, 11))) % (band * 0.95)) - 6;
-    if (my < 0) continue;
-    const a = 0.08 + 0.22 * Math.sin(t * (0.8 + hash(i, 9) * 2) + i * 3), r = 0.6 + 0.9 * hash(i, 13);
-    if (a <= 0) continue;
-    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, r * 3);
-    mg.addColorStop(0, `rgba(255,248,220,${a.toFixed(3)})`); mg.addColorStop(1, 'rgba(255,230,240,0)');
-    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, r * 3, 0, TAU); ctx.fill();
+  // seagulls: little birds gliding and flapping across the sky in loose groups
+  ctx.strokeStyle = 'rgba(60,62,80,0.8)'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < S.gulls; i++) {
+    const spd = 18 + 22 * hash(i, 71), dir = hash(i, 73) < 0.5 ? -1 : 1, span = W + 400;
+    const gx = (((hash(i, 75) * span + dir * t * spd - game.cam.x * z * 0.3) % span) + span) % span - 200;
+    const gy = horizon - band * (0.35 + 0.5 * hash(i, 77)) + Math.sin(t * 0.4 + i) * 12;
+    if (gy < 0 || gy > horizon - 8) continue;
+    const flap = hash(i, 79) < 0.5 ? Math.sin(t * 7 + i * 2) : Math.sin(t * 7 + i * 2) * 0.25 + 0.3, ws = (6 + 4 * hash(i, 81)) * Math.max(0.6, z);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(gx - ws, gy - flap * ws * 0.6); ctx.quadraticCurveTo(gx - ws * 0.4, gy - ws * 0.35 - flap * ws * 0.3, gx, gy);
+    ctx.quadraticCurveTo(gx + ws * 0.4, gy - ws * 0.35 - flap * ws * 0.3, gx + ws, gy - flap * ws * 0.6); ctx.stroke();
   }
-  ctx.restore();
 }
 
 function drawGame(game) {

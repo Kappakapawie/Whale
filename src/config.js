@@ -64,10 +64,10 @@ const CONFIG = {
   // 0.75 = sunset). nightLight = how much sunlight is left at night (darker water, better stealth, worse orca sight).
   // fixed: true = always day (no day/night cycle); the clock stays at `start` (0.5 = noon)
   dayNight: { fixed: true, length: 480, start: 0.4, nightLight: 0.35 },
-  // The sky above the water: a magical, hazy day - pastel gradient, a soft glowing sun, layered drifting clouds,
-  // mist bands over the horizon and slow floating light motes (render.js drawSky)
+  // The sky above the water: a magical day - pastel gradient, a soft glowing sun, layered real-looking cumulus clouds,
+  // a little mist over the horizon and seagulls (render.js drawSky)
   sky: { top: [150, 175, 225], mid: [214, 200, 236], horizon: [255, 226, 214], sunX: 0.68, sunY: 0.55, sunGlow: 260,
-         rays: 6, cloudLayers: 3, mistBands: 4, motes: 45 },
+         cloudLayers: 3, mistBands: 2, gulls: 9 },
 
   // Growth: size = 1 + (maxSize - 1) * sqrt(massEaten / massForMax).
   // Size scales the whale's body, speed, lungs, sonar range and the camera zoom.
