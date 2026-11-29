@@ -298,24 +298,36 @@ function preyFleeSteer(p, w, speed, dt) {
   p.steer(p.x + (p.x - w.x), p.y + (p.y - w.y), speed, dt, 3);
 }
 
+// Burst-and-glide swimming (squids, octopuses - prey with move 'jet' and ambient ones by shape): the velocity is set
+// outright to the direction it wants (its steering plan) x a pulse that peaks at each jet and decays (glide), sized so
+// the AVERAGE speed is the plan speed. Between jets it only turns slowly (glideTurn).
+function jetPulse(c, dt, M, periodMult = 1) {
+  c.pulseAge = (c.pulseAge === undefined ? (c.pulseLen = undefined, 0) : c.pulseAge + dt);
+  if (c.pulseLen === undefined || c.pulseAge >= c.pulseLen) { c.pulseAge = 0; c.pulseLen = rand(M.period[0], M.period[1]) * periodMult; c.pulseDir = undefined; }
+  const pvx = c.planVx ?? c.vx, pvy = c.planVy ?? c.vy, want = Math.hypot(pvx, pvy);
+  if (want < 1) return;
+  const g = M.glide, P = c.pulseLen, peak = g * P / (1 - Math.exp(-g * P));
+  if (c.pulseAge === 0) { c.pulseBoostNow = c.pulseBoost || 1; c.pulseBoost = 0; } // a startle makes this jet extra hard
+  const s = want * peak * (c.pulseBoostNow || 1) * Math.exp(-g * c.pulseAge);
+  const aim = Math.atan2(pvy, pvx);
+  if (c.pulseDir === undefined) c.pulseDir = aim;
+  else c.pulseDir += clamp(angleDiff(c.pulseDir, aim), -M.glideTurn * dt, M.glideTurn * dt);
+  c.vx = Math.cos(c.pulseDir) * s; c.vy = Math.sin(c.pulseDir) * s;
+}
+
 // Extra motion on top of the steering: jets, bursts, lunges, the oarfish's vertical hover.
 function preyMoveExtras(p, dt, game, fleeing, attacking, startled) {
   const M = p.move, sp = p.sp;
   if (!M) return;
   const hx = Math.cos(p.angle), hy = Math.sin(p.angle);
   switch (sp.move) {
-    case 'jet': { // pulses: a jet, then a glide; startled = jet off and squirt ink
-      p.jetT -= dt; p.inkT -= dt;
+    case 'jet': { // squids and octopuses: a burst of speed, then a glide - never an even cruise; startled = jet off and squirt ink
+      p.inkT -= dt;
       if (startled && p.inkT <= 0) {
         p.inkT = M.inkCooldown; game.spawnInk(p.x, p.y, Math.max(14, p.length * M.inkSize * 0.5), game.echoClass(p.solid), p.vx, p.vy);
-        const v = sp.speed * M.startle; p.vx += Math.cos(p.angle) * v; p.vy += Math.sin(p.angle) * v; p.jetT = rand(0.5, 0.9);
+        p.pulseAge = undefined; p.pulseBoost = M.startle; // an extra-hard jet right away
       }
-      if (p.jetT <= 0) {
-        p.jetT = rand(M.period[0], M.period[1]) * (fleeing ? 0.5 : 1);
-        const v = sp.speed * M.impulse * (fleeing ? 1.4 : 1);
-        const dx = p.planVx ?? p.vx, dy = p.planVy ?? p.vy, l = Math.hypot(dx, dy) || 1; // jet along where it wants to go
-        p.vx += dx / l * v; p.vy += dy / l * v;
-      } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between jets slows it
+      jetPulse(p, dt, M, fleeing ? 0.6 : 1);
       break; }
     case 'bigsquid': { // the big squids: bursts + glides, and they turn on a dime to evade you or to strike
       const w = game.whale, d = dist(p.x, p.y, w.x, w.y), body = 190 * w.bodyScale();
@@ -346,9 +358,9 @@ function preyMoveExtras(p, dt, game, fleeing, attacking, startled) {
         break;
       }
       if (p.jetT <= 0) { // a burst along where it wants to go
-        p.jetT = rand(M.period[0], M.period[1]) * (fleeing ? 0.6 : 1);
+        p.jetT = rand(M.period[0], M.period[1]) * (fleeing || attacking ? 0.6 : 1);
         const dx = p.planVx ?? p.vx, dy = p.planVy ?? p.vy;
-        const base = fleeing ? sp.fleeSpeed * M.fleeBurst : sp.speed * M.burst;
+        const base = fleeing ? sp.fleeSpeed * M.fleeBurst : attacking ? (Math.hypot(dx, dy) || sp.speed) * M.burst : sp.speed * M.burst; // attacking: bursts at its chase speed
         shoot(Math.atan2(dy, dx), base, Math.hypot(dx, dy) || sp.speed, 0.3);
       } else { const k = Math.exp(-M.glide * dt); p.vx *= k; p.vy *= k; } // the glide between bursts
       break; }

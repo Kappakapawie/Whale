@@ -82,6 +82,7 @@ class Fauna extends Creature {
       }
       this.steer(this.wx, this.wy + (d.drift ? Math.sin(t * 0.8 + this.phase) * 30 : 0), d.speed, dt, d.drift ? 0.6 : 1.2);
     }
+    if ((this.shapeName === 'squid' || this.shapeName === 'octopus') && !d.drift) jetPulse(this, dt, CONFIG.moves.jet); // squids/octopuses: bursts
     if (this.y < d.depthMin) this.vy += 30 * dt;
     if (this.y > d.depthMax) this.vy -= 30 * dt;
     this.avoidTerrain(dt, game, clamp(100 + this.length * 0.3, 100, 400));

@@ -451,7 +451,8 @@ class Creature {
     const K = CONFIG.depthKeep;
     if (this.homeY === undefined) this.homeY = this.y;
     let lo = dMin, hi = dMax;
-    if ((this.length || 100 * this.scale) >= K.bigLength && !(this.sp && this.sp.tracker)) { // the goblin shark follows you up and down
+    if (this.pursuing) this.homeY = this.y; // chasing you: it follows you up and down (and settles where the chase ended)
+    else if ((this.length || 100 * this.scale) >= K.bigLength && !(this.sp && this.sp.tracker)) { // the goblin shark follows you up and down
       const band = clamp(this.homeY * K.homeBand, K.homeBandMin, K.homeBandMax);
       lo = Math.max(lo, this.homeY - band); hi = Math.min(hi, this.homeY + band);
     }

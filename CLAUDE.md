@@ -247,7 +247,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **The deep is alive all the way down** (to ~7200 m, below any dive limit): rattails, gulper eels, atolla jellies,
   dumbo octopuses, sixgill sharks, the deep prey tiers (sleeper shark, oarfish, giant squid), the Abyssal Shark and
   the mythical creatures reach 7200 m+, and the bottomless abyss has its own life: black dragonfish, barreleyes,
-  giant siphonophores, ghost sharks and the Goblin Shark (an Abyss hunter, 3600 m+). **The deep crowd**
+  giant siphonophores, ghost sharks and the Goblin Shark (an Abyss hunter, 3600 m+; `count` 1 - half as many as before). **The deep crowd**
   (`CONFIG.deepCrowd`, `Game.depthNearYou`): below 2500 m, 75% of spawns land within 500 m of YOUR depth, so the
   water around you is alive instead of spread over kilometres.
 - **Bigger animals bite** (`CONFIG.aggression`): any prey with an attack that is longer than you (`biggerRatio`)
@@ -257,13 +257,16 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   dawdles gets caught) and keep at it `chaseTime` x `chaseTimeMult` (2.5) s - at least `minChase` (14) s - before resting.
   Once one goes for you it PURSUES (`Prey.pursuing`): it keeps following you out to `followMult` (3) x the range it
   noticed you at, so swimming away doesn't shake it at once (tested: 14-25 s of pursuit behind a whale at full swim).
+  While pursuing, a big animal LEAVES its home depth band and follows you up and down (`keepDepth`: only its hard
+  depthMin/depthMax still hold; it settles where the chase ended) - a giant squid climbs ~450 units after you. The big
+  squids' bursts use their chase speed while attacking.
 - **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
   (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
   accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
   takes `scansForFull` (200).
 - **Depth is a hard limit** (`Creature.keepDepth`, `CONFIG.depthKeep`): no prey or ambient animal is ever above its
   `depthMin` (or below `depthMax`) - not even fleeing, pushed or flung - and big animals (length >= `bigLength`) stay
-  within a band (12% of their spawn depth, 120-280 m) of the depth they spawned at. Breathing whales and basking
+  within a band (12% of their spawn depth, 120-280 m) of the depth they spawned at - except while they pursue you. Breathing whales and basking
   sunfish are exempt (they come up on purpose).
 - **Deeper = more and bigger prey.** Species depth bands step down with tier (gameplay over realism) and deep tiers
   have higher counts. The deep tiers reach down into the open ocean (the giant squid to ~3500 m), so there is always
@@ -392,7 +395,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   scavengers (octopus, toothfish, sleeper shark, crabs) smell them and eat them too. They rot after `life` s.
 - **How animals move** (`CONFIG.moves`, species `move`, `setupMove`/`preyFleeSteer`/`preyMoveExtras` in life.js),
   from their natural behaviour: sardines and mackerel (`darter`) flash-turn in zigzags when they flee; squids and the
-  octopus (`jet`) swim in jet pulses and glides and, when startled, jet off and squirt ink (a dark cloud that echoes on
+  octopus (`jet`, `jetPulse` in life.js - also the ambient firefly/vampire squid and dumbo octopus by shape) NEVER cruise
+  evenly: each jet sets their speed to a peak that glides down to almost nothing (`glide`), only turning slowly between
+  jets (`glideTurn`), sized so the average speed is their normal speed; when startled they jet off extra hard (`startle`) and squirt ink (a dark cloud that echoes on
   sonar in their colour - a decoy); tuna and swordfish (`burst`) make sudden sprints with sharp swerves; the manta
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading. **The big squids**

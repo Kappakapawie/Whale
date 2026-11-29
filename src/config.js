@@ -359,7 +359,7 @@ const CONFIG = {
   // turnK: how quickly the body turns to its swim direction (default 5).
   moves: {
     darter: { zig: [0.35, 0.8], zigAngle: 1.1, fleeTurn: 7, turnK: 12 },
-    jet:    { period: [1.1, 2.0], impulse: 1.6, startle: 2.6, glide: 0.9, inkCooldown: 9, inkSize: 1.4, turnK: 6 },
+    jet:    { period: [0.9, 1.6], glide: 1.8, glideTurn: 1.4, startle: 1.6, inkCooldown: 9, inkSize: 1.4, turnK: 6 }, // burst + glide (life.js jetPulse): average speed = its swim speed
     burst:  { every: [0.8, 1.6], impulse: 1.3, swerve: 0.7, turnK: 9 },
     sword:  { every: [0.25, 0.55], impulse: 1.12, swerve: 1.3, turnK: 14, cruiseZig: [0.8, 1.6], cruiseAngle: 0.9 }, // swordfish: turns all the time
     glide:  { turnMult: 0.4, turnK: 2.2 },
@@ -521,7 +521,7 @@ const CONFIG = {
         mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 18000, count: 3, speed: 40, fleeSpeed: 60,
         attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 31, chaseTime: 8, rest: 25 } },
       { id: 'goblinshark', name: 'Goblin Shark', shape: 'goblinShark', length: 420, color: '#c48a92', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss', tracker: true, algaeWake: 1.6,
-        mass: 120, ep: 70, energy: 160, depthMin: 9000, depthMax: 18000, count: 2, speed: 38, fleeSpeed: 58,
+        mass: 120, ep: 70, energy: 160, depthMin: 9000, depthMax: 18000, count: 1, /* was 2: half as frequent */ speed: 38, fleeSpeed: 58,
         attack: { damage: 18, cooldown: 1.1, range: 900, chaseSpeed: 30, chaseTime: 7, rest: 20 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
         mass: 120, ep: 70, energy: 150, depthMin: 1700, depthMax: 4800, count: 1, speed: 35, fleeSpeed: 55,
