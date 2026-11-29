@@ -300,6 +300,7 @@ function drawGame(game) {
   drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
   drawDeepSun(ctx, game, px); // a small dim sun swirling in the deepest water
   drawGobble(ctx, game, px); // your little follower
+  drawEnemyPings(ctx, game, px); // the Goblin Shark pinging you back
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
   drawModels(ctx, game, px);
@@ -703,6 +704,7 @@ function drawModels(ctx, game, px) {
     const dr = m.lock || !canGlide ? 0 : Math.min(t - m.t, S.driftMax), mx = m.x + (m.vx || 0) * dr, my = m.y + (m.vy || 0) * dr;
     const mpath = m.path && dr ? m.path.map(q => [q[0] + (m.vx || 0) * dr, q[1] + (m.vy || 0) * dr]) : m.path;
     if (game.whale.stats.perfection > 0) drawPerfection(ctx, game, m, mx, my, a, px); // fight-odds face + weak point
+    else if (m.lock && m.owner instanceof Prey && !m.owner.dead && isHostile(game, m.owner)) drawHunterEye(ctx, game, m.owner, m, mx, my, a, px, m.owner.length || 100); // locked on something that hunts you: always the angry eye
     // well-known creatures: the hologram is their 3D model, in the pose they had when the sound hit (live when locked)
     const pose = m.lock ? m.owner.v3 : m.pose;
     if (CONFIG.models3d.enabled && pose && m.f >= S.model.full3d && MODELS3D[m.shape]) {

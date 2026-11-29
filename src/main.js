@@ -1108,6 +1108,7 @@ class Game {
     this.flash = Math.max(0, this.flash - dt * CONFIG.damageFx.decay);
     this.shake = Math.max(0, (this.shake || 0) - dt * CONFIG.grab.shakeDecay);
     this.updateGore(dt);
+    updateEnemyPings(this);
     this.updateDay(dt);
     this.soakZone(dt);
     // whatever died takes its echoes and holograms with it, instantly

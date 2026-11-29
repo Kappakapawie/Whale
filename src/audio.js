@@ -72,6 +72,7 @@ class Sfx {
     this.noise(0.02, 0.002, f, 3, 0.15 + 0.5 * strength, delay, 'bandpass', 'sonar');
   }
   // A big whale's tail beat: a deep, soft whoomp you feel more than hear (k 0..1).
+  enemyPing(k = 1) { if (k <= 0) return; this.noise(0.05, 0.004, 900, 2.2, 0.8 * k, 0, 'bandpass', 'danger'); this.tone(420, 260, 0.18, 0.05 * k, 'sine', 0.02, 'danger', 0.01); } // the Goblin Shark's answering ping
   beat(k = 1) { this.tone(70, 38, 0.32, 0.12 * k, 'sine', 0, 'effects', 0.04); }
   // k: how big the bite is (0 = a soft little gulp of easy prey, 1 = a full chomp)
   chomp(k = 1) { k = clamp(k, 0, 1); this.tone(lerp(320, 220, k), 80, lerp(0.08, 0.15, k), lerp(0.08, 0.35, k), 'triangle'); }

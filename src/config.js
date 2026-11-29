@@ -505,13 +505,13 @@ const CONFIG = {
     ],
   },
 
-  // The Goblin Shark (hunter with `tracker`, life.js trackerHeard/trackerUpdate): every sonar ping that HITS it tells it
-  // where you were; it swims there at speedVsSwim x your swim speed and, when within sprintRange (x your body) of that
-  // spot with a ping younger than sprintFresh s, sprints (sprintVsSprint x YOUR sprint) for sprintTime s, cooldown
-  // sprintCooldown. Reaching the spot it circles it (searchSpeed). It forgets you after memory s; within feel x your
-  // body it senses you anyway (feelMemory). Get away by NOT pinging it and reading its wake in the algae haze.
-  tracker: { speedVsSwim: 0.88, sprintVsSprint: 0.8, sprintTime: 1.6, sprintCooldown: 7, sprintRange: 3, sprintFresh: 4,
-             searchSpeed: 0.45, memory: 9, feel: 2, feelMemory: 2 },
+  // The Goblin Shark (hunter with `tracker`, life.js trackerHeard/trackerUpdate/trackerPing): every sonar ping that
+  // HITS it, it answers (pingBackDelay s later) with its own ping - an orange ring (pingColor, pingSpeed x your size)
+  // and a low click heard within pingHear x your size - and locks on: while tracking it follows you live at speedVsYou
+  // x your current speed (at least that share of your swim speed) and pings you every pingEvery s. memory s after the
+  // last of YOUR pings that hit it, it loses you. Get away only by NOT pinging it (read its wake in the algae haze).
+  tracker: { speedVsYou: 0.95, memory: 8, pingEvery: 2.5, pingBackDelay: 0.35, pingSpeed: 450, pingHear: 3000,
+             pingColor: [255, 150, 70], chaseUpTo: 5000 }, // chaseUpTo: while tracking it follows you up to here (units, 2000 m)
 
   // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
   // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)

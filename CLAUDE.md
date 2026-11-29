@@ -136,15 +136,20 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.
-- **The Goblin Shark tracks your sonar** (hunter with `tracker: true`, `CONFIG.tracker`, `trackerHeard`/`trackerUpdate` in
-  life.js, hooked in `Game.fireSonar` before the target limit): EVERY ping that hits it tells it where you were (a "!"
-  pops up). It swims there at `speedVsSwim` (0.88) x your swim speed, and when it is close to that spot with a fresh
-  ping it SPRINTS (`sprintVsSprint` 0.8 x your sprint, `sprintTime` 1.6 s, cooldown 7 s); at the spot it circles,
-  searching, and after `memory` (9 s) without a ping it loses you. Within `feel` (2) x your body it senses you anyway and bites. With Echo Hunter it (like every hunter) shows the ANGRY eye.
-  It has its own look (shape `goblinShark` in `SHAPES` + `MODELS3D`): a long flat blade of a snout, the pink jaw thrust
-  out below it full of pale teeth, small dorsals set far back, a long upper tail lobe. It doesn't glow and is exempt from the big-animal home depth band (it follows you anywhere below 3600 m). **How to
-  escape: stop pinging it** and watch the glowing haze - it parts the algae with a bigger wake (`algaeWake` 1.6), so
-  you can see where it swims without sonar. A first-time hint says so. Keep pinging it and it runs you down.
+- **The Goblin Shark tracks your sonar** (hunter with `tracker: true`, `CONFIG.tracker`, `trackerHeard`/`trackerUpdate`/
+  `trackerPing`/`drawEnemyPings` in life.js, hooked in `Game.fireSonar` before the target limit): EVERY ping that hits it,
+  it PINGS YOU BACK (`pingBackDelay`): an orange ring rolls out from it over you (`game.enemyPings`, `pingSpeed`,
+  `pingColor`, drawn after the darkness) with a low click (`Sfx.enemyPing`, heard within `pingHear`) and a "!" - it has
+  locked on. While it tracks you it follows YOU live at `speedVsYou` (95%) of your CURRENT speed (never less than 95% of
+  your swim speed), so sprinting doesn't shake it, it cuts your corners and bites when it touches you, and it pings you
+  every `pingEvery` s. It is ALWAYS hostile - ruling the Abyss doesn't scare it - and while tracking it follows you up to
+  `chaseUpTo` (2000 m, the Abyss's top) even though it lives below 3600 m. **The only escape: stop pinging it** - `memory`
+  (8 s) after the last of your pings that hit it, it loses you ("?") and roams again (a touch still bites). Watch the
+  glowing haze for its wake (`algaeWake` 1.6) instead of clicking at it. A first-time hint says so. It always shows the
+  ANGRY eye: with Echo Hunter on every hologram, and without it on an echo-locked one (any echo-locked hostile prey
+  shows the angry eye). It has its own look (shape `goblinShark` in `SHAPES` + `MODELS3D`): a long flat blade of a snout,
+  the pink jaw thrust out below it full of pale teeth, small dorsals set far back, a long upper tail lobe. It doesn't
+  glow and is exempt from the big-animal home depth band.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
@@ -324,7 +329,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `isHunterTarget`/`drawPerfection`/
   `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js) works ONLY on prey you have to FIGHT: anything you can't eat
   without taking damage (`grabNeed` is not a free single gulp: prey above your diet = a struggle, prey big enough to
-  grab and bite, prey that throws you off, the bosses). Hunters you fight (Goblin Shark, Abyssal Shark, Frilled Hunter) get the ANGRY eye too (unless you rule their zone). Free gulps and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
+  grab and bite, prey that throws you off, the bosses). Hunters you fight (Goblin Shark, Abyssal Shark, Frilled Hunter) get the ANGRY eye too (unless you rule their zone - the Goblin Shark always). Even without Echo Hunter, an ECHO-LOCKED creature that will attack you shows the angry eye. Free gulps and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
   eye is (`eyeLocal`: front of the head of its shape), about the size of a real eye: sized from the shape's body
   height/length at the hologram's scale (`eyeOfHeight`/`eyeOfLength`, at least `eyeMinPx` on screen, never more than
   `eyeMaxOfHeight` of the body - it can never be bigger than the model). The eyes are the USER'S OWN ART

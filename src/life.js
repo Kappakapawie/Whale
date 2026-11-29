@@ -1281,7 +1281,7 @@ function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
 // boss. Small fish you swallow whole for free get nothing, and so do hunters and mythical creatures (never food).
 function isHunterTarget(game, o) {
   if (!(o instanceof Prey) || o.dead) return false;
-  if (o.sp.hunter) return !game.whale.rules(o.sp); // hunters (Goblin Shark, Abyssal Shark...) you fight: an angry eye
+  if (o.sp.hunter) return o.sp.tracker || !game.whale.rules(o.sp); // hunters (Goblin Shark, Abyssal Shark...) you fight: an angry eye
   const need = grabNeed(game, o);
   return !(need.mode === 'instant' && !need.struggle);
 }
@@ -1449,6 +1449,7 @@ function isHostile(game, o) {
   if (o instanceof Orca || o instanceof Submarine) return true;
   if (!(o instanceof Prey)) return false;
   const sp = o.sp;
+  if (sp.tracker) return true; // the Goblin Shark hunts you whoever rules the Abyss
   if (w.rules(sp)) return false;
   if (sp.hunter) return true;
   if (!sp.attack) return false;
@@ -1501,39 +1502,57 @@ function hunterEyeImage(kind, c) {
 }
 
 // ---- The Goblin Shark (species `tracker`, CONFIG.tracker) --------------------------------------------------------
-// It FEELS every sonar ping that hits it and the echo tells it exactly where you were: it swims there just below your
-// swim speed (speedVsSwim x yours) and sprints in when it is close and the ping is fresh. Between pings it only has
-// the last spot; once its memory runs out it loses you. The way out: stop clicking at it and read its wake in the
-// glowing haze (sp.algaeWake) - it never glows. Close by (feel x your body) it senses you anyway.
+// Every sonar ping that hits it, it answers with a ping of its own (an orange ring + a low click: game.enemyPings) and
+// LOCKS ON: while it tracks you it follows YOU (live) at speedVsYou x your current speed (never slower than that share of
+// your swim speed), so out-swimming it doesn't work - and while tracking it pings you again every pingEvery s. Only
+// silence loses it: memory s after your last ping that hit it, it gives up and roams again. It ignores who rules the
+// Abyss and never flees. A touch always bites.
 function trackerHeard(game, o) {
   const T = CONFIG.tracker, w = game.whale;
-  if (!w.alive || w.rules(o.sp)) return;
-  o.trackX = w.x; o.trackY = w.y; o.trackT = T.memory; o.heardAt = game.time;
+  if (!w.alive) return;
+  o.trackT = T.memory; o.heardAt = game.time;
   if (!o.tracking) {
     o.tracking = true;
     game.popup(o.x, o.y - o.length * 0.5, '!', '#ffaa5a');
     if (!game.goblinHint) { game.goblinHint = true;
-      game.say(`The ${o.sp.name} felt your click - it knows where you are. Stop pinging it and watch the haze for its wake.`, 6, '#ffcf9a'); }
+      game.say(`The ${o.sp.name} pinged you back - it has locked on. Out-swimming it won't work: stop pinging it and it loses you.`, 6, '#ffcf9a'); }
   }
+  if (!(o.pingT > T.pingEvery - T.pingBackDelay)) o.pingT = T.pingBackDelay; // answer the ping (once per short spell)
+}
+function trackerPing(game, o) { // the shark's own sonar: a ring from it that rolls over you
+  const T = CONFIG.tracker, w = game.whale;
+  (game.enemyPings || (game.enemyPings = [])).push({ x: o.x, y: o.y, t: game.time,
+    r: dist(o.x, o.y, w.x, w.y) * 1.25 + o.length, speed: T.pingSpeed * w.size });
+  if (game.sfx && game.sfx.enemyPing) game.sfx.enemyPing(1 - Math.min(1, dist(o.x, o.y, w.x, w.y) / (T.pingHear * w.size)));
 }
 function trackerUpdate(o, dt, game) {
   const T = CONFIG.tracker, w = game.whale, sp = o.sp;
-  if (!w.alive || w.rules(sp)) { o.trackT = 0; o.tracking = false; return false; }
-  o.trackT = (o.trackT || 0) - dt; o.sprintCd = (o.sprintCd || 0) - dt; o.sprintT = (o.sprintT || 0) - dt;
-  const d = dist(o.x, o.y, w.x, w.y);
-  if (d < T.feel * 190 * w.bodyScale() + o.length * 0.5) { o.trackX = w.x; o.trackY = w.y; o.trackT = Math.max(o.trackT, T.feelMemory); o.tracking = true; }
-  if (o.trackT <= 0) { o.tracking = false; o.sprintT = 0; return false; } // lost you: back to roaming
-  const swim = w.stats.maxSpeed, td = dist(o.x, o.y, o.trackX, o.trackY);
-  if (o.sprintT <= 0 && o.sprintCd <= 0 && td < T.sprintRange * 190 * w.bodyScale() + o.length && game.time - (o.heardAt || -99) < T.sprintFresh + T.feelMemory) {
-    o.sprintT = T.sprintTime; o.sprintCd = T.sprintCooldown; o.planT = 0; // lunge: re-plan at once
+  const bite = () => { if (o.attackT <= 0 && o.touches(w)) { w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game); o.attackT = sp.attack.cooldown; } };
+  if (!w.alive) { o.trackT = 0; o.tracking = false; return false; }
+  o.trackT = (o.trackT || 0) - dt;
+  if (o.trackT <= 0) { // lost you: roams, but a touch still bites
+    if (o.tracking) game.popup(o.x, o.y - o.length * 0.5, '?', '#ffcf9a');
+    o.tracking = false; bite(); return false;
   }
-  let speed = swim * T.speedVsSwim, tx = o.trackX, ty = o.trackY;
-  if (o.sprintT > 0) speed = swim * w.stats.sprintMultiplier * T.sprintVsSprint;
-  if (td < o.length * 0.6) { // reached the spot: circle it, searching
-    const a = game.time * 0.9 + (o.phase || 0);
-    tx = o.trackX + Math.cos(a) * o.length; ty = o.trackY + Math.sin(a) * o.length * 0.6; speed = swim * T.searchSpeed;
-  }
-  o.steer(tx, ty, speed, dt, o.sprintT > 0 ? 3.5 : 2.2);
-  if (o.attackT <= 0 && o.touches(w)) { w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game); o.attackT = sp.attack.cooldown; }
+  o.pingT = (o.pingT === undefined ? 0 : o.pingT) - dt;
+  if (o.pingT <= 0) { trackerPing(game, o); o.pingT = T.pingEvery; }
+  const yours = Math.hypot(w.vx || 0, w.vy || 0);
+  const speed = T.speedVsYou * Math.max(w.stats.maxSpeed, yours); // 95% of you: it hangs on whatever you do
+  o.steer(w.x, w.y, speed, dt, 3);
+  bite();
   return true;
+}
+function updateEnemyPings(game) {
+  if (game.enemyPings) game.enemyPings = game.enemyPings.filter(p => (game.time - p.t) * p.speed < p.r);
+}
+function drawEnemyPings(ctx, game, px) { // drawn after the darkness: you hear it, so you see it
+  const T = CONFIG.tracker, c = T.pingColor;
+  for (const p of game.enemyPings || []) {
+    const R = (game.time - p.t) * p.speed, f = R / p.r;
+    if (R <= 0 || f >= 1) continue;
+    const a = 0.75 * (1 - f);
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+    ctx.lineWidth = 3 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, TAU); ctx.stroke();
+    ctx.lineWidth = 1.2 * px; ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.93, 0, TAU); ctx.stroke();
+  }
 }

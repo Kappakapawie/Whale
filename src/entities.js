@@ -560,7 +560,7 @@ class Prey extends Creature {
     const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
     const tracked = sp.tracker && trackerUpdate(this, dt, game); // the goblin shark hunts by your sonar pings (life.js)
     const AG = CONFIG.aggression; // attackers notice you from further, chase harder (still below your swim) and longer
-    const attacking = !tracked && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) &&
+    const attacking = !sp.tracker && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) &&
                       d < a.range * AG.rangeMult + this.length;
     if (attacking) {
       this.chaseT += dt;
@@ -637,7 +637,7 @@ class Prey extends Creature {
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }
     this.integrate(dt, game, this.bodyRadius());
-    if (!sp.nearFloor) this.keepDepth(sp.depthMin, sp.depthMax); // big deep fish never come up
+    if (!sp.nearFloor) this.keepDepth(this.tracking ? Math.min(sp.depthMin, CONFIG.tracker.chaseUpTo) : sp.depthMin, sp.depthMax); // big deep fish never come up (a tracking Goblin Shark follows you up to the Abyss's top)
     preyPostMove(this, dt);
     if (this.sp.trailTentacles) updateTrailTentacles(this, game.time); // giant squid: two long tentacles trail along its path
   }
