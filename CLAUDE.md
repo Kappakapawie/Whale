@@ -173,6 +173,10 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   lights up in the ping colour (`whale.pingLitT`, `litTime`) and its memory refreshes. Located (within `fresh` s) it
   chases at `speedLocated` (1.15) x your speed - it gains on you, even when you sprint. When its pings miss it ALWAYS heads for the spot it is
   trying to scan (its guess) at `speedSearch` x your swim, slowing as it gets there; `memory` (8) s after it last located you it gives up ("?").
+  **The lunge**: if `lungeAfter` (3) of its pings hit you IN A ROW (a miss resets the streak, `o.hitStreak`) while you are
+  within `lungeRange` (6) x your body, it LAUNCHES at you ("LUNGE!"): `lungeSpeed` (1.25) x your sprint speed, homing
+  only `lungeTurn` rad/s, for `lungeTime` s; a hit does `lungeDamage` (32) and knocks you back; then `lungeCooldown` s.
+  Tested 30 s: swimming straight 4 lunges (2 hit), zigzagging 2 (1 hit).
   **How to lose it: stop pinging it and break your line** - turn, zigzag, stop or dive so its predicted ping misses
   (tested: swimming straight gets caught, a 2 s zigzag loses it in ~11 s). It is ALWAYS hostile - ruling the Abyss
   doesn't scare it - bites when it touches you, and while aware it follows you up to `chaseUpTo` (2000 m). It always

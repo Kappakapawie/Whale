@@ -1603,6 +1603,30 @@ function trackerUpdate(o, dt, game) {
   if (o.trackT <= 0) { game.popup(o.x, o.y - o.length * 0.5, '?', '#ffcf9a'); o.tracking = false; return false; } // lost you
   o.pingT = (o.pingT === undefined ? 0 : o.pingT) - dt;
   if (o.pingT <= 0) { trackerPing(game, o); o.pingT = T.pingEvery; }
+  // three pings in a row found you and you are close: it LAUNCHES at you (fast, straight, a hard hit)
+  o.lungeCd = (o.lungeCd || 0) - dt;
+  const body = 190 * w.bodyScale(), dw = dist(o.x, o.y, w.x, w.y);
+  if (!(o.lungeT > 0) && o.lungeCd <= 0 && (o.hitStreak || 0) >= T.lungeAfter && dw < T.lungeRange * body + o.length) {
+    o.hitStreak = 0; o.lungeT = T.lungeTime; o.lungeHit = false; o.lungeCd = T.lungeCooldown;
+    const v = T.lungeSpeed * w.stats.maxSpeed * w.stats.sprintMultiplier, lead = dw / v; // faster than your sprint
+    const a = Math.atan2(w.y + (w.vy || 0) * lead - o.y, w.x + (w.vx || 0) * lead - o.x);
+    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a; o.planVx = o.vx; o.planVy = o.vy; o.planT = T.lungeTime;
+    game.popup(o.x, o.y - o.length * 0.5, 'LUNGE!', '#ff9a5a');
+    if (!game.lungeHint) { game.lungeHint = true; game.say(`Its pings found you three times in a row - the ${sp.name} lunges! Swerve, and don't let it lock onto you.`, 5, '#ffcf9a'); }
+  }
+  if (o.lungeT > 0) { // mid-lunge: committed to its line, homing only a little
+    o.lungeT -= dt;
+    const want = Math.atan2(w.y - o.y, w.x - o.x), cur = Math.atan2(o.vy, o.vx), v = Math.hypot(o.vx, o.vy);
+    const a = cur + clamp(angleDiff(cur, want), -T.lungeTurn * dt, T.lungeTurn * dt);
+    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a;
+    if (!o.lungeHit && o.touches(w)) {
+      o.lungeHit = true;
+      w.damage(T.lungeDamage, `Rammed by a ${sp.name.toLowerCase()}.`, game);
+      const k = Math.atan2(w.y - o.y, w.x - o.x); w.vx += Math.cos(k) * 160; w.vy += Math.sin(k) * 160;
+      game.flash = Math.max(game.flash || 0, 0.4); addShake(game, 1);
+    }
+    return true;
+  }
   const located = game.time - o.locatedAt < T.fresh;
   const [gx, gy] = trackerGuess(game, o, located ? T.lead : 0);
   if (located) { // it has you: follows, and gains
@@ -1624,11 +1648,13 @@ function updateEnemyPings(game, dt = 1 / 60) {
     if (R < d) continue;
     p.done = true; // the front has passed you: hit or miss
     const tol = p.half + Math.atan2(60 * w.bodyScale(), Math.max(d, 1)); // your body's width as seen from the shark
+    const o = p.owner;
     if (d <= p.r && Math.abs(angleDiff(p.dir, Math.atan2(w.y - p.y, w.x - p.x))) <= tol) {
       w.pingLitT = T.litTime; p.hit = true;
-      if (p.owner && !p.owner.dead && p.owner.tracking) trackerKnow(game, p.owner);
+      if (o) o.hitStreak = (o.hitStreak || 0) + 1; // pings that found you in a row (3 = it launches at you)
+      if (o && !o.dead && o.tracking) trackerKnow(game, o);
       if (game.sfx && game.sfx.enemyPing) game.sfx.enemyPing(1);
-    }
+    } else if (o) o.hitStreak = 0; // a miss breaks the streak
   }
   game.enemyPings = game.enemyPings.filter(p => (game.time - p.t) * p.speed < p.r);
 }

@@ -576,7 +576,11 @@ const CONFIG = {
   // to chaseUpTo (units, 2000 m). Sound heard within pingHear x your size.
   tracker: { coneDeg: 14, pingEvery: 2.5, pingBackDelay: 0.35, pingSpeed: 450, pingRange: 2600, predictMax: 4,
              fresh: 3.2, lead: 0.6, speedLocated: 1.15, speedSearch: 0.95, searchSpeed: 0.45, memory: 8, litTime: 0.8,
-             pingHear: 3000, pingColor: [255, 150, 70], chaseUpTo: 5000 },
+             pingHear: 3000, pingColor: [255, 150, 70], chaseUpTo: 5000,
+             // LUNGE: lungeAfter of its pings hit you IN A ROW (a miss resets it) while you are within lungeRange x your body:
+             // it launches at you (lungeSpeed x your sprint speed, homing only lungeTurn rad/s, for lungeTime s) and a hit
+             // does lungeDamage. Then lungeCooldown s before it can do it again.
+             lungeAfter: 3, lungeRange: 6, lungeSpeed: 1.25, lungeTime: 1.1, lungeTurn: 0.6, lungeDamage: 32, lungeCooldown: 6 },
 
   // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
   // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)
