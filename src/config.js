@@ -473,6 +473,26 @@ const CONFIG = {
           // and hear them off-screen (an edge arrow within hearRange x size); torpedoScale = their drawn/hit size
           torpedoScale: 2.4, hearRange: 3500 },
 
+  // Balloon outposts (src/outpost.js): rare balloons that look almost like real hot-air balloons, anchored to the seabed
+  // by a long line (line units) over floors between floorMin and floorMax, at least minY deep (so submarines can reach
+  // them). `divers` small divers in heavy suits float around each on air hoses (orbit); they notice you within sense +
+  // sensePerSize x your size, back away from your jaws (keepAway x your body), and fire harpoons (fireRange x sqrt(size),
+  // harpoonSpeed/Damage/Cooldown/Spread). Edible (diverEnergy/Mass/Score). Fight them for callSubAfter s and a submarine
+  // comes to help them (subHelpTime s). Beat them all and swim into the balloon: harvest.time s inside fills your food,
+  // heals harvest.heal of max health and gives harvest.points upgrade points. Rare: a chance per checkEvery s, never
+  // before firstAfter s, cooldown s after the last one, at most one at a time. scans: learning the balloon and the divers
+  // is quick (full image / Echo Lock after these many scans). energy: the cosmic pulses inside the envelope.
+  outpost: { chance: 0.12, checkEvery: 3, firstAfter: 150, cooldown: 300, notNearStart: 4000,
+             floorMin: 3200, floorMax: 7000, minY: 2500, line: [500, 1300], balloonScale: 1.2,
+             divers: 4, diverScale: 1, orbit: [170, 320], diverSpeed: 26, sense: 800, sensePerSize: 250, keepAway: 160,
+             fireRange: 520, harpoonSpeed: 430, harpoonDamage: 7, harpoonCooldown: 3.2, harpoonSpread: 0.08,
+             diverEnergy: 30, diverMass: 5, diverScore: 15, callSubAfter: 15, subHelpTime: 90,
+             harvest: { time: 3, heal: 0.6, points: 1, mass: 30, score: 120 },
+             scans: { full: 30, lock: 60 },
+             colors: ['#b8402f', '#e9dcc0', '#2f5f8a', '#e9dcc0'],
+             energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
+                       colors: ['190,120,255', '110,210,255', '255,120,220'] } },
+
   // Zones - the core loop: arrive weak, adapt, rule, dive deeper and be weak again. The ocean has three zones by depth
   // (`top` in world units; the cosmic realm is a fourth). In a zone you are not adapted to, your stats are cut by
   // penalty x (1 - adaptation): slower, weaker bite, more damage taken and air used - and the zone's predators hunt

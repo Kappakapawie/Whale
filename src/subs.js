@@ -19,8 +19,10 @@ class Submarine extends Creature {
   bodyRadius() { return this.length * 0.1; }
   update(dt, game) {
     const C = CONFIG.subs, w = game.whale, d = dist(this.x, this.y, w.x, w.y);
-    const hunting = game.wanted > 0 && w.alive && !game.cosmic &&
-                    (d < C.senseRange * w.size || game.wanted >= CONFIG.wanted.trackAlwaysAt);
+    if (this.helper > 0) this.helper -= dt; // called by balloon divers: hunts you for a while, wanted or not
+    const helping = this.helper > 0;
+    const hunting = (game.wanted > 0 || helping) && w.alive && !game.cosmic &&
+                    (d < C.senseRange * w.size * (helping ? 2.5 : 1) || game.wanted >= CONFIG.wanted.trackAlwaysAt);
     if (hunting) {
       // hold a standoff distance from the whale, inside its own depth band, and fire torpedoes
       const a = Math.atan2(this.y - w.y, this.x - w.x), sd = C.standoff * w.size;

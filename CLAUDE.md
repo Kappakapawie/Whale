@@ -127,6 +127,22 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   with the mythical creatures). Drawn as a 3D hull (`MODELS3D.sub`). **Torpedoes are loud**: bigger (`torpedoScale`),
   always visible over the darkness with a hot outline, glow and churning bubble trail (`drawTorpedoNoise`), and an
   edge arrow "TORPEDO" points to any you can hear off-screen (`subs.hearRange`).
+- **Balloon outposts** (`src/outpost.js`, `CONFIG.outpost`, `Balloon`/`Diver` classes, `manageOutposts`/`updateOutposts`/
+  `drawOutposts`/`drawOutpostEnergy`/`outpostSolids`): rare balloons that look almost like real hot-air balloons (striped
+  gores, shading, ropes, a wicker basket), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
+  at least `minY` deep - below 1000 m, where submarines go), tugging gently at it. Rare: `chance` per `checkEvery` s,
+  not before `firstAfter` s, `cooldown` s after the last one, one at a time, never near the start. Around each float
+  `divers` small DIVERS in very heavy suits (brass helmet with a porthole, lead boots) on air hoses to the basket. They
+  notice you within `sense` + `sensePerSize` x size, back away from your jaws (`keepAway`), and fire harpoons from
+  spearguns (`fireRange` x sqrt(size), `harpoonSpeed`/`harpoonDamage`/`harpoonCooldown`, a line back to the diver -
+  `Harpoon.damage`/`reason`/`from`). Divers are EDIBLE (blue on sonar like swimmers; `diverEnergy`/`diverMass`, no
+  wanted star). Fight them for `callSubAfter` (15) s and a SUBMARINE comes to help them (`callOutpostSub`; `sub.helper`
+  hunts you for `subHelpTime` s, wanted or not, and doesn't count toward the patrol subs). Beat them all and swim into
+  the balloon: `harvest.time` s inside fills your food, heals `harvest.heal` and gives `harvest.points` upgrade point. The
+  envelope holds COSMIC ENERGY - glowing rings rising from the mouth to the crown (`energy`: period, colours, sparkles,
+  a soft halo), drawn after the darkness so you see it in the deep; it drains while you harvest and is gone after.
+  Both the balloon and the divers can be ECHO-LOCKED, learned quickly (`scans`: full image 30, lock 60 -
+  `Game.scanNeed`). The anchor line is a terrain solid (echoes cyan).
 - **Zones** (`CONFIG.zones`, `Game.zoneAt`/`updateZone`/`gainAdapt`/`soakZone`, `whale.adapt`, `whale.apex`): the
   Shallows (0-600 m), the Deep (600-2000 m) and the Abyss (2000 m+). In a zone you
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
@@ -506,7 +522,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/quests.js` | Quest generation, tracking, rewards, quest panel |
 | `src/life.js` | Grabbing/fighting prey, movement styles + ink, glowing algae, drifting seagrass, coral reefs + reef fish, seagrass meadows, detailed plant sonar outlines, anglerfish lure light |
 | `src/models3d.js` | 3D creature models (`MODELS3D`), per-creature 3D orientation/animation, mesh renderer, LOD |
-| `src/subs.js` | Submarines (patrol, hunt while wanted) and their homing torpedoes |
+| `src/subs.js` | Submarines (patrol, hunt while wanted or called by balloon divers) and their homing torpedoes |
+| `src/outpost.js` | Balloon outposts: anchored hot-air balloons with cosmic energy, harpoon-shooting divers, the energy harvest |
 | `src/kraken.js` | The Kraken: behaviour, scan cells, partial-reveal hologram |
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |

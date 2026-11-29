@@ -31,7 +31,7 @@ class Game {
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
-    this.fauna = []; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
+    this.fauna = []; this.outposts = []; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
     this.quests = new Quests(this);
     this.locks = new Map(); this.acquired = new Map(); // Echo Lock state
     this.time = 0; this.flash = 0; this.popTimer = 0;
@@ -477,7 +477,7 @@ class Game {
     return best;
   }
 
-  speciesKey(o) { return o instanceof Submarine ? 'sub' : o instanceof Prey ? o.sp.id : o instanceof Fauna ? 'f:' + o.def.id : o instanceof Swimmer ? 'human' : 'orca'; }
+  speciesKey(o) { return o instanceof Balloon ? 'balloon' : o instanceof Diver ? 'diver' : o instanceof Submarine ? 'sub' : o instanceof Prey ? o.sp.id : o instanceof Fauna ? 'f:' + o.def.id : o instanceof Swimmer ? 'human' : 'orca'; }
   isMythic(o) { return o instanceof Fauna && !!o.def.mythic; }
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
@@ -485,12 +485,15 @@ class Game {
   // Echo Lock is impossible only on submarines and the REALLY BIG mythical creatures (length >= mythicNoLockLength:
   // Sea Serpent, Leviathan); the smaller mythical ones can be locked once learned, though their image stays vague
   lockProof(o) { return o instanceof Submarine || (this.isMythic(o) && o.def.length >= CONFIG.mythicNoLockLength); }
-  canLock(o) { return !this.lockProof(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= CONFIG.sonar.model.scansForLock; }
-  isCreature(o) { return o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
-  creatureName(o) { return o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
+  // scans needed for a full image / Echo Lock (the balloon outposts' balloon and divers are learned quickly)
+  scanNeed(o, which) { const S = (o instanceof Balloon || o instanceof Diver) ? CONFIG.outpost.scans : null;
+                       return S ? S[which] : which === 'lock' ? CONFIG.sonar.model.scansForLock : CONFIG.sonar.model.scansForFull; }
+  canLock(o) { return !this.lockProof(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= this.scanNeed(o, 'lock'); }
+  isCreature(o) { return o instanceof Balloon || o instanceof Diver || o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
+  creatureName(o) { return o instanceof Balloon ? 'Balloon' : o instanceof Diver ? 'Diver' : o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
   allSolids() {
-    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...this.carcasses.map(c => c.solid),
+    return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...outpostSolids(this), ...this.carcasses.map(c => c.solid),
             ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
@@ -545,7 +548,7 @@ class Game {
       for (const [solid, d] of res.hitSolids) {
         const o = solid.owner;
         if (!this.isCreature(o) || !this.canLock(o)) continue;
-        if (this.lockProof(o) || (w.scans[this.speciesKey(o)] || 0) < CONFIG.sonar.model.scansForFull) continue; // subs + the giant mythical ones: never locked
+        if (this.lockProof(o) || (w.scans[this.speciesKey(o)] || 0) < this.scanNeed(o, 'full')) continue; // subs + the giant mythical ones: never locked
         const prev = this.acquired.get(o), reveal = this.time + d / res.speed;
         if (prev !== undefined && this.time - prev < CONFIG.sonar.lockWindow) {
           if (!this.locks.has(o)) this.popup(o.x, o.y - 40 * o.scale, 'ECHO LOCK', '#bfffd0');
@@ -579,7 +582,7 @@ class Game {
     const o = solid.owner;
     // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
     // swimmers and stonefish are seafloor blue; everything else is yellow
-    if (o instanceof Swimmer || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
+    if (o instanceof Swimmer || o instanceof Diver || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
     if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
     return o.sp === this.whale.topSpecies() ? 'edible' : 'old';
   }
@@ -596,8 +599,8 @@ class Game {
     const n = (w.scans[id] || 0) + (count ? 1 : 0);
     w.scans[id] = n;
     if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
-    if (count && n === M.scansForLock && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
-    if (count && n === M.scansForFull && !mythic && !sub) {
+    if (count && n === this.scanNeed(owner, 'lock') && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
+    if (count && n === this.scanNeed(owner, 'full') && !mythic && !sub) {
       const name = this.creatureName(owner);
       this.say(`Sonar image complete: ${name} - keep clicking to learn Echo Lock`, 3, '#9fe8ff');
     }
@@ -906,12 +909,13 @@ class Game {
     const C = CONFIG.subs, w = this.whale, D = this.despawnRadius();
     this.subs = this.subs.filter(s => dist(s.x, s.y, w.x, w.y) < D * 1.2);
     if (this.cosmic) { this.subs = []; return; }
-    const want = this.wanted > 0 ? Math.min(C.maxSubs, Math.ceil(this.wanted * C.perStar)) : (this.subs.length || Math.random() < C.spawnChance ? 1 : 0);
-    if (this.subs.length > want) { // calm again: the extra ones leave once out of sight
-      const far = this.subs.slice().sort((a, b) => dist(b.x, b.y, w.x, w.y) - dist(a.x, a.y, w.x, w.y))[0];
+    const own = () => this.subs.filter(s => !(s.helper > 0)); // (subs called by balloon divers don't count)
+    const want = this.wanted > 0 ? Math.min(C.maxSubs, Math.ceil(this.wanted * C.perStar)) : (own().length || Math.random() < C.spawnChance ? 1 : 0);
+    if (own().length > want) { // calm again: the extra ones leave once out of sight
+      const far = own().sort((a, b) => dist(b.x, b.y, w.x, w.y) - dist(a.x, a.y, w.x, w.y))[0];
       if (dist(far.x, far.y, w.x, w.y) > this.cw / (2 * this.cam.z) + 400) this.subs = this.subs.filter(s => s !== far);
     }
-    for (let tries = 0; this.subs.length < want && tries < 3; tries++) {
+    for (let tries = 0; own().length < want && tries < 3; tries++) {
       const q = this.randomWaterPoint(C.depthMin, C.depthMax, null, null, w, minD, 400);
       if (q && dist(q.x, q.y, w.x, w.y) < D) this.subs.push(new Submarine(q.x, q.y)); // (not out where it would be culled at once)
     }
@@ -1110,6 +1114,7 @@ class Game {
     this.shake = Math.max(0, (this.shake || 0) - dt * CONFIG.grab.shakeDecay);
     this.updateGore(dt);
     updateEnemyPings(this, dt);
+    updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
     this.updateDay(dt);
     this.soakZone(dt);
     // whatever died takes its echoes and holograms with it, instantly

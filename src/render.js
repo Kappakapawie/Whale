@@ -197,6 +197,7 @@ function drawGame(game) {
     if (!inView(sb.solid, 60)) continue;
     if (!(CONFIG.models3d.enabled && drawCreature3D(ctx, sb, t, { color: '#3d444c', belly: '#2b3036' }))) { ctx.fillStyle = '#3d444c'; tracePoly(ctx, sb.poly); ctx.fill(); }
   }
+  drawOutposts(ctx, game, inView, t); // anchored balloons and their divers
   for (const tp of game.torpedoes) {
     ctx.fillStyle = '#5a6068'; tracePoly(ctx, tp.poly); ctx.fill();
     ctx.fillStyle = 'rgba(220,240,255,0.35)'; // bubble trail
@@ -206,7 +207,10 @@ function drawGame(game) {
   ctx.fillStyle = '#c9c2b0';
   for (const h of game.harpoons) {
     tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle, h.lob ? CONFIG.ship.lobScale : 1)); ctx.fill();
-    if (h.y > -10) { // rope back to the surface
+    if (h.from) { // a diver's speargun line
+      ctx.strokeStyle = 'rgba(220,210,180,0.45)'; ctx.lineWidth = px;
+      ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.from.x, h.from.y - 10); ctx.stroke();
+    } else if (h.y > -10) { // rope back to the surface
       ctx.strokeStyle = 'rgba(220,210,180,0.5)'; ctx.lineWidth = px;
       ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(h.x - h.vx * 0.15, -5); ctx.stroke();
     }
@@ -303,6 +307,7 @@ function drawGame(game) {
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
+  drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
   drawMineLights(ctx, game, px); // sea mines blink a faint red warning light
   drawDeepSun(ctx, game, px); // a small dim sun swirling in the deepest water

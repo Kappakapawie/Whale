@@ -902,7 +902,7 @@ class Harpoon {
     const tip = transformShape([[20, 0]], this.x, this.y, this.angle)[0];
     const w = game.whale;
     if (w.alive && (pointInPoly(tip[0], tip[1], w.poly) || (this.lob && dist(this.x, this.y, w.x, w.y) < 30 * w.bodyScale()))) {
-      w.damage(CONFIG.ship.harpoonDamage, 'Harpooned by whalers.', game);
+      w.damage(this.damage ?? CONFIG.ship.harpoonDamage, this.reason || 'Harpooned by whalers.', game);
       this.dead = true;
     }
   }
