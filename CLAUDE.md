@@ -26,8 +26,8 @@ weaker bite, more damage taken, and that zone's predators hunt you. Surviving an
 adaptation you RULE the zone and its predators fear you and flee (pure predators are never food). Then the next zone
 down makes you weak again.
 
-**Second act - the cosmic realm.** Mythical creatures live in the deepest water. At the floor of a rare trench
-(~4500 m, far below the normal ocean - the deepest point) they gather around you and you ascend - one-way - into a godly state where the
+**Second act - the cosmic realm.** Mythical creatures live in the deepest water. Deep inside a rare trench
+(below ~4500 m) they gather around you and you ascend - one-way - into a godly state where the
 environment becomes outer space (an "intergalactic soup" of stars, nebulae, galaxies and planets). It is the same
 game reskinned, with its own food chain of cosmic fish ending in the Star Serpent boss.
 
@@ -96,8 +96,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   `Game.managePopulation`, spawn out of sight, and are removed past `despawnRadius`.
 - **The map is stitched from segments** (`CONFIG.segments`, `World.extend`/`segProfile`/`floorRaw`): beach
   (~80-100 m plateau, beach on the horizon, swimmers), shelf (~150-250 m), open sea (~600-1500 m, ridges), deep
-  sea (~2200-2600 m, pillars, kraken) and **open ocean** (`pelagic`, ~3800-4000 m, flat, no ridges or pillars: the
-  late game is mostly open ocean where you never hit bottom - ~75-89% from mid-game on). The map doesn't have to make geographic sense. Each new segment is rolled
+  sea (~2200-2600 m, pillars, kraken) and **open ocean** (`pelagic`: the ABYSS HAS NO REACHABLE BOTTOM - the seabed is
+  ~9000-9500 m down, far below even a maxed whale's dive limit (~7100 m), flat, no ridges or pillars; the late game
+  is mostly open ocean - ~75-89% from mid-game on). The map doesn't have to make geographic sense. Each new segment is rolled
   with weights that slide with `Game.progress()` (average of size and upgrade-level progress): a new whale finds
   mostly shelf/open sea and a developed whale is in deep sea most of the time (weights use progress^`progressCurve`,
   so the deep mix arrives early); beaches are rare. **There is no memory of old places:** segments are decided a
@@ -133,13 +134,12 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
   kill one (`Game.finishPrey`: adaptation, no meal); once you rule their zone they flee from you. Never edible.
-- **The ascension** (`Game.updateAscension`, `CONFIG.ascension`): rare `trench` segments (~4500 m, no ridges; none for a new
-  whale, ~1 per 70,000-110,000 units late) are the deepest point: a steep shaft only a full-grown whale with
-  Pressure Tolerance upgrades can reach the bottom of (`world.depth` 12500 covers it). Within
-  `triggerDist` of the trench floor a slow ritual starts (~26 s, `gatherTime`): the mythical creatures arrive one by
+- **The ascension** (`Game.updateAscension`, `CONFIG.ascension`): rare `trench` segments (bottomless too, ~10 km; none
+  for a new whale, ~1 per 70,000-110,000 units late; `world.depth` 26000 covers it). Over a trench, diving below
+  `triggerM` (4500 m - a full-grown whale needs 2 Pressure Tolerance levels) starts a slow ritual (~26 s, `gatherTime`): the mythical creatures arrive one by
   one out of the dark (`arriveEvery`), circle you and slowly close the ring (`Fauna.orbit`, `ringTighten`), phase
   messages appear, a violet glow builds, and only in the last seconds a white flash takes you into the cosmic realm
-  (`Game.enterCosmic`). Rising `leaveMult` x `triggerDist` off the floor breaks the ritual. One-way once it completes.
+  (`Game.enterCosmic`). Rising above `triggerM - leaveM` (or leaving the trench) breaks the ritual. One-way once it completes.
 - **The cosmic realm** (`game.cosmic`, `whale.cosmic`, `CONFIG.cosmic`): a new `World` with `{ cosmic: true }` (only
   'void' segments, cosmic rock floor, no decor/cables), backdrop `drawCosmos` (parallax nebulae, stars, spiral
   galaxies, planets), flat light darkness so stars and glows stay bright. Godly rules: no air, no pressure, no
@@ -423,8 +423,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Darkness is real.** All world drawing happens *before* the darkness overlay. Only sonar echoes, bioluminescent
   specks, the player's faint self-outline and the HUD are drawn after it.
 - Side view: x is horizontal, y increases **downward**, the water surface is y = 0, the sky is y < 0.
-- **Real-world scales.** Depth: 1 unit = `metersPerUnit` (0.4 m); the normal seabed is ~3000 m at most, the deepest a
-  sperm whale dives (only the mythical trench goes deeper, ~4500 m). Bodies use `bodyMetersPerUnit` (0.026 m), so the whale is a 4.7 m calf at size 1 and a 14 m
+- **Real-world scales.** Depth: 1 unit = `metersPerUnit` (0.4 m); reachable seabeds go to ~2600 m (deep sea); the
+  open ocean and trenches are bottomless (floors ~9-10 km, never reachable). Bodies use `bodyMetersPerUnit` (0.026 m), so the whale is a 4.7 m calf at size 1 and a 14 m
   adult at size 3, and every species has its real length and real depth range (see comments in `CONFIG.species`;
   the food chain is ordered by real size). Max dive depth grows with size (1000 m -> 3000 m, Pressure Tolerance
   upgrade); deeper than that the pressure hurts.

@@ -5,7 +5,7 @@ const CONFIG = {
   // populated within activeRadius of the whale and removed beyond despawnRadius.
   // Both radii are multiplied by size^growth.viewExp as the whale grows (the camera zooms out).
   world: {
-    depth: 12500, skyHeight: 500, // deepest point = the trench floor (~4500 m)
+    depth: 26000, skyHeight: 500, // deepest point (~10 km): the abyss has no reachable bottom
     chunkWidth: 1600,
     activeRadius: 4500, despawnRadius: 5500,
     shelfDepth: 520, abyssDepth: 6500,   // used to scale roughness/ridges between shallow and deep segments
@@ -26,10 +26,11 @@ const CONFIG = {
       shelf: { weight: [0.12, 0.005], width: [1800, 3500], depth: [375, 625] },   // ~150-250 m
       open:  { weight: [0.55, 0.04], width: [3000, 7000], depth: [1500, 3750] }, // ~600-1500 m
       deep:  { weight: [0.30, 0.15], width: [3500, 8000], depth: [5500, 6500] }, // ~2200-2600 m
-      // open ocean: the late game. The seabed is ~3800-4000 m down (beyond a full-grown whale's 3000 m without
-      // Pressure Tolerance), flat: no ridges, no pillars - you never hit bottom
-      pelagic: { weight: [0, 0.75], width: [6000, 14000], depth: [9500, 10000] },
-      trench: { weight: [0, 0.06], width: [4200, 5200], depth: [11100, 11400] }, // ~4500 m: the deepest point (ascension)
+      // open ocean: the late game. The abyss has NO reachable bottom: the seabed is ~9000-9500 m down, far below even a
+      // maxed whale's dive limit (~7100 m with every Pressure Tolerance level + quest bonus) - flat, no ridges or pillars
+      pelagic: { weight: [0, 0.75], width: [6000, 14000], depth: [22500, 23750] },
+      // trench (ascension): even deeper and also bottomless; the ritual starts by DEPTH there (ascension.triggerM)
+      trench: { weight: [0, 0.06], width: [4200, 5200], depth: [25000, 25500] },
     },
     start: { type: 'shelf', halfWidth: 900, neighbour: 'open' },
     // lookahead: segments are decided this far beyond the loaded area (short, so they reflect your progress now).
@@ -471,7 +472,9 @@ const CONFIG = {
   // circle you and close the ring to ringTighten of its size; a violet glow builds, messages mark the phases, and the
   // white flash comes in the last flashTime/2 s. Rising more than leaveMult x triggerDist off the floor breaks it.
   // Then the ocean becomes outer space for good (one-way). See Game.updateAscension.
-  ascension: { triggerDist: 260, leaveMult: 2, gatherTime: 26, flashTime: 4, ringCount: 10, ringRadius: 300,
+  // triggerM: in a trench segment the ritual starts once you are this deep (needs Pressure Tolerance: a full-grown whale
+  // reaches 3000 m, x1.24 per level); rising above triggerM - leaveM breaks it
+  ascension: { triggerM: 4500, leaveM: 250, triggerDist: 260, leaveMult: 2, gatherTime: 26, flashTime: 4, ringCount: 10, ringRadius: 300,
                ringSpeed: 0.08, ringTighten: 0.55, arriveEvery: 1.3, startFar: 3, arriveSpeed: 120,
                messages: [[0, 'The deepest point. Something stirs in the dark...'],
                           [7, 'They are coming. Ancient shapes circle you.'],

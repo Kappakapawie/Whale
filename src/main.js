@@ -116,22 +116,23 @@ class Game {
   // The food chain of the realm you are in (the ocean, or the cosmic one after the ascension).
   realmSpecies() { return CONFIG.species.filter(sp => !!sp.cosmic === this.cosmic); }
 
-  // ------------------------------------------------------------ the ascension (trench floor -> cosmic realm)
-  // Reaching the floor of a trench segment (~2900 m) gathers the mythical creatures in a ring around you; after
+  // ------------------------------------------------------------ the ascension (deep in a trench -> cosmic realm)
+  // Diving below ascension.triggerM (4500 m) over a trench segment gathers the mythical creatures in a ring around you; after
   // gatherTime there is a flash and you are in outer space for good (one-way).
   updateAscension(dt) {
     const w = this.whale, A = CONFIG.ascension;
     this.ascendFx = Math.max(0, this.ascendFx - dt / A.flashTime);
     if (this.cosmic || !w.alive) return;
-    const aboveFloor = this.world.floorAt(w.x) - w.y, onTrench = this.world.segAt(w.x).type === 'trench';
+    // the abyss is bottomless: in a trench the ritual starts by depth (deep enough), not at a floor
+    const depthM = w.y * CONFIG.metersPerUnit, onTrench = this.world.segAt(w.x).type === 'trench';
     if (!this.ascend) {
-      if (!onTrench || aboveFloor > A.triggerDist * w.size) return;
+      if (!onTrench || depthM < A.triggerM) return;
       this.ascend = { t: 0, spawned: 0, said: 0 };
       return;
     }
     const g = this.ascend;
     // leaving the floor breaks the ritual: the creatures lose interest and drift off
-    if (!onTrench || aboveFloor > A.triggerDist * A.leaveMult * w.size) {
+    if (!onTrench || depthM < A.triggerM - A.leaveM) {
       for (const f of this.fauna) if (f.orbit) f.orbit = null;
       this.ascend = null; this.ascendFx = 0;
       this.say(A.brokenText, 4, '#d8c8ff');
