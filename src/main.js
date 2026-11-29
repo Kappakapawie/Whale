@@ -31,7 +31,7 @@ class Game {
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
-    this.fauna = []; this.outposts = []; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
+    this.fauna = []; this.outposts = []; this.warships = []; this.depthMines = []; this.warAlert = false; this.swimmers = []; this.wanted = 0; this.wantedT = 0; this.intelT = 0; this.carcasses = [];
     this.quests = new Quests(this);
     this.locks = new Map(); this.acquired = new Map(); // Echo Lock state
     this.time = 0; this.flash = 0; this.popTimer = 0;
@@ -494,7 +494,7 @@ class Game {
 
   allSolids() {
     return [...this.world.solids, ...this.world.cables.map(c => c.solid), ...(this.kraken ? this.kraken.solids : []), ...this.fauna.map(f => f.solid), ...this.swimmers.map(s => s.solid), ...outpostSolids(this), ...kelpSolids(this), ...this.carcasses.map(c => c.solid),
-            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid),
+            ...this.world.floraSolids, ...this.prey.map(p => p.solid), ...this.prey.flatMap(p => p.trailSolids || []), ...[...this.prey, ...this.fauna].flatMap(h => h.pilots ? h.pilots.map(f => f.solid) : []), ...(this.gobble ? [this.gobble.solid] : []), ...this.orcas.map(o => o.solid), ...this.ships.map(s => s.solid), ...warshipSolids(this),
             ...this.subs.map(s => s.solid), ...this.torpedoes.map(t => t.solid)];
   }
 
@@ -1140,6 +1140,7 @@ class Game {
     this.updateGore(dt);
     updateEnemyPings(this, dt);
     updateOutposts(this, dt); // balloon outposts, their divers and the energy harvest
+    updateWarships(this, dt); // warships after you once you attacked a balloon
     updateKelp(this, dt); // kelp strands that swallow sonar
     this.updateDay(dt);
     this.soakZone(dt);

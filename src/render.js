@@ -199,6 +199,7 @@ function drawGame(game) {
   }
   drawKelp(ctx, game, px); // kelp strands (they swallow sonar)
   drawOutposts(ctx, game, inView, t); // anchored balloons and their divers
+  drawWarships(ctx, game); // warships and their depth mines
   for (const tp of game.torpedoes) {
     ctx.fillStyle = '#5a6068'; tracePoly(ctx, tp.poly); ctx.fill();
     ctx.fillStyle = 'rgba(220,240,255,0.35)'; // bubble trail
@@ -207,6 +208,7 @@ function drawGame(game) {
   for (const s of game.ships) drawShip(ctx, s);
   ctx.fillStyle = '#c9c2b0';
   for (const h of game.harpoons) {
+    if (h.shell) { ctx.beginPath(); ctx.arc(h.x, h.y, 9, 0, TAU); ctx.fill(); continue; } // a cannon shell
     tracePoly(ctx, transformShape(SHAPES.harpoon, h.x, h.y, h.angle, h.lob ? CONFIG.ship.lobScale : 1)); ctx.fill();
     if (h.from) { // a diver's speargun line
       ctx.strokeStyle = 'rgba(220,210,180,0.45)'; ctx.lineWidth = px;
@@ -308,6 +310,7 @@ function drawGame(game) {
   if (game.kraken) drawKrakenLash(ctx, game.kraken, t, px);
   drawTorpedoNoise(ctx, game, px); // torpedoes are loud: always visible, even in the dark
   drawLobs(ctx, game, px); // long-range harpoons: a bright streak across the sky
+  drawWarLights(ctx, game, px); // depth-mine lights and explosions
   drawRadGlow(ctx, game, px); // radioactive whale: neon green aura, wider per fish eaten
   drawOutpostEnergy(ctx, game, px); // the balloons' cosmic energy, pulsing up the envelope
   drawToxic(ctx, game, px); // glowing leaks from radioactive barrels
@@ -1073,23 +1076,9 @@ function drawHUD(ctx, game) {
       ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-8, -10); ctx.lineTo(-8, 10); ctx.closePath(); ctx.fill();
       ctx.restore();
       ctx.fillStyle = 'rgba(255,170,140,0.9)'; ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText(tp.lob ? 'HARPOON' : 'TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
+      ctx.fillText(tp.shell ? 'SHELL' : tp.lob ? 'HARPOON' : 'TORPEDO', ex, ey + 22); ctx.textAlign = 'left';
     }
-    // Propeller noise indicator (direction only)
-    for (const sh of game.ships) {
-      const d = dist(sh.x, sh.y, w.x, w.y);
-      if (d > CONFIG.ship.hearingRange * w.size || w.y < 0) continue;
-      const sx = (sh.x - game.cam.x) * game.cam.z, sy = (sh.y - game.cam.y) * game.cam.z;
-      if (sx > 0 && sx < W && sy > 0 && sy < H) continue;
-      const a = Math.atan2(sy - H / 2, sx - W / 2);
-      const ex = clamp(W / 2 + Math.cos(a) * W, 40, W - 80), ey = clamp(H / 2 + Math.sin(a) * H, 140, H - 40);
-      ctx.save(); ctx.translate(ex, ey); ctx.rotate(a);
-      ctx.fillStyle = `rgba(255,165,70,${0.4 + 0.5 * (1 - d / (CONFIG.ship.hearingRange * w.size))})`;
-      ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -9); ctx.lineTo(-8, 9); ctx.closePath(); ctx.fill();
-      ctx.restore();
-      ctx.fillStyle = 'rgba(255,190,120,0.8)'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('propellers', ex, ey + 22); ctx.textAlign = 'left';
-    }
+    // (the 'propellers' edge arrow for ships you can hear was removed at the user's request)
 
     // Crosshair with cooldown rings (only while playing; menus use the normal mouse cursor)
     const mx = game.input.mx, my = game.input.my;

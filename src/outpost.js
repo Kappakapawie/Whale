@@ -121,6 +121,7 @@ function updateOutposts(game, dt) {
       d.dead = true; game.sfx.chomp(0.6); game.spawnGore(d.x, d.y, d.bodyRadius(), 'old');
       w.energy = Math.min(w.stats.maxEnergy, w.energy + O.diverEnergy); w.mass += O.diverMass; w.score += O.diverScore; w.eaten++;
       game.popup(d.x, d.y - 30, 'DIVER', '#ffd166');
+      raiseWarAlert(game);
     }
     o.divers = o.divers.filter(d => !d.dead);
     if (o.state === 'guarded') {
@@ -136,6 +137,7 @@ function updateOutposts(game, dt) {
       const on = w.alive && w.canReach(wp[0], wp[1], H.weakReach * b.scale);
       o.absorbing = on;
       if (on) {
+        raiseWarAlert(game);
         if (!o.harvestT) game.say('You bite into the balloon\'s weak point - hold on and drink its energy.', 3, '#d8b8ff');
         const k = dt / H.time;
         o.harvestT += dt;
@@ -166,6 +168,11 @@ function callOutpostSub(game, o) {
   }
 }
 
+function raiseWarAlert(game) { // you attacked a balloon outpost: warships hunt you from now on (warships.js)
+  if (game.warAlert) return;
+  game.warAlert = true;
+  game.say('The outpost radioed for help - WARSHIPS are hunting you now. Mind the surface and their depth mines.', 6, '#ffb48a');
+}
 function balloonWeakPoint(b) { const H = CONFIG.outpost.harvest; return transformShape([H.weakAt], b.x, b.y, b.angle, b.scale)[0]; }
 function outpostSolids(game) {
   const out = [];

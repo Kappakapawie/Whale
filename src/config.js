@@ -313,7 +313,8 @@ const CONFIG = {
   // Gobble (life.js updateGobble/drawGobble): a small, round, big-eyed fish that sometimes adopts you and follows you
   // around (keeps up even when you sprint), hovering just behind your head. Careless turns can swallow it - it is
   // edible (a tiny snack) and gone for good then. It glows faintly so you can see it in the deep. One at a time.
-  gobble: { chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, radius: 0.45, radiusGrow: 0.7, // radius: its slot distance in body lengths at size 1, x (1 + radiusGrow x (size - 1))
+  // reefMystery: lead Gobble to a coral reef (within reefRange of one) and it settles there: +1 mystery point
+  gobble: { reefMystery: 1, reefRange: 350, chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, radius: 0.45, radiusGrow: 0.7, // radius: its slot distance in body lengths at size 1, x (1 + radiusGrow x (size - 1))
             glow: [170, 230, 255] },
 
   // The deep crowd: below fromM metres, `share` of all spawns land within `band` metres of your depth (Game.depthNearYou)
@@ -507,6 +508,19 @@ const CONFIG = {
              colors: ['#b8402f', '#e9dcc0', '#2f5f8a', '#e9dcc0'],
              energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
                        colors: ['190,120,255', '110,210,255', '255,120,220'] } },
+
+  // Warships (src/warships.js): after you first attack a balloon outpost (eat a diver or bite its weak point:
+  // game.warAlert) `count` warships hunt you for good - bigger than whalers (`scale`), sailing to where they think you
+  // are (trackError x size, re-planned every rethink s, leading your heading by `lead` s). Within mineRange x size of
+  // you (horizontally) they drop DEPTH MINES every mineCooldown s: they sink (mineSink), blink red, and explode when
+  // you come within mineTrigger x your body (or after mineLife s / at the bottom): up to mineDamage within blastRadius
+  // x your body, pushing you away. At the surface (surfaceShotDepth x size) their CANNONS shell you from up to
+  // cannonRange x sqrt(size): ballistic shells (shellSpeed), cannonDamage each - more than a whaler's harpoon (28).
+  warship: { count: 2, scale: 1.8, speed: 75, lead: 2, trackError: 300, rethink: [3, 6], spawnDist: [2600, 3600],
+             mineRange: 450, mineCooldown: 5, mineSink: 60, mineSize: 16, mineTrigger: 90, mineLife: 45, mineDamage: 40,
+             blastRadius: 220, blastPush: 320, blastTime: 0.8,
+             cannonRange: 2600, cannonCooldown: 4.5, cannonSpread: 0.025, shellSpeed: 1150, shellLife: 5, cannonDamage: 45,
+             surfaceShotDepth: 60 },
 
   // Zones - the core loop: arrive weak, adapt, rule, dive deeper and be weak again. The ocean has three zones by depth
   // (`top` in world units; the cosmic realm is a fourth). In a zone you are not adapted to, your stats are cut by

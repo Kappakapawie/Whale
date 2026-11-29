@@ -1416,9 +1416,18 @@ function updateGobble(game, dt) {
   }
   g.stay -= dt; g.len = g.length = G.size * Math.max(1, w.bodyScale() * 0.8); // stays visible as you grow
   if (g.stay <= 0 && !g.leaving) g.leaving = true;
+  if (!g.leaving && !g.home) { // led to a coral reef: it settles there - and you earn a mystery point
+    const reef = (game.world.reefs || []).find(r => Math.abs(g.x - r.x) < r.w / 2 + G.reefRange && Math.abs(g.y - (r.y - r.h)) < G.reefRange + r.h);
+    if (reef) {
+      g.home = reef; g.leaving = true; w.mystery = (w.mystery || 0) + G.reefMystery;
+      game.popup(g.x, g.y - 30, `HOME!  +${G.reefMystery} MYSTERY POINT`, '#d8b8ff');
+      game.say('You led your little follower home to the reef. +1 mystery point.', 5, '#d8b8ff');
+    }
+  }
   const L = 190 * w.bodyScale(), c = Math.cos(w.angle), s = Math.sin(w.angle);
   let tx, ty;
-  if (g.leaving) { tx = g.x + (g.x - w.x); ty = g.y + (g.y - w.y); }
+  if (g.home) { tx = g.home.x + Math.sin(game.time * 0.7 + g.ph) * g.home.w * 0.3; ty = g.home.y - g.home.h * 0.6; } // swims down into its reef
+  else if (g.leaving) { tx = g.x + (g.x - w.x); ty = g.y + (g.y - w.y); }
   else { // a slot just above and behind your head, wobbling about
     const R = L * G.radius * (1 + G.radiusGrow * Math.max(0, w.size - 1)); // further away the bigger you are
     tx = w.x + c * L * 0.1 - s * R * (w.vx >= 0 ? 1 : -1) + Math.sin(game.time * 1.3 + g.ph) * R * 0.3;
@@ -1432,8 +1441,8 @@ function updateGobble(game, dt) {
   const hl = g.len * 0.6, hw = g.len * 0.45, ca = Math.cos(g.a), sa = Math.sin(g.a);
   g.solid.poly = [[g.x + ca * hl, g.y + sa * hl], [g.x - sa * hw, g.y + ca * hw], [g.x - ca * hl, g.y - sa * hl], [g.x + sa * hw, g.y - ca * hw]];
   refreshSolid(g.solid);
-  if (g.leaving && dist(g.x, g.y, w.x, w.y) > 900 * w.size) { game.gobble = null; game.say('Your little follower swam off.', 3, '#bfe3ff'); return; }
-  if (w.canReach(g.x, g.y, g.len * 0.4)) { // oops
+  if (g.leaving && dist(g.x, g.y, w.x, w.y) > 900 * w.size) { game.gobble = null; if (!g.home) game.say('Your little follower swam off.', 3, '#bfe3ff'); return; }
+  if (!g.home && w.canReach(g.x, g.y, g.len * 0.4)) { // oops
     g.dead = true; game.gobble = null; game.sfx.chomp(0.15);
     w.energy = Math.min(w.stats.maxEnergy, w.energy + G.energy); w.mass += G.mass; w.eaten++;
     game.popup(g.x, g.y - 20, 'gulp... oops', '#bfe3ff');

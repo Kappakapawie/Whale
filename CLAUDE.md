@@ -146,6 +146,13 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   a soft halo), drawn after the darkness so you see it in the deep; it drains while you harvest and is gone after.
   Both the balloon and the divers can be ECHO-LOCKED, learned quickly (`scans`: full image 30, lock 60 -
   `Game.scanNeed`). The anchor line is a terrain solid (echoes cyan).
+- **Warships** (`src/warships.js`, `CONFIG.warship`, `Warship`/`DepthMine`, `updateWarships`/`drawWarships`/`drawWarLights`/
+  `warshipSolids`; `raiseWarAlert` in outpost.js): once you ATTACK your first balloon outpost (eat a diver or bite its
+  weak point) `game.warAlert` is set for good and `count` (2) grey warships hunt you - bigger than the whalers, with gun
+  turrets. They sail to where they think you are and, when roughly above you, drop DEPTH MINES that sink, blink red and
+  explode when you come close (or at the bottom / after `mineLife`): blast damage and a push, a bright flash after the
+  darkness. At the surface their CANNONS shell you (ballistic shells, `cannonDamage` 45 vs a whaler harpoon's 28; edge
+  arrow "SHELL"). Tested: ~15 mines in 80 s; about 20 shells a minute between two ships at the surface.
 - **Zones** (`CONFIG.zones`, `Game.zoneAt`/`updateZone`/`gainAdapt`/`soakZone`, `whale.adapt`, `whale.apex`): the
   Shallows (0-600 m), the Deep (600-2000 m) and the Abyss (2000 m+). In a zone you
   don't rule, stats are cut by `penalty` x (1 - adaptation) (speed, accel, bite down; damage taken, air use up -
@@ -443,6 +450,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   follows you around for a few minutes, hovering above and behind your head and keeping up even when you
   sprint. It keeps further away the bigger you are (`gobble.radius` body lengths x (1 + `radiusGrow` x (size - 1)): ~1 body
   length at full size). It glows faintly. Turn carelessly and your jaw can gobble it up (a tiny snack, and it's gone).
+  Lead it to a CORAL REEF (within `reefRange`) and it settles there for good: +`reefMystery` (1) MYSTERY POINT.
 - **Stonefish** (fauna `venom`, `CONFIG.poison`): camouflaged stone-coloured fish lying still on shallow seabeds
   (60-700 units floors). Edible (green on sonar), but eating one POISONS you: health drains, no regen, slower swim,
   a green pulse at the screen edges and the HP bar becomes a blinking VENOM bar (`whale.poisonT`).
@@ -478,6 +486,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Creature colors: green, blue and yellow.** Echoes, holograms and indicators for creatures are GREEN only for the
   species you are hunting (your top species), the seafloor's BLUE (`sonar.colors.old`) for food you have outgrown plus carcasses,
   swimmers and stonefish, and YELLOW for everything else (`Game.echoClass`). Terrain is cyan. Never make creatures red.
+- **No ship arrow**: the old orange 'propellers' edge arrow for ships you could hear was removed at the user's request.
 - **Learned creatures off-screen.** When a 100%-scanned creature is pinged outside the screen, an edge arrow with a
   small silhouette points to it (`drawLearnedIndicators`), like the propeller indicator.
 - **Fish keep to open water and schools stay together.** Free swimmers look ahead and steer away from terrain
@@ -556,6 +565,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/entities.js` | `SHAPES`, `Whale` (growth, upgrades), `Prey` (all species), `Pod` + `Orca`, `Ship` + `Harpoon` |
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
+| `src/warships.js` | Warships (after you attack a balloon): depth mines and surface cannons |
 | `assets/` | The user's art (.psd sources + exported .png): Echo Hunter calm/angry eyes |
 | `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
 | `tools/model-sheet.js` | Renders every 3D creature model from five angles into `docs/creature-sheet.png` (Playwright) |
