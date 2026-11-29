@@ -70,9 +70,8 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   reacts instantly, and a sonar hit locks the current plan for that long (`Creature.lockPlan`). For fully scanned
   species (100%), the sonar also reveals that committed path as a dotted arrow from the nose
   (`Creature.predictPath`, `drawPath`). It is still a snapshot from the moment of the click.
-- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Lock and Echo
-  Memory can never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`; in the Evolve
-  menu they sit in a framed box under Echo Focus that says it must come first - `upgradeMenuLayout`): the nearest ones
+- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Memory can
+  never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`): the nearest ones
   get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
   Terrain, plants and the kraken are not limited. **Off-screen the sonar only picks up the prey you hunt** (green):
   any other creature outside the view gives nothing (`sonar.offscreenOnlyPrey`).
@@ -300,10 +299,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Lock, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike). A nested skill can never have more
+  (Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike) - and Echo Lock, its own main skill, open from the
+  start (it still only works on fully learned creatures). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
-  the three Evolve choices first. Echo Lock also needs Echo Focus AND Echo Memory fully
-  levelled first (`requiresFull`) - quests never offer it before that (and a stale reward turns into a point). The Evolve screen (surface only) offers THREE random
+  the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
+  uses it now.) The Evolve screen (surface only) offers THREE random
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
@@ -503,12 +503,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
-- **Day/night cycle** (`CONFIG.dayNight`, `Game.updateDay`, `DAYLIGHT.k` in util.js, `drawSky`): one day lasts
-  `length` s (8 min). The sky runs through night, dawn, day and dusk (`SKY_KEYS`) with a sun and a crescent moon on
-  arcs, stars at night and drifting clouds tinted by the time of day. Days are warm, nights cool: the water gets a
-  warm or blue cast, light shafts and caustics fade at night, and the darkness overlay is rebuilt as daylight
-  changes. Night is real gameplay: `lightAt` includes daylight (down to `nightLight`), so the deep starts shallower,
-  orcas see you less well and stealth works better.
+- **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
+  behind that flag). **The sky is magical and hazy** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl
+  gradient, a big soft glowing sun with faint slow rays, three parallax layers of soft clouds, mist bands lying over
+  the horizon and slow glittering light motes.
 - **Stat bars**: 8 px rounded bars with a soft glow, bold labels and a dark backing panel (no numbers), in classic
   readable colours (`BARS` in render.js): red health (yellow-green VENOM while poisoned), blue air, amber food,
   violet size, green zone (gold when ruled).

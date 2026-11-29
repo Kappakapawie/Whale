@@ -54,52 +54,60 @@ function skyColors(t) {
 function drawSky(ctx, game, W, H) {
   const z = game.cam.z, horizon = (0 - game.cam.y) * z; // screen y of the water surface
   if (horizon <= 0) return;
-  const hy = Math.min(horizon, H), [top, hor] = skyColors(game.dayT), k = DAYLIGHT.k, t = game.time;
-  const g = ctx.createLinearGradient(0, horizon - CONFIG.world.skyHeight * z, 0, horizon);
-  g.addColorStop(0, `rgb(${top})`); g.addColorStop(1, `rgb(${hor})`);
+  const S = CONFIG.sky, t = game.time, hy = Math.min(horizon, H), band = Math.min(horizon, H * 0.6);
+  const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  // a soft pastel gradient: periwinkle above, lilac in the middle, a warm pearly glow at the horizon
+  const top = horizon - CONFIG.world.skyHeight * z, g = ctx.createLinearGradient(0, Math.min(top, horizon - band * 1.2), 0, horizon);
+  g.addColorStop(0, rgb(S.top)); g.addColorStop(0.55, rgb(S.mid)); g.addColorStop(1, rgb(S.horizon));
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
-  const band = Math.min(horizon, H * 0.6);
-  // stars
-  if (k < 0.8) {
-    for (let i = 0; i < 140; i++) {
-      const sx = ((hash(i, 3) * W * 1.5 - game.cam.x * z * 0.02) % W + W) % W, sy = horizon - hash(i, 7) * band;
-      if (sy < 0) continue;
-      ctx.fillStyle = `rgba(230,236,255,${((1 - k / 0.8) * (0.4 + 0.5 * Math.sin(t * (1 + hash(i, 9) * 2) + i))).toFixed(3)})`;
-      ctx.fillRect(sx, sy, 1.5, 1.5);
+  // the sun: a big soft glow with slow, faint rays
+  const sx = W * S.sunX - game.cam.x * z * 0.01 % W, sy = horizon - band * S.sunY;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, S.sunGlow);
+  sg.addColorStop(0, 'rgba(255,250,235,0.7)'); sg.addColorStop(0.1, 'rgba(255,236,210,0.3)'); sg.addColorStop(0.45, 'rgba(255,210,220,0.08)'); sg.addColorStop(1, 'rgba(255,200,220,0)');
+  ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(sx, sy, S.sunGlow, 0, TAU); ctx.fill();
+  for (let i = 0; i < S.rays; i++) {
+    const a = i / S.rays * TAU + t * 0.015, w2 = 0.06 + 0.04 * Math.sin(t * 0.3 + i), L = S.sunGlow * (1.6 + 0.5 * Math.sin(t * 0.2 + i * 2));
+    ctx.fillStyle = `rgba(255,240,220,${(0.022 + 0.014 * Math.sin(t * 0.5 + i)).toFixed(3)})`;
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a - w2) * L, sy + Math.sin(a - w2) * L); ctx.lineTo(sx + Math.cos(a + w2) * L, sy + Math.sin(a + w2) * L); ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,252,240,0.95)'; ctx.beginPath(); ctx.arc(sx, sy, 18, 0, TAU); ctx.fill();
+  ctx.restore();
+  // layered clouds: far ones small, pale and slow, near ones big and soft (parallax)
+  for (let L = 0; L < S.cloudLayers; L++) {
+    const depth = (L + 1) / S.cloudLayers, cell = 300 + 260 * depth, ox = game.cam.x * z * (0.05 + 0.2 * depth) - t * (2 + 5 * depth);
+    for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
+      const h = hash(gx, 21 + L * 7); if (h > 0.75) continue;
+      const cx = gx * cell - ox + h * 180, cy = horizon - (0.25 + 0.55 * hash(gx, 33 + L)) * band * (1.1 - depth * 0.3), sc = (0.5 + h) * (0.6 + 0.7 * depth);
+      if (cy < -80) continue;
+      for (let p = 0; p < 7; p++) {
+        const px2 = cx + (p - 3) * 30 * sc, py = cy + Math.sin(p * 1.7 + gx) * 9 * sc - (p > 1 && p < 5 ? 10 * sc : 0), r = (24 + 14 * Math.sin(p + gx)) * sc;
+        const cg = ctx.createRadialGradient(px2, py, 0, px2, py, r * 1.6);
+        cg.addColorStop(0, `rgba(255,252,255,${(0.45 + 0.35 * depth).toFixed(3)})`); cg.addColorStop(0.6, `rgba(250,238,250,${(0.25 + 0.2 * depth).toFixed(3)})`); cg.addColorStop(1, 'rgba(255,240,250,0)');
+        ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(px2, py, r * 1.6, r * 0.9, 0, 0, TAU); ctx.fill();
+      }
     }
   }
-  // sun and moon on opposite arcs across the screen
-  const arc = (phase, el) => [W * (0.1 + 0.8 * phase), horizon - (0.12 + 0.55 * Math.max(0, el)) * band]; // stays below the HUD
-  const sunPhase = ((game.dayT - 0.25 + 1) % 1) * 2, moonPhase = ((game.dayT - 0.75 + 1) % 1) * 2;
-  if (game.sunElev > -0.1 && sunPhase <= 1) {
-    const [x, y] = arc(sunPhase, game.sunElev), warm = 1 - clamp(game.sunElev * 2, 0, 1);
-    const sg = ctx.createRadialGradient(x, y, 0, x, y, 90);
-    sg.addColorStop(0, `rgba(255,${Math.round(240 - 80 * warm)},${Math.round(200 - 120 * warm)},0.9)`); sg.addColorStop(0.2, `rgba(255,${Math.round(220 - 90 * warm)},150,0.45)`);
-    sg.addColorStop(1, 'rgba(255,200,140,0)');
-    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x, y, 90, 0, TAU); ctx.fill();
-    ctx.fillStyle = `rgb(255,${Math.round(248 - 60 * warm)},${Math.round(225 - 110 * warm)})`; ctx.beginPath(); ctx.arc(x, y, 16, 0, TAU); ctx.fill();
+  // haze: drifting mist bands lying over the horizon
+  for (let i = 0; i < S.mistBands; i++) {
+    const y = horizon - band * (0.04 + 0.11 * i), hgt = band * (0.1 + 0.05 * i), drift = Math.sin(t * 0.05 + i * 1.9) * 40;
+    const mg = ctx.createLinearGradient(0, y - hgt, 0, y + hgt);
+    mg.addColorStop(0, 'rgba(255,236,240,0)'); mg.addColorStop(0.5, `rgba(255,236,240,${(0.22 - 0.04 * i).toFixed(3)})`); mg.addColorStop(1, 'rgba(255,236,240,0)');
+    ctx.fillStyle = mg; ctx.fillRect(drift - 60, y - hgt, W + 120, hgt * 2);
   }
-  if (-game.sunElev > -0.1 && moonPhase <= 1) {
-    const [x, y] = arc(moonPhase, -game.sunElev);
-    const mg = ctx.createRadialGradient(x, y, 0, x, y, 60);
-    mg.addColorStop(0, 'rgba(210,225,255,0.35)'); mg.addColorStop(1, 'rgba(210,225,255,0)');
-    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(x, y, 60, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#e6ecf8'; ctx.beginPath(); ctx.arc(x, y, 11, 0, TAU); ctx.fill();
-    ctx.fillStyle = `rgb(${top})`; ctx.beginPath(); ctx.arc(x + 5, y - 3, 10, 0, TAU); ctx.fill(); // crescent
+  // floating light motes: slow glittering specks in the air
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < S.motes; i++) {
+    const mx = ((hash(i, 3) * W * 1.4 - game.cam.x * z * 0.08 + Math.sin(t * 0.13 + i) * 30 + t * 4 * (0.5 + hash(i, 5))) % W + W) % W;
+    const my = horizon - ((hash(i, 7) * band * 0.95 + t * 3 * (0.3 + hash(i, 11))) % (band * 0.95)) - 6;
+    if (my < 0) continue;
+    const a = 0.08 + 0.22 * Math.sin(t * (0.8 + hash(i, 9) * 2) + i * 3), r = 0.6 + 0.9 * hash(i, 13);
+    if (a <= 0) continue;
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, r * 3);
+    mg.addColorStop(0, `rgba(255,248,220,${a.toFixed(3)})`); mg.addColorStop(1, 'rgba(255,230,240,0)');
+    ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, r * 3, 0, TAU); ctx.fill();
   }
-  // clouds: soft puffs drifting with the wind, tinted by the time of day
-  const dusk = 1 - Math.abs(game.sunElev) * 2.5, cell = 420, ox = game.cam.x * z * 0.25 - t * 6;
-  const cr = Math.round(lerp(lerp(60, 250, k), 255, clamp(dusk, 0, 1) * 0.6)), cgc = Math.round(lerp(lerp(70, 250, k), 170, clamp(dusk, 0, 1) * 0.6)), cb = Math.round(lerp(lerp(110, 255, k), 150, clamp(dusk, 0, 1) * 0.6));
-  for (let gx = Math.floor(ox / cell) - 1; gx <= Math.floor((ox + W) / cell) + 1; gx++) {
-    const h = hash(gx, 21); if (h > 0.8) continue;
-    const cx = gx * cell - ox + h * 200, cy = horizon - (0.35 + 0.5 * hash(gx, 33)) * band, sc = 0.6 + h;
-    if (cy < -60) continue;
-    for (let p = 0; p < 5; p++) {
-      const px2 = cx + (p - 2) * 34 * sc, py = cy + Math.sin(p * 1.7 + gx) * 8 * sc, r = (26 + 14 * Math.sin(p + gx)) * sc;
-      ctx.fillStyle = `rgba(${cr},${cgc},${cb},${(0.16 + 0.22 * k).toFixed(3)})`;
-      ctx.beginPath(); ctx.ellipse(px2, py, r * 1.5, r * 0.75, 0, 0, TAU); ctx.fill();
-    }
-  }
+  ctx.restore();
 }
 
 function drawGame(game) {

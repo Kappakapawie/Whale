@@ -62,7 +62,12 @@ const CONFIG = {
   light: { falloff: 430, maxDarkness: 0.985, blackBelow: 2500 },
   // Day/night cycle: one full day lasts `length` s, starting at `start` (0 = midnight, 0.25 = sunrise, 0.5 = noon,
   // 0.75 = sunset). nightLight = how much sunlight is left at night (darker water, better stealth, worse orca sight).
-  dayNight: { length: 480, start: 0.3, nightLight: 0.35 },
+  // fixed: true = always day (no day/night cycle); the clock stays at `start` (0.5 = noon)
+  dayNight: { fixed: true, length: 480, start: 0.4, nightLight: 0.35 },
+  // The sky above the water: a magical, hazy day - pastel gradient, a soft glowing sun, layered drifting clouds,
+  // mist bands over the horizon and slow floating light motes (render.js drawSky)
+  sky: { top: [150, 175, 225], mid: [214, 200, 236], horizon: [255, 226, 214], sunX: 0.68, sunY: 0.55, sunGlow: 260,
+         rays: 6, cloudLayers: 3, mistBands: 4, motes: 45 },
 
   // Growth: size = 1 + (maxSize - 1) * sqrt(massEaten / massForMax).
   // Size scales the whale's body, speed, lungs, sonar range and the camera zoom.
@@ -142,8 +147,7 @@ const CONFIG = {
     { id: 'wide',       name: 'Wide Beam',       desc: '+30% beam width',       stat: 'sonarConeMult', mult: 1.3, max: 3, cost: 5, requires: 'rapid' },
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 3, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 3, cost: 6 },
-    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6, requires: 'focus',
-      requiresFull: ['focus', 'memory'] }, // only once Echo Focus AND Echo Memory are fully levelled
+    { id: 'echolock',   name: 'Echo Lock',       desc: 'Beam a learned creature twice: track it (+3 s)', stat: 'lockTime', add: 3, max: 3, cost: 6 }, // a main skill: open from the start
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration',    stat: 'echoLifeMult', mult: 1.4, max: 3, cost: 4, requires: 'focus' },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+24% max dive depth', stat: 'maxDepth', mult: 1.24, max: 3, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 3, cost: 5, requires: 'pressure' },

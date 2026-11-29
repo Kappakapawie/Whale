@@ -65,7 +65,7 @@ class Game {
 
   // Day/night: dayT runs 0..1 (0 = midnight, 0.5 = noon). sunElev -1..1; DAYLIGHT.k eases from night to day.
   updateDay(dt) {
-    this.dayT = (this.dayT + dt / CONFIG.dayNight.length) % 1;
+    this.dayT = CONFIG.dayNight.fixed ? CONFIG.dayNight.start : (this.dayT + dt / CONFIG.dayNight.length) % 1; // always day
     this.sunElev = Math.sin((this.dayT - 0.25) * TAU);
     let k = clamp((this.sunElev + 0.15) / 0.45, 0, 1); k = k * k * (3 - 2 * k);
     DAYLIGHT.k = this.cosmic ? 1 : k;
