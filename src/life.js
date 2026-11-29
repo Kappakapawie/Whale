@@ -81,7 +81,7 @@ function startGrab(game, p, need) {
     p.maxHp = preyMaxHp(sp, need);
     p.hp = p.maxHp;
   }
-  p.held = true; p.fleeT = 0;
+  p.held = true; p.fleeT = 0; p.lungeT = 0; // (a Goblin Shark seized mid-lunge stops lunging)
   const G = CONFIG.grab;
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0, chain: 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
@@ -1622,15 +1622,18 @@ function trackerUpdate(o, dt, game) {
   o.lungeCd = (o.lungeCd || 0) - dt;
   const body = 190 * w.bodyScale(), dw = dist(o.x, o.y, w.x, w.y);
   if (!(o.lungeT > 0) && o.lungeCd <= 0 && (o.hitStreak || 0) >= T.lungeAfter && dw < T.lungeRange * body + o.length) {
-    o.hitStreak = 0; o.lungeT = T.lungeTime; o.lungeHit = false; o.lungeCd = T.lungeCooldown;
     const v = T.lungeSpeed * w.stats.maxSpeed * w.stats.sprintMultiplier, lead = dw / v; // faster than your sprint
+    // it flies far enough to reach you (and a bit past), never less than lungeMinReach body lengths
+    const reach = Math.max(dw + T.lungeOvershoot * body, T.lungeMinReach * body);
+    o.hitStreak = 0; o.lungeT = Math.min(T.lungeMaxTime, reach / v); o.lungeHit = false; o.lungeCd = T.lungeCooldown;
     const a = Math.atan2(w.y + (w.vy || 0) * lead - o.y, w.x + (w.vx || 0) * lead - o.x);
-    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a; o.planVx = o.vx; o.planVy = o.vy; o.planT = T.lungeTime;
+    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a;
     game.popup(o.x, o.y - o.length * 0.5, 'LUNGE!', '#ff9a5a');
     if (!game.lungeHint) { game.lungeHint = true; game.say(`Its pings found you three times in a row - the ${sp.name} lunges! Swerve, and don't let it lock onto you.`, 5, '#ffcf9a'); }
   }
   if (o.lungeT > 0) { // mid-lunge: committed to its line, homing only a little
     o.lungeT -= dt;
+    if (o.lungeT <= 0) { o.planT = 0; o.planVx = o.vx; o.planVy = o.vy; o.planTurn = o.planTurn || 1.5; } // lunge over: steer normally again next frame
     const want = Math.atan2(w.y - o.y, w.x - o.x), cur = Math.atan2(o.vy, o.vx), v = Math.hypot(o.vx, o.vy);
     const a = cur + clamp(angleDiff(cur, want), -T.lungeTurn * dt, T.lungeTurn * dt);
     o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a;

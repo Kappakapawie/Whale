@@ -396,7 +396,7 @@ class Creature {
       const C = CONFIG.creatures;
       this.planT = C.reactionTime * (1 + rand(-C.reactionJitter, C.reactionJitter));
     }
-    const k = Math.min(1, this.planTurn * dt);
+    const k = Math.min(1, (this.planTurn || turn) * dt); // (a plan set elsewhere - a lunge, a sonar lock - may carry no turn rate)
     this.vx += (this.planVx - this.vx) * k;
     this.vy += (this.planVy - this.vy) * k;
   }
@@ -653,14 +653,15 @@ class Prey extends Creature {
       const v = Math.hypot(this.vx, this.vy), sp2 = v + (sp.fleeSpeed - v) * Math.min(1, FS.accel * dt);
       this.vx = Math.cos(a) * sp2; this.vy = Math.sin(a) * sp2;
     }
+    const bandMin = this.tracking ? Math.min(sp.depthMin, CONFIG.tracker.chaseUpTo) : sp.depthMin; // a tracking Goblin Shark follows you up
     if (!sp.nearFloor) { // stay in the depth band: big deep fish never come up to the surface, even fleeing
-      if (this.y < sp.depthMin) { this.vy += (80 + (sp.depthMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
+      if (this.y < bandMin) { this.vy += (80 + (bandMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
       if (this.y > sp.depthMax) { this.vy -= (80 + (this.y - sp.depthMax) * 2) * dt; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; }
       const A = CONFIG.terrainAvoid;
       this.avoidTerrain(dt, game, clamp(A.minMargin + this.length * A.perLength, A.minMargin, A.maxMargin));
     }
     this.integrate(dt, game, this.bodyRadius());
-    if (!sp.nearFloor) this.keepDepth(this.tracking ? Math.min(sp.depthMin, CONFIG.tracker.chaseUpTo) : sp.depthMin, sp.depthMax); // big deep fish never come up (a tracking Goblin Shark follows you up to the Abyss's top)
+    if (!sp.nearFloor) this.keepDepth(bandMin, sp.depthMax); // big deep fish never come up (a tracking Goblin Shark follows you up to the Abyss's top)
     preyPostMove(this, dt);
     if (this.sp.trailTentacles) updateTrailTentacles(this, game.time); // giant squid: two long tentacles trail along its path
   }
