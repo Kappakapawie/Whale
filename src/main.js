@@ -482,7 +482,10 @@ class Game {
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
   // Echo Lock is learned per species by scanning (no skill): after scansForLock clicks on that kind of creature
-  canLock(o) { return !this.isVeiled(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= CONFIG.sonar.model.scansForLock; }
+  // Echo Lock is impossible only on submarines and the REALLY BIG mythical creatures (length >= mythicNoLockLength:
+  // Sea Serpent, Leviathan); the smaller mythical ones can be locked once learned, though their image stays vague
+  lockProof(o) { return o instanceof Submarine || (this.isMythic(o) && o.def.length >= CONFIG.mythicNoLockLength); }
+  canLock(o) { return !this.lockProof(o) && (this.whale.scans[this.speciesKey(o)] || 0) >= CONFIG.sonar.model.scansForLock; }
   isCreature(o) { return o instanceof Submarine || o instanceof Prey || o instanceof Orca || o instanceof Fauna || o instanceof Swimmer; }
   creatureName(o) { return o instanceof Submarine ? 'Submarine' : o instanceof Prey ? o.sp.name : o instanceof Fauna ? o.def.name : o instanceof Swimmer ? 'Human' : 'Orca'; }
 
@@ -542,7 +545,7 @@ class Game {
       for (const [solid, d] of res.hitSolids) {
         const o = solid.owner;
         if (!this.isCreature(o) || !this.canLock(o)) continue;
-        if (this.isVeiled(o) || (w.scans[this.speciesKey(o)] || 0) < CONFIG.sonar.model.scansForFull) continue; // mythical/subs: never locked
+        if (this.lockProof(o) || (w.scans[this.speciesKey(o)] || 0) < CONFIG.sonar.model.scansForFull) continue; // subs + the giant mythical ones: never locked
         const prev = this.acquired.get(o), reveal = this.time + d / res.speed;
         if (prev !== undefined && this.time - prev < CONFIG.sonar.lockWindow) {
           if (!this.locks.has(o)) this.popup(o.x, o.y - 40 * o.scale, 'ECHO LOCK', '#bfffd0');
@@ -593,7 +596,7 @@ class Game {
     const n = (w.scans[id] || 0) + (count ? 1 : 0);
     w.scans[id] = n;
     if (count && n === M.scansForModel && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
-    if (count && n === M.scansForLock && !mythic && !sub) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
+    if (count && n === M.scansForLock && !this.lockProof(owner)) this.say(`ECHO LOCK learned: ${this.creatureName(owner)} - beam one twice to track it`, 4, '#bfffd0');
     if (count && n === M.scansForFull && !mythic && !sub) {
       const name = this.creatureName(owner);
       this.say(`Sonar image complete: ${name} - keep clicking to learn Echo Lock`, 3, '#9fe8ff');

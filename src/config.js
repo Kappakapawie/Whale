@@ -596,7 +596,8 @@ const CONFIG = {
   // Ambient life (not food): giants, mammals, glowing deep-sea animals and seabed crawlers.
   // glow: points (local shape coords) that emit light in the dark. group: swims with a leader.
   // spawnChance: chance per population check to spawn one when missing (makes giants rare encounters).
-  mythicMax: 1, // mythical creatures near you at the same time (the trench gathering brings its own)
+  mythicMax: 1, // mythical creatures near you at the same time
+  mythicNoLockLength: 800, // mythical creatures this long or longer can never be echo-locked (Sea Serpent 900, Leviathan 1700)
   fauna: [
     // breathes: [min, max] s it can stay down; then it swims up, blows at the surface for a few seconds and dives again
     { id: 'bluewhale', name: 'Blue Whale',     shape: 'baleen',  length: 1100, color: '#4f6a86', depthMin: 30,   depthMax: 1500, count: 1, spawnChance: 0.1, speed: 28, breathes: [50, 110] },

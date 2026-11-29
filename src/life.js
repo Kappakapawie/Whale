@@ -499,23 +499,25 @@ function updateAlgae(game, dt) {
   const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale();
   const wf = A.push * sp + 30, drag = Math.exp(-A.drag * dt), K = A.springBack, t = game.time;
   const ax0 = Math.min(ax[0], ax[2]) - R, ax1 = Math.max(ax[0], ax[2]) + R, ay0 = Math.min(ax[1], ax[3]) - R, ay1 = Math.max(ax[1], ax[3]) + R;
-  // how far the box moved since last frame: wrapped specks are reseeded into exactly the strip that was uncovered
-  // (at least the margin), so the density stays even however fast the camera moves
-  const pb = game.algaeBox || { x: bx0, y: by0 }; game.algaeBox = { x: bx0, y: by0 };
-  const sX = clamp(Math.max(mX, Math.abs(bx0 - pb.x) * 1.05), 1, bw), sY = clamp(Math.max(mY, Math.abs(by0 - pb.y) * 1.05), 1, bh);
+  // the camera zoomed (the box changed size): stretch the haze with it, else its edges would be left empty
+  const pb = game.algaeBox; game.algaeBox = { x: bx0, y: by0, w: bw, h: bh };
+  if (pb && (Math.abs(pb.w - bw) > 0.5 || Math.abs(pb.h - bh) > 0.5)) {
+    const kx = bw / pb.w, ky = bh / pb.h, cx0 = pb.x + pb.w / 2, cy0 = pb.y + pb.h / 2, cx1 = bx0 + bw / 2, cy1 = by0 + bh / 2;
+    for (const a of list) {
+      a.hx = cx1 + (a.hx - cx0) * kx; a.x = cx1 + (a.x - cx0) * kx;
+      a.hy = cy1 + (a.hy - cy0) * ky; a.y = cy1 + (a.y - cy0) * ky;
+    }
+  }
   for (const a of list) {
     a.age += dt;
     // wrap around the camera (home and speck move together), so the haze always surrounds you
-    // a speck that wraps is RESEEDED fresh (new random spot in the off-screen margin it enters, no push, no wake):
-    // moving it with its disturbance would bring your own trail back in front of you
+    // a speck that wraps moves its HOME exactly one box over (so the density stays perfectly even, however you move)
+    // but sits at that home with no push or speed: it never brings its wake (your trail) along to the other side
     const ox = a.hx < bx0 ? 1 : a.hx > bx0 + bw ? -1 : 0, oy = a.hy < by0 ? 1 : a.hy > by0 + bh ? -1 : 0;
     if (ox || oy) {
-      if (a.hx < bx0 - bw * 0.5 || a.hx > bx0 + bw * 1.5 || a.hy < by0 - bh * 0.5 || a.hy > by0 + bh * 1.5) { // a jump (respawn, unstuck, boot): spread anywhere
-        a.hx = bx0 + Math.random() * bw; a.hy = by0 + Math.random() * bh; a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.flash = 0; a.age = 0; continue;
-      }
-      a.hx = ox > 0 ? bx0 + bw - Math.random() * sX : ox < 0 ? bx0 + Math.random() * sX : bx0 + Math.random() * bw;
-      a.hy = oy > 0 ? by0 + bh - Math.random() * sY : oy < 0 ? by0 + Math.random() * sY : by0 + Math.random() * bh;
-      if (!ox && oy) a.hx = bx0 + Math.random() * bw;
+      if (a.hx < bx0 - bw || a.hx > bx0 + 2 * bw || a.hy < by0 - bh || a.hy > by0 + 2 * bh) { // a jump (respawn, unstuck, boot): spread anywhere
+        a.hx = bx0 + Math.random() * bw; a.hy = by0 + Math.random() * bh; a.age = 0;
+      } else { a.hx += ox * bw; a.hy += oy * bh; }
       a.x = a.hx; a.y = a.hy; a.vx = a.vy = 0; a.flash = 0;
     }
     let pushed = 0;

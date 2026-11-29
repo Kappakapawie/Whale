@@ -114,8 +114,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   dragon, bone eel; shapes in fauna.js) are rare: only below ~2400 m, at most `CONFIG.mythicMax` (1) near you at once,
   low `spawnChance` per check. Not food, they
   ignore you; seen by their glow and on sonar. They always stay mysterious: their sonar image never gets past
-  `model.mythicMaxF` (vague, at least `mythicMinError` wrong), never shows a path, can't be echo-locked and
-  never drops its echo lines (`Game.isMythic`).
+  `model.mythicMaxF` (vague, at least `mythicMinError` wrong), never shows a path and never drops its echo lines
+  (`Game.isMythic`). Only the REALLY BIG ones (species length >= `mythicNoLockLength` 800: Sea Serpent, Leviathan) and
+  submarines can never be echo-locked (`Game.lockProof`); Ghost Jelly, Lantern Dragon and Bone Eel can, once learned.
 - **Submarines** (`src/subs.js`, `CONFIG.subs`, `Game.manageSubs`): rare human submarines patrol below 1000 m
   (one at a time, `spawnChance`). While you are WANTED there are `perStar` per star (max `maxSubs`): they hunt you,
   hold a standoff and fire homing torpedoes that turn slowly (dodge with a sharp turn) and run out; speed and reach
@@ -355,8 +356,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (`glide`) turns in wide slow banks; the sleeper shark (`stalk`) weaves in S-curves and lunges; the oarfish hangs
   vertically, head up, while resting. `turnK` sets how fast a body swings to its new heading.
 - **Glowing algae haze** (`CONFIG.algae`, `updateAlgae`/`drawAlgae`): from ~1000 m down a haze of faint glowing specks
-  fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you (a speck whose home leaves the box is RESEEDED fresh in the
-  off-screen margin it enters - never moved with its disturbance, or your own wake would loop back in front of you).
+  fills the view - density by depth from `levels`: fades in by 1100 m, 1.5x as many at 2000 m, 2x at 3000 m - and wraps around the camera so it always surrounds you (a speck whose home leaves the box moves its home exactly
+  one box over - keeping the density even - but restarts AT its home with no push, so your own wake never loops back in
+  front of you; after a big jump specks are spread anywhere; when the camera zooms the haze is stretched with the box).
   Each speck has a home spot: you AND every moving creature (prey, fauna, orcas, subs, reef fish, the kraken - with a
   radius of `fishRadius` x its length, at least `fishMinRadius`) part the haze and the specks drift slowly back
   (`springBack`), leaving a wake. **Negative imprint**: every creature in view, STILL OR MOVING, keeps an ellipse of its body clear
