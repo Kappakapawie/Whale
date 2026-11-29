@@ -432,7 +432,7 @@ class Creature {
     const K = CONFIG.depthKeep;
     if (this.homeY === undefined) this.homeY = this.y;
     let lo = dMin, hi = dMax;
-    if ((this.length || 100 * this.scale) >= K.bigLength) {
+    if ((this.length || 100 * this.scale) >= K.bigLength && !(this.sp && this.sp.tracker)) { // the goblin shark follows you up and down
       const band = clamp(this.homeY * K.homeBand, K.homeBandMin, K.homeBandMax);
       lo = Math.max(lo, this.homeY - band); hi = Math.min(hi, this.homeY + band);
     }
@@ -539,13 +539,15 @@ class Prey extends Creature {
     // attackers: anything with an attack that you can't eat yet (and the boss), unless you rule its zone
     // attackers: too big for you to eat yet, the boss - or simply BIGGER than you (CONFIG.aggression), unless you rule its zone
     const bigger = this.length > CONFIG.aggression.biggerRatio * 190 * w.bodyScale();
-    const attacking = a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) && d < a.range + this.length;
+    const tracked = sp.tracker && trackerUpdate(this, dt, game); // the goblin shark hunts by your sonar pings (life.js)
+    const attacking = !tracked && a && w.alive && this.restT <= 0 && !w.rules(sp) && (!edible || sp.hp || bigger) && d < a.range + this.length;
     if (attacking) {
       this.chaseT += dt;
       if (this.chaseT > a.chaseTime) { this.restT = a.rest; this.chaseT = 0; } // gives up
     } else this.chaseT = Math.max(0, this.chaseT - dt);
 
-    if (attacking) {
+    if (tracked) { /* steered by trackerUpdate */ }
+    else if (attacking) {
       this.steer(w.x, w.y, a.chaseSpeed, dt, 2);
       if (this.attackT <= 0 && this.touches(w)) {
         w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game);
@@ -557,7 +559,7 @@ class Prey extends Creature {
 
     const fleeing = !attacking && this.fleeT > 0;
     if (fleeing) this.luredBy = null; // fear beats the anglerfish's light
-    if (attacking) { /* already steering */ }
+    if (attacking || tracked) { /* already steering */ }
     else if (this.fleeT > 0) {
       this.fleeT -= dt;
       const ST = CONFIG.preyStamina;
@@ -606,7 +608,7 @@ class Prey extends Creature {
       this.stamina = Math.min(1, this.stamina + ST.recoverPerSec * dt);
       if (this.exhausted && this.stamina >= ST.recoverTo) this.exhausted = false;
     }
-    preyMoveExtras(this, dt, game, fleeing, attacking, fleeing && !wasFleeing); // jets, bursts, lunges, ink
+    preyMoveExtras(this, dt, game, fleeing, attacking || tracked, fleeing && !wasFleeing); // jets, bursts, lunges, ink
     if (!sp.nearFloor) { // stay in the depth band: big deep fish never come up to the surface, even fleeing
       if (this.y < sp.depthMin) { this.vy += (80 + (sp.depthMin - this.y) * 2) * dt; if (this.planVy < 0) this.planVy = -this.planVy * 0.5; }
       if (this.y > sp.depthMax) { this.vy -= (80 + (this.y - sp.depthMax) * 2) * dt; if (this.planVy > 0) this.planVy = -this.planVy * 0.5; }

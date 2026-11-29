@@ -485,7 +485,8 @@ function updateAlgae(game, dt) {
     const sp = Math.hypot(c.vx || 0, c.vy || 0);
     if (sp < 3) continue;
     const len = c.length || (c.radius ? c.radius * 2 : 0) || 100 * (c.scale || 1);
-    src.push({ x: c.x, y: c.y, r: Math.max(A.fishMinRadius, len * A.fishRadius), f: A.fishPush * sp + 30 });
+    const wk = (c.sp && c.sp.algaeWake) || 1; // the goblin shark leaves a bigger wake: the way to see it without sonar
+    src.push({ x: c.x, y: c.y, r: Math.max(A.fishMinRadius, len * A.fishRadius) * wk, f: (A.fishPush * sp + 30) * wk });
   }
   const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = A.pushRadius * 190 * w.bodyScale();
   const wf = A.push * sp + 30, drag = Math.exp(-A.drag * dt), K = A.springBack, t = game.time;
@@ -1192,15 +1193,20 @@ function fightOdds(game, o) {
 
 // The weak point of a big creature, in world coordinates (null for small ones).
 function weakPointOf(o, x = o.x, y = o.y, angle = o.angle, scale = o.scale) {
-  const P = CONFIG.perfection, mythic = o.def && o.def.mythic;
-  if (!mythic && !((o.length || 0) >= P.weakMinLength)) return null;
+  const P = CONFIG.perfection;
+  if (!((o.length || 0) >= P.weakMinLength)) return null;
   if (!o.shapeName) return null;
   return transformShape([P.weakAt], x, y, angle, scale)[0];
+}
+// Echo Hunter only works on BIG PREY: something you can eat that is bigger than you (perfection.biggerThan x your body).
+function isHunterTarget(game, o) {
+  const w = game.whale;
+  return o instanceof Prey && !o.dead && !o.sp.hunter && w.canEat(o.sp) && o.length > CONFIG.perfection.biggerThan * 190 * w.bodyScale();
 }
 // Is your jaw on this creature's weak point right now (and do you know where it is)?
 function weakHit(game, o) {
   const w = game.whale;
-  if (!(w.stats.perfection > 0)) return false;
+  if (!(w.stats.perfection > 0) || !isHunterTarget(game, o)) return false;
   const wp = weakPointOf(o);
   return !!wp && w.canReach(wp[0], wp[1], (o.length || 100) * CONFIG.perfection.weakReach);
 }
@@ -1208,7 +1214,7 @@ function weakHit(game, o) {
 // Drawn with each hologram (so it never shows more than the echo did): a little face for your odds, and the weak point.
 function drawPerfection(ctx, game, m, mx, my, a, px) {
   const o = m.owner, P = CONFIG.perfection;
-  if (!o || o.dead) return;
+  if (!o || o.dead || !isHunterTarget(game, o)) return; // only big prey you can eat
   const len = o.length || 100 * (o.scale || 1);
   drawHunterEye(ctx, game, o, m, mx, my, a, px, len);
   const wp = weakPointOf(o, mx, my, m.angle, m.scale);
@@ -1411,4 +1417,42 @@ function hunterEyeImage(kind, c) {
   const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
   g.globalCompositeOperation = 'source-in'; g.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`; g.fillRect(0, 0, cv.width, cv.height);
   return (HUNTER_EYES.tint[key] = cv);
+}
+
+// ---- The Goblin Shark (species `tracker`, CONFIG.tracker) --------------------------------------------------------
+// It FEELS every sonar ping that hits it and the echo tells it exactly where you were: it swims there just below your
+// swim speed (speedVsSwim x yours) and sprints in when it is close and the ping is fresh. Between pings it only has
+// the last spot; once its memory runs out it loses you. The way out: stop clicking at it and read its wake in the
+// glowing haze (sp.algaeWake) - it never glows. Close by (feel x your body) it senses you anyway.
+function trackerHeard(game, o) {
+  const T = CONFIG.tracker, w = game.whale;
+  if (!w.alive || w.rules(o.sp)) return;
+  o.trackX = w.x; o.trackY = w.y; o.trackT = T.memory; o.heardAt = game.time;
+  if (!o.tracking) {
+    o.tracking = true;
+    game.popup(o.x, o.y - o.length * 0.5, '!', '#ffaa5a');
+    if (!game.goblinHint) { game.goblinHint = true;
+      game.say(`The ${o.sp.name} felt your click - it knows where you are. Stop pinging it and watch the haze for its wake.`, 6, '#ffcf9a'); }
+  }
+}
+function trackerUpdate(o, dt, game) {
+  const T = CONFIG.tracker, w = game.whale, sp = o.sp;
+  if (!w.alive || w.rules(sp)) { o.trackT = 0; o.tracking = false; return false; }
+  o.trackT = (o.trackT || 0) - dt; o.sprintCd = (o.sprintCd || 0) - dt; o.sprintT = (o.sprintT || 0) - dt;
+  const d = dist(o.x, o.y, w.x, w.y);
+  if (d < T.feel * 190 * w.bodyScale() + o.length * 0.5) { o.trackX = w.x; o.trackY = w.y; o.trackT = Math.max(o.trackT, T.feelMemory); o.tracking = true; }
+  if (o.trackT <= 0) { o.tracking = false; o.sprintT = 0; return false; } // lost you: back to roaming
+  const swim = w.stats.maxSpeed, td = dist(o.x, o.y, o.trackX, o.trackY);
+  if (o.sprintT <= 0 && o.sprintCd <= 0 && td < T.sprintRange * 190 * w.bodyScale() + o.length && game.time - (o.heardAt || -99) < T.sprintFresh + T.feelMemory) {
+    o.sprintT = T.sprintTime; o.sprintCd = T.sprintCooldown; o.planT = 0; // lunge: re-plan at once
+  }
+  let speed = swim * T.speedVsSwim, tx = o.trackX, ty = o.trackY;
+  if (o.sprintT > 0) speed = swim * w.stats.sprintMultiplier * T.sprintVsSprint;
+  if (td < o.length * 0.6) { // reached the spot: circle it, searching
+    const a = game.time * 0.9 + (o.phase || 0);
+    tx = o.trackX + Math.cos(a) * o.length; ty = o.trackY + Math.sin(a) * o.length * 0.6; speed = swim * T.searchSpeed;
+  }
+  o.steer(tx, ty, speed, dt, o.sprintT > 0 ? 3.5 : 2.2);
+  if (o.attackT <= 0 && o.touches(w)) { w.damage(sp.attack.damage, `Killed by a ${sp.name.toLowerCase()}.`, game); o.attackT = sp.attack.cooldown; }
+  return true;
 }

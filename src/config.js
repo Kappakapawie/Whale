@@ -263,14 +263,13 @@ const CONFIG = {
           // your bites ALSO costs you biteHurt x ratio of max health (from ratio biteHurtFrom)
           biteHurt: 0.018, biteHurtFrom: 0.3 },
 
-  // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js fightOdds/drawPerfection/weakHit): a creature hologram
-  // gets a small face when a direct fight is even or worse (odds <= showBelow; faces: odds above each threshold), and
-  // big creatures (length >= weakMinLength, and all mythical ones) show a pulsing WEAK POINT (weakAt: in shape units,
-  // facing +x). Biting with your jaw on a weak point: bites x weakMult, being thrown off costs weakBoot x as much, and
-  // a mythical creature's bite-back costs weakMythic of your health instead of grab.mythicBoot.
-  // eye: drawn at the creature's eye (eyeSize x its length, oversized) - calm oval in the Echo Lock colour for prey,
-  // angry with a heavy brow (angryColor) for anything hostile
-  perfection: { eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 150, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
+  // Echo Hunter (upgrade 'perfection' under Echo Focus, life.js isHunterTarget/drawPerfection/weakHit): works ONLY on big
+  // prey - creatures you can eat that are longer than biggerThan x your body. Their hologram shows an eye (calm in the
+  // Echo Lock colour, or angry with a heavy brow (angryColor) if it will attack you) and a pulsing WEAK POINT (weakAt:
+  // shape units, facing +x; from weakMinLength). Biting with your jaw on it: bites x weakMult, being thrown off costs
+  // weakBoot x as much. (weakMythic, showBelow, faces: left over, unused.)
+  perfection: { biggerThan: 0.34, // only BIG prey: creatures you can eat that are too big to swallow whole (longer than biggerThan x your body, = grab.instantRatio)
+                eyeColor: [191, 255, 208], angryColor: [255, 170, 90], showBelow: 0.5, faces: [0.8, 0.55, 0.35, 0.15], weakMinLength: 0, weakAt: [2, 4], weakReach: 0.14, // weakAt: behind the eye (the gills / flank)
                 // The eye is the user's own art (assets/*.png, black silhouettes tinted in-game): eyeHeight = the eye
                 // capsule's height = min(eyeOfHeight x body height, eyeOfLength x body length), at least eyeMinPx screen px but
                 // never above eyeMaxOfHeight x body height (it can't outgrow the model); eyeGlow = soft halo behind it.
@@ -476,7 +475,7 @@ const CONFIG = {
       { id: 'abyssshark', name: 'Abyssal Shark', shape: 'shark', length: 560, color: '#363c44', minSize: 3, hunter: true, fightGap: 2, hp: 200, zone: 'abyss',
         mass: 140, ep: 80, energy: 180, depthMin: 5200, depthMax: 18000, count: 3, speed: 40, fleeSpeed: 60,
         attack: { damage: 20, cooldown: 1.3, range: 1000, chaseSpeed: 31, chaseTime: 8, rest: 25 } },
-      { id: 'goblinshark', name: 'Goblin Shark', shape: 'shark', length: 420, color: '#8a6a70', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss',
+      { id: 'goblinshark', name: 'Goblin Shark', shape: 'shark', length: 420, color: '#8a6a70', minSize: 3, hunter: true, fightGap: 2, hp: 170, zone: 'abyss', tracker: true, algaeWake: 1.6,
         mass: 120, ep: 70, energy: 160, depthMin: 9000, depthMax: 18000, count: 2, speed: 38, fleeSpeed: 58,
         attack: { damage: 18, cooldown: 1.1, range: 900, chaseSpeed: 30, chaseTime: 7, rest: 20 } },
       { id: 'frilledhunter', name: 'Frilled Hunter', shape: 'serpent', length: 700, color: '#2a3638', minSize: 3, hunter: true, fightGap: 1, hp: 120, zone: 'deep',
@@ -484,6 +483,14 @@ const CONFIG = {
         attack: { damage: 15, cooldown: 1.0, range: 800, chaseSpeed: 29, chaseTime: 7, rest: 20 } },
     ],
   },
+
+  // The Goblin Shark (hunter with `tracker`, life.js trackerHeard/trackerUpdate): every sonar ping that HITS it tells it
+  // where you were; it swims there at speedVsSwim x your swim speed and, when within sprintRange (x your body) of that
+  // spot with a ping younger than sprintFresh s, sprints (sprintVsSprint x YOUR sprint) for sprintTime s, cooldown
+  // sprintCooldown. Reaching the spot it circles it (searchSpeed). It forgets you after memory s; within feel x your
+  // body it senses you anyway (feelMemory). Get away by NOT pinging it and reading its wake in the algae haze.
+  tracker: { speedVsSwim: 0.88, sprintVsSprint: 0.8, sprintTime: 1.6, sprintCooldown: 7, sprintRange: 3, sprintFresh: 4,
+             searchSpeed: 0.45, memory: 9, feel: 0.9, feelMemory: 1.5 },
 
   // The deepest point: rare 'trench' segments (CONFIG.segments) drop to ~4500 m - far below the normal ocean, so only
   // a full-grown whale with Pressure Tolerance upgrades reaches the bottom (none appear for a new whale).

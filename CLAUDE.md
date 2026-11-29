@@ -130,6 +130,14 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (hunters, orcas) are NEVER food** (`Whale.canEat` excludes them): you can fight and kill a hunter, never eat it. The HUD
   shows a ZONE bar (green while adapting, gold when ruled) with the zone name. Saves preset adaptation per stage.
   `tools/flow-bot.js` last run (slow swim, no power bites): squid 1.8 min, toothfish 14 min, swordfish 27 min.
+- **The Goblin Shark tracks your sonar** (hunter with `tracker: true`, `CONFIG.tracker`, `trackerHeard`/`trackerUpdate` in
+  life.js, hooked in `Game.fireSonar` before the target limit): EVERY ping that hits it tells it where you were (a "!"
+  pops up). It swims there at `speedVsSwim` (0.88) x your swim speed, and when it is close to that spot with a fresh
+  ping it SPRINTS (`sprintVsSprint` 0.8 x your sprint, `sprintTime` 1.6 s, cooldown 7 s); at the spot it circles,
+  searching, and after `memory` (9 s) without a ping it loses you. Within `feel` x your body it senses you anyway.
+  It doesn't glow and is exempt from the big-animal home depth band (it follows you anywhere below 3600 m). **How to
+  escape: stop pinging it** and watch the glowing haze - it parts the algae with a bigger wake (`algaeWake` 1.6), so
+  you can see where it swims without sonar. A first-time hint says so. Keep pinging it and it runs you down.
 - **Hunters** (`CONFIG.hunters`): zone predators that are not food-chain species (`hunter: true`, `zone`): Frilled
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
@@ -326,19 +334,18 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
   `turnWindow` s, or stopping, resets it (a MOMENTUM tag shows under the bars, and a stream of small bubbles trails from your tail).
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
-- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `drawPerfection`/
-  `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js): every echo-located creature's hologram shows an
-  EYE where its eye is (`eyeLocal`: front of the head of its shape), about the size of a real eye: sized from the
-  shape's body height/length at the hologram's scale (`eyeOfHeight`/`eyeOfLength`, at least `eyeMinPx` on screen,
-  never more than `eyeMaxOfHeight` of the body - it can never be bigger than the model). The eyes are the USER'S OWN
-  ART (`assets/Echo_Lock_Eye.png` / `Echo_Lock_Angry_Eye.png`, exported from the .psd files next to them; black
-  silhouettes tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`; the art faces left so
-  it is mirrored): a calm eye in the Echo Lock colour for prey, or the ANGRY eye (orange, brow pushed down toward the
-  nose) for anything hostile - orcas, subs, zone hunters, and attackers you can't eat yet or that are bigger than you. It is
-  drawn with the snapshot, so it shows nothing the echo didn't. (`fightOdds` still exists, unused for drawing.) Big creatures (length >= `weakMinLength`) and all mythical
-  ones show a pulsing WEAK POINT target: seizing/biting with your jaw on it does `weakMult` x bite damage, being
-  thrown off costs `weakBoot` x as much, and biting a mythical creature there costs `weakMythic` (35%) of your
-  health instead of 85%.
+- **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `isHunterTarget`/`drawPerfection`/
+  `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js) works ONLY on BIG PREY: creatures you can eat that are too
+  big to swallow whole (longer than `biggerThan` 0.34 x your body, the same as `grab.instantRatio`) - small fish, things
+  not in your diet yet, hunters and mythical creatures get nothing. Their echo-located hologram shows an EYE where its
+  eye is (`eyeLocal`: front of the head of its shape), about the size of a real eye: sized from the shape's body
+  height/length at the hologram's scale (`eyeOfHeight`/`eyeOfLength`, at least `eyeMinPx` on screen, never more than
+  `eyeMaxOfHeight` of the body - it can never be bigger than the model). The eyes are the USER'S OWN ART
+  (`assets/Echo_Lock_Eye.png` / `Echo_Lock_Angry_Eye.png`, exported from the .psd files next to them; black silhouettes
+  tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`; the art faces left so it is mirrored): calm in
+  the Echo Lock colour, or ANGRY (orange, brow pushed down toward the nose) if that prey will attack you. It is drawn
+  with the snapshot, so it shows nothing the echo didn't. They also show a pulsing WEAK POINT target: seizing/biting
+  with your jaw on it does `weakMult` x bite damage and being thrown off costs `weakBoot` x as much.
 - **Last chance** (`CONFIG.lastChance`, `lastChance` in life.js, called from `Whale.damage`): a blow that would kill
   you instead boots you away from the nearest danger (orcas, attackers, subs, torpedoes, mines, kraken; else back the
   way you came) with 15% health, some air/food, venom cleared and a short invulnerability. At most once every 2 min.

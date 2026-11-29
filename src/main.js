@@ -559,6 +559,8 @@ class Game {
       lifeMult: s.echoLifeMult, speedMult: w.size,
     });
     if (!res) return;
+    // the goblin shark feels every ping that hits it - even ones this click doesn't resolve - and comes for you
+    for (const [sd] of res.hitSolids) if (sd.owner && sd.owner.sp && sd.owner.sp.tracker) trackerHeard(this, sd.owner);
     // Only the nearest stats.sonarTargets creatures are resolved by this click (Echo Focus raises it): the rest give
     // no echo lines, no hologram and no scan.
     // Off-screen, the sonar only picks up the prey you are hunting (green, echoClass 'edible'): everything else
