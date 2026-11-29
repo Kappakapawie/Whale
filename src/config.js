@@ -8,6 +8,10 @@ const CONFIG = {
     depth: 26000, skyHeight: 500, // deepest point (~10 km): the abyss has no reachable bottom
     chunkWidth: 1600,
     activeRadius: 4500, despawnRadius: 5500,
+    // Depth counts too: anything further than despawnDepth units (~1200 m, fixed; never less than half the view
+    // height + 800) above or below you is removed, and spawns land within spawnDepth x that window - so diving down
+    // frees the species caps for the water around you (it used to fill up with creatures far above).
+    despawnDepth: 3000, spawnDepth: 0.85,
     shelfDepth: 520, abyssDepth: 6500,   // used to scale roughness/ridges between shallow and deep segments
     // Open water: rocks are few and pillars are uncommon (deep sea segments only).
     rocksPerChunk: [1, 4], pillarChance: 0.2, ridgeHeight: 2600,

@@ -53,6 +53,10 @@ class Game {
   viewScale() { return this.whale.size ** CONFIG.growth.viewExp; }
   activeRadius() { return CONFIG.world.activeRadius * this.viewScale(); }
   despawnRadius() { return CONFIG.world.despawnRadius * this.viewScale(); }
+  // the vertical despawn window (units): creatures further above / below you than this are removed
+  despawnDepth() { return Math.max(CONFIG.world.despawnDepth, this.ch / (2 * this.cam.z) + 800); }
+  // can a depth band [lo, hi] have spawns near you at all? (else that species waits until you come closer)
+  bandNearYou(lo, hi) { if (this.cosmic) return true; const V = this.despawnDepth() * CONFIG.world.spawnDepth, y = this.whale.y; return hi > y - V && lo < y + V; }
 
   // How developed the whale is, 0..1: the average of size progress and upgrade levels (bought + quest bonus,
   // capped at max). Drives which map segments appear (CONFIG.segments).
@@ -188,25 +192,28 @@ class Game {
   // despawnRadius is removed; replacements spawn out of sight (unless `initial`).
   managePopulation(initial = false) {
     const w = this.whale, P = CONFIG.population, D = this.despawnRadius();
-    const far = x => Math.abs(x - w.x) > D;
+    const DV = this.cosmic ? Infinity : this.despawnDepth(), held = this.grab && this.grab.prey;
+    const far = (x, y = w.y) => Math.abs(x - w.x) > D || Math.abs(y - w.y) > DV; // sideways OR above/below
 
-    this.prey = this.prey.filter(p => !far(p.x) || (p.sp.final && p.hp < p.sp.hp));
-    this.groups = this.groups.filter(g => !far(g.x));
+    this.prey = this.prey.filter(p => p === held || !far(p.x, p.y) || (p.sp.final && p.hp < p.sp.hp));
+    this.groups = this.groups.filter(g => !far(g.x, g.y));
+    this.prey = this.prey.filter(p => !p.group || this.groups.includes(p.group) || p === held);
     const podsKeep = this.pods.filter(p => p.alertT > 0 || Math.abs(p.homeX - w.x) < D + 1000);
     if (podsKeep.length !== this.pods.length) {
       this.pods = podsKeep;
       this.orcas = this.orcas.filter(o => this.pods.includes(o.pod));
     }
     this.ships = this.ships.filter(s => Math.abs(s.x - w.x) < D + 1500);
-    this.fauna = this.fauna.filter(f => Math.abs(f.x - w.x) < D);
+    this.fauna = this.fauna.filter(f => f.orbit || !far(f.x, f.y)); // (the ascension ring stays)
     this.swimmers = this.swimmers.filter(s => !s.dead && Math.abs(s.x - w.x) < D);
-    this.carcasses = this.carcasses.filter(c => !c.dead && Math.abs(c.x - w.x) < D);
+    this.carcasses = this.carcasses.filter(c => !c.dead && !far(c.x, c.y));
 
     const halfView = this.cw / (2 * this.cam.z);
     const minD = initial ? 700 : Math.max(1600, halfView + 400);
 
     for (const sp of this.realmSpecies()) {
       if (sp.final && this.finalsBeaten.has(sp.id)) continue;
+      if (!this.bandNearYou(sp.depthMin, sp.depthMax)) continue; // its water is far above / below you
       const count = sp.count * (sp.cosmic ? CONFIG.cosmic.countMult : 1);
       if (sp.group) {
         const groups = this.groups.filter(g => g.sp === sp);
@@ -230,7 +237,7 @@ class Game {
     const HU = CONFIG.hunters;
     if (!this.cosmic) {
       for (const sp of HU.list) {
-        const want = w.zone === sp.zone ? sp.count : 0; // a zone's hunters live where you are
+        const want = w.zone === sp.zone && this.bandNearYou(sp.depthMin, sp.depthMax) ? sp.count : 0; // a zone's hunters live where you are
         let n = this.prey.filter(p => p.sp === sp).length;
         for (let tries = 0; n < want && tries < 3; tries++) {
           const q = this.spawnPoint(sp, minD, null);
@@ -275,6 +282,10 @@ class Game {
   // around you is alive instead of everything being spread over kilometres of water.
   depthNearYou(lo, hi) {
     const C = CONFIG.deepCrowd, wy = this.whale.y, band = C.band / CONFIG.metersPerUnit;
+    if (!this.cosmic) { // never outside the vertical window (it would be removed again at once)
+      const V = this.despawnDepth() * CONFIG.world.spawnDepth, l2 = Math.max(lo, wy - V), h2 = Math.min(hi, wy + V);
+      if (h2 > l2) { lo = l2; hi = h2; }
+    }
     if (this.cosmic || wy * CONFIG.metersPerUnit < C.fromM || Math.random() > C.share) return rand(lo, hi);
     const a = Math.max(lo, wy - band), b = Math.min(hi, wy + band);
     return b > a ? rand(a, b) : rand(lo, hi);
@@ -308,7 +319,7 @@ class Game {
           const x = rand(w.x - R, w.x + R), floor = this.world.floorAt(x);
           if (floor > sp.depthMax) continue;
           const y = floor - rand(30, 120) - bodyR;
-          if (this.world.blocked(x, y) || dist(x, y, w.x, w.y) < minD) continue;
+          if (this.world.blocked(x, y) || dist(x, y, w.x, w.y) < minD || Math.abs(y - w.y) > this.despawnDepth() * CONFIG.world.spawnDepth) continue;
           p = { x, y };
         }
       }
@@ -469,6 +480,7 @@ class Game {
         if (hi <= def.depthMin) continue;
         y = this.depthNearYou(def.depthMin, hi);
       }
+      if (Math.abs(y - w.y) > this.despawnDepth() * CONFIG.world.spawnDepth) continue;
       if (dist(x, y, w.x, w.y) < minD || (!def.bottom && this.world.blocked(x, y))) continue;
       return { x, y };
     }
@@ -480,6 +492,7 @@ class Game {
     const mythicNear = this.fauna.filter(f => f.def.mythic && !f.orbit).length;
     for (const def of CONFIG.fauna) {
       if (def.mythic && mythicNear >= CONFIG.mythicMax) continue; // keep them rare: one at a time
+      if (!this.bandNearYou(def.depthMin, def.depthMax)) continue; // its water is far above / below you
       const leaders = this.fauna.filter(f => f.def === def && !f.leader).length;
       if (leaders >= def.count) continue;
       if (def.spawnChance && Math.random() > def.spawnChance) continue;

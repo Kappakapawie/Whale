@@ -93,7 +93,9 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **The world is endless horizontally.** There are no map edges and nothing may clamp x. Terrain is generated in
   seeded chunks around the whale (`World.ensureAround`). Rocks sit on the deepest floor point under
   them so no thin gaps form. Creatures, pods and ships are kept at a steady number near the whale by
-  `Game.managePopulation`, spawn out of sight, and are removed past `despawnRadius`.
+  `Game.managePopulation`, spawn out of sight, and are removed past `despawnRadius` sideways OR past `despawnDepth`
+  (~1200 m, `Game.despawnDepth`) above/below you; species whose depth band is out of that window don't spawn
+  (`bandNearYou`) and spawns land inside it - so diving down frees the caps for the water around you.
 - **The map is stitched from segments** (`CONFIG.segments`, `World.extend`/`segProfile`/`floorRaw`): beach
   (~80-100 m plateau, beach on the horizon, swimmers), shelf (~150-250 m), open sea (~600-1500 m, ridges), deep
   sea (~2200-2600 m, pillars, kraken) and **open ocean** (`pelagic`: the ABYSS HAS NO REACHABLE BOTTOM - the seabed is
