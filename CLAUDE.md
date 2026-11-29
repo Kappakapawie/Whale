@@ -328,9 +328,11 @@ game reskinned, with its own food chain of cosmic fish ending in the Star Serpen
 - **Air refills slowly** (`oxygenRefill` 9/s, half of before): Deep Breath (+60% per level) matters.
 - **Echo Hunter** (upgrade id `perfection` under Echo Focus, 1 level, `CONFIG.perfection`, `drawPerfection`/
   `drawHunterEye`/`isHostile`/`weakPointOf`/`weakHit` in life.js): every echo-located creature's hologram shows an
-  oversized EYE where its eye is (`eyeLocal`: front of the head of its shape, `eyeSize`). The eyes are the USER'S OWN
+  EYE where its eye is (`eyeLocal`: front of the head of its shape), about the size of a real eye: sized from the
+  shape's body height/length at the hologram's scale (`eyeOfHeight`/`eyeOfLength`, at least `eyeMinPx` on screen,
+  never more than `eyeMaxOfHeight` of the body - it can never be bigger than the model). The eyes are the USER'S OWN
   ART (`assets/Echo_Lock_Eye.png` / `Echo_Lock_Angry_Eye.png`, exported from the .psd files next to them; black
-  silhouettes tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`/`eyeHeight`; the art faces left so
+  silhouettes tinted in-game by `hunterEyeImage`, `perfection.eyeImages`/`eyeFrame`; the art faces left so
   it is mirrored): a calm eye in the Echo Lock colour for prey, or the ANGRY eye (orange, brow pushed down toward the
   nose) for anything hostile - orcas, subs, zone hunters, and attackers you can't eat yet or that are bigger than you. It is
   drawn with the snapshot, so it shows nothing the echo didn't. (`fightOdds` still exists, unused for drawing.) Big creatures (length >= `weakMinLength`) and all mythical

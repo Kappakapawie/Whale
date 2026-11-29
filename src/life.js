@@ -1371,9 +1371,11 @@ function eyeLocal(shape) {
   if (EYE_AT[shape]) return EYE_AT[shape];
   const poly = SHAPES[shape];
   if (!poly) return null;
-  let maxX = -1e9, minY = 1e9;
-  for (const [x, y] of poly) { maxX = Math.max(maxX, x); minY = Math.min(minY, y); }
-  return (EYE_AT[shape] = [maxX * 0.66, minY * 0.12]);
+  let maxX = -1e9, minX = 1e9, minY = 1e9, maxY = -1e9;
+  for (const [x, y] of poly) { maxX = Math.max(maxX, x); minX = Math.min(minX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const e = [maxX * 0.66, minY * 0.12];
+  e.h = maxY - minY; e.l = maxX - minX; // body height and length (local units) - the eye is sized from these
+  return (EYE_AT[shape] = e);
 }
 function drawHunterEye(ctx, game, o, m, mx, my, a, px, len) {
   const P = CONFIG.perfection, e = eyeLocal(m.shape || o.shapeName);
@@ -1381,9 +1383,13 @@ function drawHunterEye(ctx, game, o, m, mx, my, a, px, len) {
   const hostile = isHostile(game, o), c = hostile ? P.angryColor : P.eyeColor, al = Math.min(1, a * 1.7);
   const img = hunterEyeImage(hostile ? 'angry' : 'calm', c);
   if (!img) return; // still loading
-  const rw = Math.max(len * P.eyeSize, 11 * px); // eye radius in world units
+  // eye height (world units) like a real eye: a share of the body's height / length at the hologram's drawn scale,
+  // never more than maxOfHeight of the body - so it can never outgrow the model
+  const bodyH = e.h * m.scale, eyeH = Math.min(bodyH * P.eyeOfHeight, e.l * m.scale * P.eyeOfLength);
+  const hgt = Math.min(Math.max(eyeH, P.eyeMinPx * px), bodyH * P.eyeMaxOfHeight);
+  const rw = hgt / 2;
   const [cE] = transformShape([e], mx, my, m.angle, m.scale);
-  const F = P.eyeFrame, k = rw * P.eyeHeight / F.eyeH; // image px -> world
+  const F = P.eyeFrame, k = hgt / F.eyeH; // image px -> world
   const flip = Math.cos(m.angle) < 0 ? -1 : 1; // same mirroring as transformShape: brow slopes down to the nose
   ctx.save(); ctx.globalCompositeOperation = 'source-over';
   ctx.translate(cE[0], cE[1]); ctx.rotate(m.angle); ctx.scale(-k, k * flip); // the art faces left, the shapes face +x: mirror it
