@@ -707,4 +707,5 @@ DD.run = function () {
     }
 };
 
-if (typeof app !== "undefined" && typeof Window !== "undefined") DD.run();
+// A test runner can set $.global.DD_NO_RUN = true and //@include this file to use DD without the dialog.
+if (typeof app !== "undefined" && typeof Window !== "undefined" && !(typeof DD_NO_RUN !== "undefined" && DD_NO_RUN)) DD.run();
