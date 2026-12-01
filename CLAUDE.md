@@ -285,7 +285,6 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, cosmic backdrop, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
 | `tools/flow-bot.js` | Balance check: a hunting bot plays N minutes and reports the food-chain flow (Playwright) |
-| `tools/photoshop/` | Not part of the game: Photoshop ExtendScript tools for drawing diagrams (`DrawDiagram.jsx` text -> laid-out diagram, `ConnectLayers.jsx` arrows between selected layers) |
 | `src/main.js` | `Game` class: input, spawning/despawning around the whale, update loop, state machine |
 
 ## Current gameplay (v0.2)
