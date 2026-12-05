@@ -104,9 +104,9 @@ const CONFIG = {
   whale: {
     accel: 260, maxSpeed: 65, sprintMultiplier: 3.2, drag: 1.1, turnRate: 2, // swim is slow (65); sprint stays at ~208 (65 x 3.2)
     maxOxygen: 120, oxygenDrain: 1, sprintOxygenDrain: 4, oxygenRefill: 9, breathDepth: 22, // refilling is slow (9/s): Deep Breath matters
-    maxHealth: 100, suffocateDamage: 12, starveDamage: 4, regenRate: 0.55,
+    maxHealth: 100, suffocateDamage: 12, starveDamage: 4, scanMult: 1, regenRate: 0.55, regenThirds: [3, 2, 1], // regen x3 in the lowest third of the health bar, x2 in the middle, x1 in the top
     maxEnergy: 100, energyDrain: 0.3,
-    sprintEnergyDrain: 22.5, // 5x what it was (4.5): sprint has no cooldown, but it eats your food fast - ~3 s from a full bar to the sprint threshold at size 1
+    sprintEnergyDrain: 11.25, // 2.5x the old 4.5 (it was 22.5 - too punishing early): sprint has no cooldown, but it eats your food - ~6 s from a full bar to the sprint threshold at size 1
     maxDepth: 1000,         // metres you can dive before the pressure hurts; x size (size 3 = 3000 m)
     pressureDamage: 6,      // health/s when deeper than maxDepth, growing the deeper you go
     sprintMinEnergy: 1 / 3,
@@ -151,10 +151,10 @@ const CONFIG = {
     { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 4, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
     // Sprint Efficiency (id kept as 'sprintdist'): sprint costs less food. (Upgrades may also use `also`: extra stats per
     // level, and `atMax`: stats set at the max level - see Whale.recomputeStats)
-    { id: 'sprintdist', name: 'Sprint Efficiency', desc: '-25% food used while sprinting', stat: 'sprintEnergyDrain', mult: 0.75, max: 4, cost: 5, requires: 'agility' },
+    { id: 'sprintdist', name: 'Sprint Efficiency', desc: '-12% food used while sprinting', stat: 'sprintEnergyDrain', mult: 0.88, max: 4, cost: 5, requires: 'agility' },
     { id: 'momentum',   name: 'Momentum',        desc: '+60% speed after swimming straight a while (sooner per level)', stat: 'momentum', add: 1, max: 4, cost: 6, requires: 'agility' },
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 4, cost: 6 },
-    { id: 'healing',    name: 'Healing',         desc: '+80% health regen',     stat: 'regenRate', mult: 1.8, max: 4, cost: 5, requires: 'blubber' },
+    { id: 'healing',    name: 'Recovery',        desc: '+40% health regen',     stat: 'regenRate', mult: 1.4, max: 4, cost: 5, requires: 'blubber' },
     { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 4, cost: 8, requires: 'blubber' },
     { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 4, cost: 5 },
     { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 4, cost: 6, requires: 'stomach' },
@@ -166,12 +166,13 @@ const CONFIG = {
     { id: 'quiet',      name: 'Quiet Clicks',    desc: '-30% loudness; prey in the dark may miss you', stat: 'sonarLoudnessMult', mult: 0.7, max: 4, cost: 7, requires: 'rapid' },
     { id: 'focus',      name: 'Echo Focus',      desc: '+2 creatures resolved per click', stat: 'sonarTargets', add: 2, max: 4, cost: 6 },
     { id: 'perfection', name: 'Echo Intention',  desc: 'Prey you must fight to eat shows its eye on sonar - calm, or angry if it will attack you - and a weak point', stat: 'perfection', add: 1, max: 1, cost: 6, requires: 'focus' },
+    { id: 'learner',    name: 'Quick Learner',   desc: '+12.5% learning from every sonar scan', stat: 'scanMult', add: 0.125, max: 4, cost: 5, requires: 'focus' },
     { id: 'hunter',     name: 'Echo Hunter',     desc: '+10% speed while you chase prey you know fully (100% scanned) with your mouse on its echo', stat: 'hunterBoost', add: 0.1, max: 4, cost: 6, requires: 'focus' },
-    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 4, cost: 4, requires: 'focus',
+    { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 4, cost: 4, requires: 'rapid',
       also: [{ stat: 'lockTime', add: 3 }] },
     { id: 'pressure',   name: 'Pressure Tolerance', desc: '+30% max dive depth', stat: 'maxDepth', mult: 1.3, max: 4, cost: 6 },
     { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'pressure' },
-    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water with force and smash whaling ships', stat: 'breachPower', add: 1, max: 4, cost: 6, requires: 'pressure' },
+    { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out of the water and smash whaling ships; a leap refills air +50% faster per level (up to +200%)', stat: 'breachPower', add: 1, max: 4, cost: 6, requires: 'pressure' },
     // SENTIENT: the category of MYSTERY upgrades - bought with mystery points (◆, whale.mystery: balloon harvests, Gobble's
     // reef), never from quests, not part of the save presets. `category`: a heading in the tree, not a skill itself (its
     // nested skills aren't capped by it). mysteryCost: ◆ per rank.
@@ -201,7 +202,9 @@ const CONFIG = {
     // scansForLock: Echo Lock on that species is LEARNED (no skill) - as long again as all the steps before it
     // eatScans: eating (or killing) a creature counts as this many scans of its species; soloMult: species that live
     // alone (no `group`) learn this many times faster per scan
-    model: { eatScans: 5, soloMult: 2, minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, scansForLock: 400, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
+    // learnTier: how fast each species is learned by its place in its food chain - the first tier counts learnTier[0] (2x)
+    // per scan, the last learnTier[1] (0.5x = twice as hard), geometric in between; anything outside a chain counts 1x
+    model: { learnTier: [2, 0.5], eatScans: 5, soloMult: 2, minScans: 6, scansForModel: 60, scansForPath: 60, scansForFull: 200, scansForLock: 400, maxSizeError: 0.45, maxAngleError: 0.8, maxPosError: 0.35, full3d: 0.6,
              mythicMaxF: 0.45, mythicMinError: 0.5 },
     faceJoinDist: 60,   // max gap between neighbouring hits that still counts as the same face
     colorCode: true,    // color echoes by what they hit
@@ -231,8 +234,18 @@ const CONFIG = {
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
   points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // (perNewSpecies was 2: too many points mid-game) // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
-  // steps: how many of your top species each diet step needs - the first steps are quick (5, 6, ...), then unlockAfter
-  diet: { unlockAfter: 10, steps: [5, 6, 7, 8, 9], start: ['sardine', 'mackerel'] }, // eat this many of your top species to unlock the next one
+  diet: { start: ['sardine', 'mackerel'] },
+  // FAVORITE SNACK (Whale.snack/rollSnack/snackSpecies, the hunting goal - replaces "eat 10 of your top species").
+  // The game shows ONE favorite snack: a species and a small count (count, or higherCount for a hard fight). Eat
+  // that many and you have finished a snack; a new one is rolled at once. The snack is usually your current tier (the
+  // top of your diet - the CENTRE of the band), sometimes lower (easy, no fight) or one higher (a hard fight):
+  // offsets/weights below. Finishing snacks moves you up the food chain: a snack is worth `worth` steps by its offset,
+  // and every `perTier` steps (perTier[i] for the i-th step, then perTierAfter) the next species joins your diet.
+  // The very first snack is the bottom of the chain (sardines). Bosses are only a snack when they are your centre.
+  snack: { offsets: [-2, -1, 0, 1], weights: [0.06, 0.22, 0.57, 0.15], worth: { lower: 1, centre: 1, higher: 2 },
+           count: [2, 4], higherCount: [1, 2], perTier: [1, 2, 2, 2, 2], perTierAfter: 3,
+           spawnChance: 0.4, // the meal director picks your favorite snack first this often (else as before)
+           patience: 180 }, // a snack you haven't touched for patience s loses its appeal: a new one is rolled (no progress lost)
 
   // Quests: always some active (at least 5 in the midgame). Rewards are free stat levels or a point.
   quests: {
@@ -282,6 +295,10 @@ const CONFIG = {
           swallowRatio: 0.34, bitesPerBody: 18, bitesExp: 1.2, minBites: 3, biteInterval: 0.55, thrashInterval: 0.33, thrashEnergy: 5,
           escapeRate: 0.3, biteKnock: 0.12, ratioStrength: 2.2, strengthPerTier: 0.25, maxStrength: 3.5,
           breakSpeed: 1.7, regrabTime: 1.3, fightBackAt: 0.9, breakDamage: 0.035, heldAttackEvery: 1.6,
+          // the fight's bumps come at half the old rate: thrash jerks every jerkEvery x the old interval, and the bite's thump +
+          // shake only on every feedbackEvery-th bite. Crushing Bite (a perfect power bite) plays crunch: the jaw gapes wide
+          // for crunch.open s, then snaps shut over crunch.snap s (crunch.wide = extra jaw angle)
+          jerkEvery: 2, feedbackEvery: 2, crunch: { open: 0.16, snap: 0.09, hold: 0.12, wide: 0.85 },
           jerk: 70, drag: 0.6, shake: 3, shakeDecay: 9, bloodPerBite: 0.45,
           // easy prey (strength below easyStrength) makes no screen shake and only a soft gulp; above it, shake and
           // bite sound grow with the prey's strength
@@ -326,7 +343,8 @@ const CONFIG = {
   // around (keeps up even when you sprint), hovering just behind your head. Careless turns can swallow it - it is
   // edible (a tiny snack) and gone for good then. It glows faintly so you can see it in the deep. One at a time.
   // reefMystery: lead Gobble to a coral reef (within reefRange of one) and it settles there: +1 mystery point
-  gobble: { reefMystery: 1, reefRange: 350, chance: 0.04, every: 20, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, radius: 0.45, radiusGrow: 0.7, // radius: its slot distance in body lengths at size 1, x (1 + radiusGrow x (size - 1))
+  gobble: { afkAfter: 30, // it ONLY comes when you have given no input (keys, mouse) for afkAfter s - then it always comes (at most once per `every` s)
+            reefMystery: 1, reefRange: 350, every: 60, minDist: 5000, stay: [90, 200], size: 14, energy: 2, mass: 0.5, follow: 0.75, radius: 0.45, radiusGrow: 0.7, // radius: its slot distance in body lengths at size 1, x (1 + radiusGrow x (size - 1))
             glow: [170, 230, 255] },
 
   // The deep crowd: below fromM metres, `share` of all spawns land within `band` metres of your depth (Game.depthNearYou)
@@ -865,8 +883,8 @@ const CONFIG = {
            bristles: 5, spatter: 0.18,
            // radioactive fish swim around each site (fish per site, within `roam` of it). Eating one poisons you;
            // after glowAfter of them you glow: a small light around you (glowRadius x body scale, growing a little
-           // with every further fish up to glowMax x)
-           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 70, glowPerFish: 0.35, glowMax: 6, glowColor: [80, 255, 60] },
+           // with every further fish up to glowMax x); the glow fades glowTime s (10 min) after the last one
+           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 52, glowTime: 600, glowPerFish: 0.35, glowMax: 6, glowColor: [80, 255, 60] },
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

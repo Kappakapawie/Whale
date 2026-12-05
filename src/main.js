@@ -291,6 +291,7 @@ class Game {
     if (!w.alive) return;
     const range = D.huntRange * w.size;
     this.updateTopSupply(dt, D, range);
+    if (w.snackBored) { w.snackBored = false; const s2 = w.snack(); this.say(`You lose your appetite for that. New favorite snack: ${s2.need} ${w.snackSpecies().name}`, 4, '#bfffd0'); }
     const hasMeal = this.prey.some(p => w.canEat(p.sp) && w.nutrition(p.sp) >= D.minWorth &&
                                         dist(p.x, p.y, w.x, w.y) < range && this.reachable(p));
     if (hasMeal) { this.noMealT = 0; return; }
@@ -305,6 +306,8 @@ class Game {
     const topI = CONFIG.species.indexOf(w.topSpecies());
     options = options.map(sp => ({ sp, k: Math.random() * Math.pow(1 + Math.max(0, 4 - (topI - CONFIG.species.indexOf(sp))), 2) }))
                      .sort((a, b) => b.k - a.k).map(o => o.sp);
+    const snk = w.snackSpecies(); // now and then it brings your favorite snack (CONFIG.snack.spawnChance)
+    if (snk && !snk.final && Math.random() < CONFIG.snack.spawnChance) options = [snk, ...options.filter(s => s !== snk)];
     const halfView = this.cw / (2 * this.cam.z);
     const minD = halfView + 200, maxD = Math.max(minD + 400, D.spawnMaxDist * w.size);
     for (const sp of options) {
@@ -323,7 +326,7 @@ class Game {
   // Keep the food chain flowing: if none of your top species (the one that unlocks the next step) has been near
   // for topGrace s, bring some in out of sight but inside sonar reach.
   updateTopSupply(dt, D, range) {
-    const w = this.whale, top = w.topSpecies();
+    const w = this.whale, top = w.snackSpecies(); // your FAVORITE SNACK keeps coming
     if (!D.topGrace || top.final || this.prey.some(p => p.sp === top && dist(p.x, p.y, w.x, w.y) < range && this.reachable(p))) { this.noTopT = 0; return; }
     this.noTopT = (this.noTopT || 0) + dt;
     if (this.noTopT < D.topGrace) return;
@@ -481,6 +484,21 @@ class Game {
   }
 
   speciesKey(o) { return o instanceof Balloon ? 'balloon' : o instanceof Diver ? 'diver' : o instanceof Submarine ? 'sub' : o instanceof Prey ? o.sp.id : o instanceof Fauna ? 'f:' + o.def.id : o instanceof Swimmer ? 'human' : 'orca'; }
+  // Scan credit: the first tier of a food chain learns 2x as fast, the last 2x as slow (model.learnTier), x Quick Learner.
+  learnRate(o) {
+    const L = CONFIG.sonar.model.learnTier, sp = o instanceof Prey ? o.sp : null;
+    let k = 1;
+    if (sp && !sp.hunter) {
+      const chain = this.chainOf(sp), i = chain.indexOf(sp);
+      if (i >= 0 && chain.length > 1) k = L[0] * Math.pow(L[1] / L[0], i / (chain.length - 1));
+    }
+    return k * (this.whale.stats.scanMult || 1);
+  }
+  // the food chain a species belongs to: the ocean chain (sardine .. giant squid), the glimmer chain after it, or the neon chain
+  chainOf(sp) {
+    const all = CONFIG.species.filter(s => !s.hunter && !!s.neon === !!sp.neon), g = all.findIndex(s => s.id === 'giant' || s.id === 'neo_giant');
+    return all.indexOf(sp) <= g ? all.slice(0, g + 1) : all.slice(g + 1);
+  }
   isMythic(o) { return o instanceof Fauna && !!o.def.mythic; }
   // never fully learnable on sonar: mythical creatures and submarines
   isVeiled(o) { return this.isMythic(o) || o instanceof Submarine; }
@@ -608,7 +626,7 @@ class Game {
     // swimmers and stonefish are seafloor blue; everything else is yellow
     if (o instanceof Swimmer || o instanceof Diver || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
     if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
-    return o.sp === this.whale.topSpecies() ? 'edible' : 'old';
+    return o.sp === this.whale.snackSpecies() ? 'edible' : 'old'; // green = your favorite snack
   }
 
   // Each sonar hit on a creature is one scan of its species. Familiarity (scans / scansForFull) controls
@@ -621,7 +639,7 @@ class Game {
     if (count) owner.lockPlan(CONFIG.creatures.reactionTime); // can't react to the click instantly
     const id = this.speciesKey(owner), mythic = this.isMythic(owner), sub = owner instanceof Submarine;
     const def = owner.sp || owner.def, solo = def && (owner instanceof Prey || owner instanceof Fauna) && !(def.group > 1);
-    const n0 = w.scans[id] || 0, n = n0 + (count ? (solo ? M.soloMult : 1) : 0); // creatures that live alone learn faster
+    const n0 = w.scans[id] || 0, n = n0 + (count ? (solo ? M.soloMult : 1) * this.learnRate(owner) : 0); // creatures that live alone learn faster
     w.scans[id] = n;
     const reached = need => count && n0 < need && n >= need;
     if (reached(M.scansForModel) && M.scansForModel < M.scansForFull && !mythic && !sub) this.say(`3D image learned: ${this.creatureName(owner)} - keep clicking to master it`, 3, '#9fe8ff');
@@ -672,7 +690,7 @@ class Game {
     const keyMap = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
       KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', ShiftLeft: 'sprint', ShiftRight: 'sprint' };
     window.addEventListener('keydown', e => {
-      this.sfx.ensure();
+      this.sfx.ensure(); this.lastInputT = this.time; // (for AFK checks - the Gobble)
       if (keyMap[e.code]) { this.input[keyMap[e.code]] = true; e.preventDefault(); }
       if (e.code === 'Space') { this.input.beamHeld = true; e.preventDefault(); }
       if (e.code === 'KeyE') this.input.burstHeld = true;
@@ -704,12 +722,12 @@ class Game {
       for (const k of ['left', 'right', 'up', 'down', 'sprint', 'beamHeld', 'burstHeld']) this.input[k] = false;
     });
     this.canvas.addEventListener('mousemove', e => {
-      this.input.mx = e.clientX; this.input.my = e.clientY;
+      this.input.mx = e.clientX; this.input.my = e.clientY; this.lastInputT = this.time;
       if (this.soundDrag) this.dragSlider(e.clientX);
     });
     this.canvas.addEventListener('contextmenu', e => e.preventDefault());
     this.canvas.addEventListener('mousedown', e => {
-      this.sfx.ensure();
+      this.sfx.ensure(); this.lastInputT = this.time;
       this.input.mx = e.clientX; this.input.my = e.clientY;
       if (this.state === 'title') { this.state = 'playing'; return; }
       if (this.state === 'dead') { this.reset(); this.state = 'playing'; return; }
@@ -870,7 +888,7 @@ class Game {
       w.energy = Math.min(w.stats.maxEnergy, w.energy + P.energy); w.mass += P.mass; w.eaten++;
       w.poisonT = P.duration;
       if (f.def.radioactive) { // radioactive fish: poison - and enough of them make you glow
-        const T = CONFIG.toxic; w.radEaten = (w.radEaten || 0) + 1; w.poisonReason = 'Killed by radiation poisoning.';
+        const T = CONFIG.toxic; w.radEaten = (w.radEaten || 0) + 1; w.radGlowT = T.glowTime; w.poisonReason = 'Killed by radiation poisoning.';
         if (w.radEaten === T.glowAfter) this.say('Radioactive fish - you are POISONED... and you start to GLOW neon green.', 5, '#b8ff6a');
         else this.say(`Radioactive fish - POISONED, and your glow grows (${w.radEaten} eaten)`, 3, '#c8f06a');
       } else {
@@ -895,7 +913,7 @@ class Game {
   finishPrey(p, struggle, strength = 0) {
     const w = this.whale, sp = p.sp, k = biteLoudness(strength); // easy prey: a soft gulp, no shake
     p.dead = true; p.held = false; this.sfx.chomp(k);
-    { const key = this.speciesKey(p); w.scans[key] = (w.scans[key] || 0) + CONFIG.sonar.model.eatScans; } // you get to know what you eat
+    { const key = this.speciesKey(p); w.scans[key] = (w.scans[key] || 0) + CONFIG.sonar.model.eatScans * this.learnRate(p); } // you get to know what you eat
     this.spawnGore(p.x, p.y, p.radius, this.echoClass(p.solid), p.vx, p.vy);
     addShake(this, k);
     if (sp.hunter) { // a predator: you tear it apart, but it is not food
@@ -905,7 +923,7 @@ class Game {
       this.popup(p.x, p.y, `You killed the ${sp.name} - it is no food.`, '#ffd166');
       return;
     }
-    const { r, first, epGain, unlocked } = w.eat(sp);
+    const { r, first, epGain, unlocked, snack } = w.eat(sp);
     this.gainAdapt(struggle ? 'fight' : 'meal');
     this.quests.onEat(sp, !!struggle);
     const scoreText = Math.max(1, Math.round(epGain));
@@ -914,6 +932,11 @@ class Game {
       this.popup(p.x, p.y, `FIRST ${sp.name.toUpperCase()}! +${scoreText} (x${CONFIG.growth.firstCatchBonus}) · +${CONFIG.points.perNewSpecies} upgrade point`, '#ffd166');
     } else {
       this.popup(p.x, p.y, r < 0.3 ? `+${scoreText} · barely a snack` : `+${scoreText}`, r < 0.3 ? '#7f97a8' : '#9fe8ff');
+    }
+    if (snack) { // favorite snack progress (see also snackBored in update)
+      const st = w.snack(), nsp = w.snackSpecies();
+      if (snack.done) this.say(`Snack finished! Next favorite snack: ${st.need} ${nsp.name}${st.off > 0 ? ' - a hard fight' : st.off < 0 ? ' - an easy one' : ''}`, 4, '#bfffd0');
+      else { const s0 = w.snackState(); this.popup(p.x, p.y - 26, `SNACK ${s0.got}/${s0.need}`, '#bfffd0'); }
     }
     for (const nx of unlocked) {
       const pts = CONFIG.points.perDietStep + (w.isSquid(nx) ? CONFIG.points.squidBonus : 0);
@@ -1172,10 +1195,10 @@ class Game {
     w.size = 1 + (G.maxSize - 1) * f;
     w.mass = G.massForMax * f * f; // inverse of size = 1 + (max-1) * sqrt(mass / massForMax)
     const top = Math.max(CONFIG.diet.start.length - 1, Math.round(f * (list.length - 2))); // never past the oarfish: the giant squid stays the boss fight
-    w.diet = new Set(list.slice(0, top + 1).map(s => s.id));
+    w.diet = new Set(list.slice(0, top + 1).map(s => s.id)); w.snacks = {}; // a fresh favorite snack around this tier
     w.eaten = 0;
     list.forEach((sp, i) => {
-      if (i < top) { w.eatenBy[sp.id] = CONFIG.diet.unlockAfter; w.eaten += CONFIG.diet.unlockAfter; }
+      if (i < top) { w.eatenBy[sp.id] = 6; w.eaten += 6; }
       w.scans[sp.id] = Math.round(f * CONFIG.sonar.model.scansForLock);
     });
     w.scans.orca = Math.round(f * CONFIG.sonar.model.scansForLock);
@@ -1193,7 +1216,7 @@ class Game {
       while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
     }
     for (const u of U) if (u.requiresFull) w.levels[u.id] = Math.min(w.levels[u.id], w.upgradeCap(u)); // Echo Lock needs Focus + Memory maxed
-    w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * CONFIG.diet.unlockAfter, 0);
+    w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * 6, 0);
     // kraken: reveal a matching share of its scan cells (complete at stage 5)
     const K = CONFIG.kraken, keys = [];
     for (let j = 0; j < SHAPES.krakenBody.length; j++) keys.push(`body:${j}`);

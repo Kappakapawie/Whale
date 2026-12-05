@@ -133,7 +133,7 @@ function updateGrab(game, dt) {
   // it thrashes: yanks you around and slows you down (not while it is tired)
   g.jerkT -= dt;
   if (g.jerkT <= 0 && g.openT <= 0) {
-    g.jerkT = rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
+    g.jerkT = G.jerkEvery * rand(0.18, 0.5) / (0.6 + g.strength * 0.4);
     const a = rand(0, TAU), j = G.jerk * g.strength * Math.sqrt(w.size);
     w.vx += Math.cos(a) * j; w.vy += Math.sin(a) * j;
     addShake(game, biteLoudness(g.strength) * 0.6);
@@ -182,6 +182,7 @@ function powerBite(game, g, perfect) {
   p.hp -= dmg; g.escape = perfect ? 0 : g.escape * 0.5;
   game.popup(p.x, p.y - p.radius - 24, `${perfect ? 'PERFECT BITE' : 'TOO EARLY'} -${Math.round(dmg)}${m > 1 ? `  x${m} BITES` : ''}`, perfect ? '#ffd166' : '#e0c890');
   game.spawnGore(p.x, p.y, p.radius * 0.8, game.echoClass(p.solid), w.vx * 0.4, w.vy * 0.4, true);
+  if (perfect) w.crunchT = 0; // Crushing Bite: the jaw gapes wide and slams shut (drawWhaleModel)
   addShake(game, 1);
   return biteGrabbed(game, g); // plus a normal bite
 }
@@ -196,7 +197,8 @@ function biteGrabbed(game, g) {
   const left = Math.ceil(Math.max(0, p.hp) / Math.max(1e-6, bite));
   if (g.openings && g.openT <= 0 && left > G.skipOpeningBites && Math.random() < w.stats.biteDown) g.openT = G.openingTime;
   const k = biteLoudness(g.strength);
-  game.sfx.chomp(0.3 + 0.7 * k); addShake(game, k);
+  g.bites = (g.bites || 0) + 1;
+  if (g.bites % G.feedbackEvery === 1 || G.feedbackEvery <= 1) { game.sfx.chomp(0.3 + 0.7 * k); addShake(game, k); } // the thump + shake at half the bite rate
   game.popup(p.x, p.y - p.radius, `-${Math.round(bite)}`, m > 1 ? '#ffd166' : '#ffe9a0');
   game.spawnGore(p.x + rand(-1, 1) * p.radius * 0.3, p.y + rand(-1, 1) * p.radius * 0.3, p.radius * G.bloodPerBite,
                  game.echoClass(p.solid), w.vx * 0.5 + rand(-30, 30), w.vy * 0.5 + rand(-30, 30), true);
@@ -509,17 +511,18 @@ function collectLights(game, x0, x1, y0, y1) {
   const ds = game.deepSun; // the deep sun is a real (dim) light
   if (ds && ds.k > 0.01) out.push({ x: ds.x, y: ds.y, r: CONFIG.deepSun.lightRadius, a: CONFIG.deepSun.light * ds.k * (0.85 + 0.15 * Math.sin(game.time * 0.9)) });
   const w = game.whale, T = CONFIG.toxic; // a whale that ate enough radioactive fish glows a little
-  if ((w.radEaten || 0) >= T.glowAfter && w.alive) { // the more radioactive fish, the wider the glow
+  if (radGlowing(w)) { // the more radioactive fish, the wider the glow
     const k = radGlowK(w);
     out.push({ x: w.x, y: w.y, r: T.glowRadius * w.bodyScale() * k, a: 0.75 + 0.15 * Math.sin(game.time * 2.2), whale: true });
   }
   return out;
 }
 
+function radGlowing(w) { return w.alive && (w.radEaten || 0) >= CONFIG.toxic.glowAfter && w.radGlowT > 0; }
 function radGlowK(w) { const T = CONFIG.toxic; return Math.min(T.glowMax, 1 + ((w.radEaten || 0) - T.glowAfter) * T.glowPerFish); }
 function drawRadGlow(ctx, game, px) { // neon green aura + outline, drawn after the darkness
   const w = game.whale, T = CONFIG.toxic;
-  if ((w.radEaten || 0) < T.glowAfter || !w.alive) return;
+  if (!radGlowing(w)) return;
   const k = radGlowK(w), c = T.glowColor, R = T.glowRadius * w.bodyScale() * k, pulse = 0.8 + 0.2 * Math.sin(game.time * 2.2);
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   const g = ctx.createRadialGradient(w.x, w.y, R * 0.15, w.x, w.y, R);
@@ -1419,10 +1422,9 @@ function updateGobble(game, dt) {
   if (game.cosmic || !w.alive) return;
   let g = game.gobble;
   if (!g) {
-    game.gobbleT = (game.gobbleT ?? G.every) - dt;
-    if (game.gobbleT > 0) return;
-    game.gobbleT = G.every;
-    if (Math.random() >= G.chance || w.y < 30) return;
+    game.gobbleT = (game.gobbleT ?? 0) - dt;
+    if (game.time - (game.lastInputT || 0) < G.afkAfter || game.gobbleT > 0 || w.y < 30) return; // it only comes to a whale left alone (no input) for afkAfter s
+    game.gobbleT = G.every; // (at most one visit per `every` s)
     const a = rand(0, TAU), r = 700 * w.size; // swims in from out of sight
     g = game.gobble = { x: w.x + Math.cos(a) * r, y: Math.max(40, w.y + Math.sin(a) * r * 0.5), vx: 0, vy: 0, a: 0, ph: rand(0, TAU),
                         stay: rand(G.stay[0], G.stay[1]), len: G.size, length: G.size, gobble: true, leaving: false };

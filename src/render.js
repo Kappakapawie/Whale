@@ -613,7 +613,12 @@ function drawWhaleModel(ctx, w, mode, px) {
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - l * 0.5 * Math.cos(a), sy - l * 0.5 * Math.sin(a) + 1.5, sx - l * Math.cos(a), sy - l * Math.sin(a)); ctx.stroke(); }
   }
   // the narrow lower jaw, hinged at the back of the mouth, hanging open a little (more with age, and while eating)
-  const hang = lerp(A.jawHang[0], A.jawHang[1], age) + (w.jawOpen || 0) * 0.25 + 0.015 * Math.sin(ph * 0.5);
+  let hang = lerp(A.jawHang[0], A.jawHang[1], age) + (w.jawOpen || 0) * 0.25 + 0.015 * Math.sin(ph * 0.5);
+  if (w.crunchT !== undefined && w.crunchT !== null) { // Crushing Bite: gape wide, then slam shut hard (a little past closed)
+    const C = CONFIG.grab.crunch, t = w.crunchT;
+    const k = t < C.open ? Math.sin(t / C.open * Math.PI / 2) : t < C.open + C.snap ? 1 - Math.pow((t - C.open) / C.snap, 2) : 0;
+    hang = t < C.open + C.snap ? hang + C.wide * k : hang * Math.min(1, (t - C.open - C.snap) / C.hold) - 0.04 * (1 - Math.min(1, (t - C.open - C.snap) / C.hold));
+  }
   const hx = 28, hy = bot[8][1] - 4;
   ctx.save(); ctx.translate(hx, hy); ctx.rotate(hang);
   const jl = 58, nT = Math.round(lerp(A.teeth[0], A.teeth[1], age)), tH = lerp(1.6, 3.4, age);
@@ -1100,7 +1105,7 @@ function drawHUD(ctx, game) {
 
   if (game.state === 'title') overlay(ctx, W, H, 'DEEP ECHO', [
     'You are a young sperm whale. The deep is pitch black — click to see.',
-    `Eat ${CONFIG.diet.steps[0]}-${CONFIG.diet.unlockAfter} of your top prey to move up the food chain — and finally hunt the Giant Squid.`,
+    `Hunt your FAVORITE SNACK (bottom left) to move up the food chain — and finally hunt the Giant Squid.`,
     '',
     'WASD / Arrows — swim      Shift — sprint (burns air + energy)',
     'Left click / Space — sonar beam toward mouse      Right click / E — 360° burst',
@@ -1164,15 +1169,19 @@ function drawLearnedIndicators(ctx, game) {
 
 // Bottom left, compact: what you hunt now and how far to the next species. F opens the full food chain.
 function drawHunting(ctx, game) {
-  const w = game.whale, top = w.topSpecies(), next = w.nextSpecies(), H = game.ch, x = 28;
-  const n = Math.min(w.eatenBy[top.id] || 0, w.unlockNeed());
-  if (game.neon) { ctx.fillStyle = HUD.panel; ctx.fillRect(x - 12, H - 76, 380, 64); } // readable on the White
-  hudLabel(ctx, 'HUNTING', x, H - 58);
-  hudFont(ctx, 18, false, true); ctx.fillStyle = HUD.green; ctx.fillText(top.name, x, H - 36);
-  const tw = ctx.measureText(top.name).width;
+  const w = game.whale, st = w.snack(), sp = w.snackSpecies(), next = w.nextSpecies(), H = game.ch, x = 28;
+  const chain = game.chainOf(w.topSpecies()), tier = chain.indexOf(w.topSpecies()) + 1;
+  if (game.neon) { ctx.fillStyle = HUD.panel; ctx.fillRect(x - 12, H - 76, 420, 64); } // readable on the White
+  hudLabel(ctx, 'FAVORITE SNACK', x, H - 58);
+  hudFont(ctx, 18, false, true); ctx.fillStyle = HUD.green; ctx.fillText(sp.name, x, H - 36);
+  const tw = ctx.measureText(sp.name).width;
   hudFont(ctx, 14); ctx.fillStyle = HUD.text;
-  ctx.fillText(next ? `  ·  ${n} / ${w.unlockNeed()} to ${next.name}` : '  ·  top of the food chain', x + tw, H - 36);
-  hudLabel(ctx, 'F · FOOD CHAIN', x, H - 16, 'rgba(158,217,227,0.6)');
+  const kind = st.off > 0 ? '  ·  hard fight' : st.off < 0 ? '  ·  easy' : '';
+  ctx.fillText(`  ·  ${st.got} / ${st.need}${kind}`, x + tw, H - 36);
+  // overall progress: your tier in the chain, and the snack steps to the next one
+  const need = w.unlockNeed(), have = Math.min(need, w.snackState().steps);
+  const prog = next ? `TIER ${tier}/${chain.length} · ${'●'.repeat(have)}${'○'.repeat(need - have)} TO ${next.name.toUpperCase()}` : `TIER ${tier}/${chain.length}`;
+  hudLabel(ctx, `${prog} · F · FOOD CHAIN`, x, H - 16, 'rgba(158,217,227,0.6)');
 }
 
 function drawFoodChain(ctx, game) {
@@ -1212,8 +1221,10 @@ function drawFoodChain(ctx, game) {
       ctx.fillStyle = gap <= 2 ? '#c9b37a' : '#8a7a5a';
     }
     let text = edible ? (r < 0.999 ? `worth ${Math.round(r * 100)}%` : n ? `✓ ${n}` : 'new') : lockText;
-    if (isTop && w.nextSpecies()) { // progress towards unlocking the next species
-      text = `${Math.min(n, w.unlockNeed())}/${w.unlockNeed()} → next`; ctx.fillStyle = '#ffd166';
+    if (sp === w.snackSpecies()) { // your favorite snack
+      const st = w.snack(); text = `snack ${st.got}/${st.need}`; ctx.fillStyle = '#bfffd0';
+    } else if (isTop && w.nextSpecies()) { // your tier: snack steps towards the next species
+      text = `tier · ${Math.min(w.snackState().steps, w.unlockNeed())}/${w.unlockNeed()} → next`; ctx.fillStyle = '#ffd166';
     }
     ctx.fillText(text, x + 290, yy);
     ctx.textAlign = 'left';

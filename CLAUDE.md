@@ -4,7 +4,7 @@
 
 You play a **sperm whale** that starts small and **eats its way up a 12-step food chain** (sardine → … → oarfish),
 growing a little with every meal, until it is big enough to fight the **Giant Squid** - a boss, but NOT the end: the food chain continues after it. Each meal
-moves you up the food chain (eat 10 of your top prey to unlock the next). Upgrades come from scarce upgrade points
+moves you up the food chain (finish a few FAVORITE SNACKS to unlock the next). Upgrades come from scarce upgrade points
 and from quests. Orca pods threaten you while you're small; once you
 are about half of max size, **whaling ships** start hunting you at the surface. You must keep returning to the surface
 to breathe.
@@ -86,8 +86,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   reacts instantly, and a sonar hit locks the current plan for that long (`Creature.lockPlan`). For fully scanned
   species (100%), the sonar also reveals that committed path as a dotted arrow from the nose
   (`Creature.predictPath`, `drawPath`). It is still a snapshot from the moment of the click.
-- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Memory can
-  never have more levels than Echo Focus - upgrade `requires`, `Whale.upgradeCap`/`canBuy`): the nearest ones
+- **Each click resolves only a few creatures** (`stats.sonarTargets`: 4, +2 per Echo Focus level; Echo Memory sits under Rapid Clicks and can
+  never have more levels than it - upgrade `requires`, `Whale.upgradeCap`/`canBuy`): the nearest ones
   get echo lines, a hologram and a scan; the rest of the creatures the click hit show nothing (`Game.fireSonar`).
   Terrain, plants and the kraken are not limited. **Off-screen the sonar only picks up the prey you hunt** (green):
   any other creature outside the view gives nothing (`sonar.offscreenOnlyPrey`).
@@ -95,7 +95,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   trade-off between information and exposure.
 - **Swimming is slow, sprinting is fast**: normal swim speed is 65 at size 1 (half of what it was), sprint stays ~208
   (`sprintMultiplier` 3.2). All chase speeds (orcas, attackers, hunters, subs) were halved with it so they stay below
-  your swim speed. Health regen is slow (`regenRate` 0.55). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it) and the burst (right click) is short (`range` 285); Sonar Reach scales both by the same factor.
+  your swim speed. Health regen is slow (`regenRate` 0.55), but by THIRDS of the bar (`whale.regenThirds`, `regenBoost`): x3 in the lowest third, x2 in the middle, x1 in the top. The upgrade is called Recovery (id `healing`, +40% a level). Sonar cooldowns: beam 1.45 s, burst 3.5 s. The beam starts narrow (`coneDeg` 23 - Wide Beam widens it) and the burst (right click) is short (`range` 285); Sonar Reach scales both by the same factor.
   The early prey (sardine, mackerel, squid, octopus) swims and flees SLOWER than you (flee 50-58 vs your 65), so the
   first catches are easy; from the Humboldt squid on, prey outruns your swim and you hunt with sprints.
 - **Slow and methodical pacing.** The user wants a deliberate game, not an arcade one. Keep speeds low, sonar
@@ -225,11 +225,18 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   whale feels huge and deliberate. Never make growth increase speed. Prey notices a big whale from further away
   (`growth.preyNoticePerSize`), so small fast fish escape big whales easily — you outgrow them.
 - **First catch bonus.** The first time you eat a species you get `growth.firstCatchBonus` (5x) its score.
-- **The diet grows by eating, not by buying.** Sardines and mackerel at first (`diet.start`); the very first quest
-  asks for the first squid (a small fight, `Quests.make`). Each step needs `Whale.unlockNeed()` of your top species:
-  5, 6, 7, 8, 9 for the first steps (`diet.steps`), then `diet.unlockAfter` (10) of the top
-  species in your diet and the next one is added automatically (`Whale.checkDiet`). The player can NOT buy diet.
-  Use `whale.canEat(sp)`, `topSpecies()`, `nextSpecies()`.
+- **The diet grows by eating your FAVORITE SNACK, not by buying** (`CONFIG.snack`, `Whale.snack`/`snackState`/
+  `rollSnack`/`snackEat`/`snackSpecies`/`checkDiet`). Sardines and mackerel are edible at first (`diet.start`); the
+  very first quest asks for the first squid. The game shows ONE favorite snack (bottom left): a species and a small
+  count (`count` 2-4; `higherCount` 1-2 for a fight). Eat that many and a new snack is rolled at once. The snack is
+  usually your tier (the top of your diet - the centre of the band), sometimes lower (easy) or one tier HIGHER (a hard
+  fight): `offsets`/`weights`. A finished snack adds steps (`worth`: higher = 2); every `unlockNeed()` steps
+  (`perTier` 1, 2, 2, 2, 2, then `perTierAfter` 3) the next species joins your diet. The first snack is sardines. A
+  snack untouched for `patience` (180) s is replaced. It is per realm (ocean / neon). Its echoes are the GREEN ones.
+  The HUD shows "FAVORITE SNACK <species> · got/need" and "TIER n/12 · ●○ TO <next>". The meal director brings your
+  snack first `spawnChance` (40%) of the time and the top supply always brings it. Eating anything else still feeds
+  you. The player can NOT buy diet. Use `whale.canEat(sp)`, `topSpecies()` (your tier), `nextSpecies()`,
+  `snackSpecies()`. flow-bot (hunts the snack): squid 0.2 min, Humboldt 1.5, tuna 6.3, swordfish 13 min.
 - **Upgrade points are scarce.** Evolve (U): every bought rank costs 1 more than the last (`upgradeCost`: base 1 + perRank 1
   x ranks already bought - rank 1 costs 1, rank 2 costs 2; `Whale.costOf`, shown on each choice card). Points only come from diet steps
   (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
@@ -306,6 +313,10 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   squids' bursts use their chase speed while attacking.
 - **Scan bonuses** (`sonar.model.eatScans`/`soloMult`): eating or killing a creature counts as 5 scans of its species,
   and species that live alone (no `group`, e.g. squid, octopus, hunters, the big tiers) learn 2x per scan.
+- **Learning is not linear** (`Game.learnRate`/`chainOf`, `model.learnTier`): each scan (and `eatScans`) counts
+  2x for the first tier of a food chain and 0.5x for the last (geometric in between; ocean chain, glimmer chain and neon
+  chain each on their own; non-chain creatures 1x), x **Quick Learner** (upgrade `learner` under Echo Focus, +12.5% a
+  level, stat `scanMult`). Scan counts can be fractional.
 - **Learning a species: fast picture, slow mastery.** The hologram's accuracy is learned over `model.scansForModel`
   (60 clicks: 3D image from 60% of that); from `scansForPath` (60) the snapshot also shows the direction arrow - an
   accurate but OUTDATED image. Full mastery (no echo lines, Echo Lock, off-screen indicator, "learn" quests) still
@@ -385,11 +396,14 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   (a prey half your length takes ~3 s), and every bite you land also costs you `biteHurt` x ratio of max health (from
   ratio `biteHurtFrom`) - the Crushing Bite power bites are the way to shorten it. (A slow-motion "follow the thrash
   arrow" mechanic was tried and removed at the user's request - don't bring it back.) Feedback scales with the prey's strength (`biteLoudness`): easy prey
-  (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`).
+  (below `grab.easyStrength`) is a soft gulp with no screen shake; fights shake the view gently (`grab.shake`). The
+  bumps come at half the old rate: thrash jerks `jerkEvery` (2) x slower, the bite thump + shake on every
+  `feedbackEvery` (2nd) bite. A perfect power bite (Crushing Bite) plays a jaw animation (`grab.crunch`,
+  `whale.crunchT`, `drawWhaleModel`): the lower jaw gapes wide, then slams shut a little past closed.
 - **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
-  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Healing, Thick Skin), Big
-  Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks), Echo Focus
-  (Echo Intention, Echo Hunter, Echo Memory), Pressure Tolerance (Surface Agility, Breach Strike), plus the Sentient
+  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Recovery, Thick Skin), Big
+  Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks, Echo Memory), Echo Focus
+  (Echo Intention, Quick Learner, Echo Hunter), Pressure Tolerance (Surface Agility, Breach Strike), plus the Sentient
   category (mystery upgrades, paid in ◆: Second Chance). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
@@ -399,8 +413,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
   overview of the whole tree.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
-  mark on the bar). It burns `sprintEnergyDrain` 22.5/s - 5x what it was - so ~3 s from a full bar at size 1. Sprint
-  Efficiency (under Agility, id `sprintdist`) cuts that by 25% per level; Slow Metabolism helps too. Sprint Muscles
+  mark on the bar). It burns `sprintEnergyDrain` 11.25/s (it was 22.5 - too punishing early) - ~6 s from a full bar at
+  size 1. Sprint Efficiency (under Agility, id `sprintdist`) cuts that by only 12% per level (was 25% - late game the
+  food bar meant nothing); Slow Metabolism helps too. Sprint Muscles
   is +0.36 sprint multiplier per level. (Upgrades can still use `also` / `atMax` fields in `Whale.recomputeStats`.)
 - **Momentum** (upgrade under Agility, `CONFIG.momentum`): swimming straight for 5 / 3.5 / 2 s (per level) gives +60% / +80% / +100% speed
   (swim and sprint). It is forgiving: small turns don't break it - only turning more than 45 deg (`resetAngle`) within
@@ -493,7 +508,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   the algae (`updateDeepSun`/`drawDeepSun`). Far in the background, ominous lightning flickers now and then: a very
   dim, hazy glow and a blurred bolt (`drawDeepLightning`, screen space after the darkness, never bright enough to
   light anything).
-- **Gobble** (`CONFIG.gobble`, `updateGobble`/`drawGobble`): now and then a small round big-eyed fish adopts you and
+- **Gobble** (`CONFIG.gobble`, `updateGobble`/`drawGobble`): ONLY when you have been AFK (no key or mouse input,
+  `game.lastInputT`) for `afkAfter` (30) s, a small round big-eyed fish adopts you (at most once per `every` s) and
   follows you around for a few minutes, hovering above and behind your head and keeping up even when you
   sprint. It keeps further away the bigger you are (`gobble.radius` body lengths x (1 + `radiusGrow` x (size - 1)): ~1 body
   length at full size). It glows faintly. Turn carelessly and your jaw can gobble it up (a tiny snack, and it's gone).
@@ -509,8 +525,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   continuous brush swipe (`drawToxic`: a body that swells and tapers, bristle streaks, spatter droplets).
   **Radioactive fish** (fauna `radioactive`, `manageRadFish`/`radFishUpdate`) glow green and loop around each site;
   edible but poisonous. From the FIRST one you GLOW NEON GREEN (`drawRadGlow`: an aura + glowing outline after the
-  darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` x body scale
-  x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`).
+  darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` 52 x body scale
+  x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`). The glow lasts `glowTime`
+  (600 s = 10 min) after the last one (`whale.radGlowT`, `radGlowing`), then it is gone.
 - **Kelp strands** (`CONFIG.kelp`, `updateKelp`/`drawKelp`/`kelpSolids`/`stonefishHide` in life.js): long kelp in the
   upper ocean - small forests growing up from shallow seabeds (floors under `anchorFloor`), single strands with a float
   bulb drifting in open water - mostly at the stonefish's depths (`floatDepth` 60-700 units; only `deepShare` drift down
@@ -693,7 +710,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - **Food chain** (`CONFIG.species`, sardine and mackerel edible from the start): sardine, mackerel, squid, octopus, grouper, tuna, manta ray, swordfish,
   humboldt squid, sleeper shark, oarfish, giant squid - then the glowing abyss chain (star minnow, comet eel, nebula
   ray, moon jelly, void squid, starfin, Star Serpent boss): beating the giant squid adds the star minnow at once
-  (`Game.finishPrey`: a boss never respawns, so it can't be eaten 10 times), then the normal 10-to-unlock rule. They
+  (`Game.finishPrey`: a boss never respawns, so it can't be eaten 10 times), then the favorite snack rule. They
   glow (`sp.glow`, `drawGlows`) and the saves don't include them. You can only eat a species once `size >= minSize`; edible prey
   flees, inedible prey ignores you. Sleeper sharks attack you while you're too small for them. The giant squid has
   hp, needs several bites (`stats.bite`) and fights back; beating it does NOT end the game - the glimmer chain opens.

@@ -35,6 +35,8 @@ const SHAPES = {
 function speciesById(id) { return CONFIG.species.find(s => s.id === id); }
 
 // ---------------------------------------------------------------- Whale (player)
+// Health regen by thirds of the bar (CONFIG.whale.regenThirds): the lower third heals 3x, the middle 2x, the top 1x.
+function regenBoost(w) { const R = CONFIG.whale.regenThirds, f = w.health / w.stats.maxHealth; return f < 1 / 3 ? R[0] : f < 2 / 3 ? R[1] : R[2]; }
 class Whale {
   constructor(x, y) {
     this.levels = {};      // upgrade id -> level
@@ -123,25 +125,73 @@ class Whale {
     return n && this.inRealm(n) ? n : null;
   }
   // How many of your top species this diet step needs: quick at first (diet.steps), then diet.unlockAfter.
+  // How many snack steps the next tier needs (CONFIG.snack.perTier, then perTierAfter).
   unlockNeed() {
-    const D = CONFIG.diet, chain = CONFIG.species.filter(s => this.inRealm(s));
-    const first = D.start.length - 1, step = chain.indexOf(this.topSpecies()) - first;
-    return step >= 0 && step < D.steps.length ? D.steps[step] : D.unlockAfter;
+    const S = CONFIG.snack, D = CONFIG.diet, chain = CONFIG.species.filter(s => this.inRealm(s));
+    const step = chain.indexOf(this.topSpecies()) - (D.start.length - 1);
+    return step >= 0 && step < S.perTier.length ? S.perTier[step] : S.perTierAfter;
   }
   isSquid(sp) { return sp.shape === 'squid' || sp.shape === 'giantSquid'; }
 
   // Diet grows by itself: eat diet.unlockAfter of your top species and the next one is added.
   // Each step gives upgrade points (an extra one when the new prey is a squid). Returns the unlocked species.
+  // (Now driven by the FAVORITE SNACK, CONFIG.snack: finished snacks add steps; enough steps move you a tier up.)
   checkDiet() {
-    const unlocked = [];
+    const unlocked = [], st = this.snackState();
     for (;;) {
-      const top = this.topSpecies(), next = this.nextSpecies();
-      if (!next || (this.eatenBy[top.id] || 0) < this.unlockNeed()) break;
+      const next = this.nextSpecies();
+      if (!next || st.steps < this.unlockNeed()) break;
+      st.steps -= this.unlockNeed(); st.tier++;
       this.diet.add(next.id);
       this.points += CONFIG.points.perDietStep + (this.isSquid(next) ? CONFIG.points.squidBonus : 0);
       unlocked.push(next);
     }
+    if (unlocked.length) this.rollSnack(); // a new tier: a new snack around it
     return unlocked;
+  }
+  // ---- FAVORITE SNACK (CONFIG.snack): one species + a small count at a time, rolled around your tier
+  snackState() {
+    const key = this.cosmic ? 'neon' : 'ocean';
+    this.snacks = this.snacks || {};
+    return this.snacks[key] || (this.snacks[key] = { id: null, need: 0, got: 0, steps: 0, tier: 0, n: 0 });
+  }
+  snack() {
+    const st = this.snackState(), sp = st.id && CONFIG.species.find(s => s.id === st.id);
+    if (!sp || !this.inRealm(sp)) this.rollSnack();
+    return this.snackState();
+  }
+  snackSpecies() { const st = this.snack(); return CONFIG.species.find(s => s.id === st.id); }
+  rollSnack() {
+    const S = CONFIG.snack, st = this.snackState(), chain = CONFIG.species.filter(s => this.inRealm(s) && !s.hunter);
+    const top = chain.indexOf(this.topSpecies());
+    let off = 0, sp;
+    if (st.n === 0 && !chain.some(s => this.eatenBy[s.id])) sp = chain[0]; // the very first snack: the bottom of the chain
+    else {
+      for (let tries = 0; tries < 8 && !sp; tries++) {
+        let r = Math.random() * S.weights.reduce((a, b) => a + b, 0), k = 0;
+        while (k < S.weights.length - 1 && (r -= S.weights[k]) > 0) k++;
+        off = S.offsets[k];
+        const c = chain[top + off];
+        if (c && (off === 0 || !c.final) && !(off > 0 && chain[top].final) && c.id !== st.id) sp = c; // bosses only as your centre; never the same snack twice in a row
+      }
+      if (!sp) { off = 0; sp = chain[top]; }
+    }
+    st.id = sp.id; st.got = 0; st.off = off; st.n++; st.age = 0;
+    const R = off > 0 ? S.higherCount : S.count;
+    st.need = sp.final ? 1 : randInt(R[0], R[1]);
+    this.snackNews = sp; // shown by the game (Game.finishPrey / HUD)
+    return st;
+  }
+  // you ate one of a species: progress on the snack. Returns { done, sp } when this finished the snack.
+  snackEat(sp) {
+    const st = this.snack();
+    if (sp.id !== st.id) return null;
+    st.got++; st.age = 0;
+    if (st.got < st.need) return { done: false, sp };
+    const W = CONFIG.snack.worth;
+    st.steps += st.off > 0 ? W.higher : st.off < 0 ? W.lower : W.centre;
+    this.rollSnack();
+    return { done: true, sp };
   }
 
   // levels of an upgrade, bought + quest bonus
@@ -265,6 +315,7 @@ class Whale {
     else if (moving && sp > s.maxSpeed * MOc.minSpeed) this.straightT = (this.straightT || 0) + dt;
     else this.straightT = Math.max(0, (this.straightT || 0) - dt * 4);
     this.jawOpen = Math.max(0, (this.jawOpen || 0) - dt * 2);
+    if (this.crunchT !== undefined && this.crunchT !== null) { this.crunchT += dt; const C = CONFIG.grab.crunch; if (this.crunchT > C.open + C.snap + C.hold) this.crunchT = null; }
     this.bend = lerp(this.bend || 0, clamp(turn, -2, 2), Math.min(1, dt * 4));
 
     // Breathing (in the cosmic realm the whale is godly: no air needed, no pressure)
@@ -286,9 +337,11 @@ class Whale {
     if (this.overDepth) this.damage(s.pressureDamage * (1 + (depthM - s.maxDepth) / 200) * dt, 'Crushed by the pressure of the deep.', game, true);
     if (this.oxygen <= 0) { this.oxygen = 0; this.damage(s.suffocateDamage * dt, 'You drowned.', game, true); }
     if (this.energy <= 0) { this.energy = 0; this.damage(s.starveDamage * dt, 'You starved.', game, true); }
-    else if (this.energy > 40 && this.oxygen > 0 && !(this.poisonT > 0)) this.health = Math.min(s.maxHealth, this.health + s.regenRate * dt);
+    else if (this.energy > 40 && this.oxygen > 0 && !(this.poisonT > 0)) this.health = Math.min(s.maxHealth, this.health + s.regenRate * regenBoost(this) * dt);
     if (this.poisonT > 0) this.damage(CONFIG.poison.damage * s.maxHealth * dt, this.poisonReason || 'Poisoned.', game, true);
     this.invuln -= dt;
+    { const st = this.snackState(); st.age = (st.age || 0) + dt; if (st.id && st.age > CONFIG.snack.patience && !(CONFIG.species.find(s => s.id === st.id) || {}).final) { this.rollSnack(); this.snackBored = true; } } // a snack left alone too long loses its appeal
+    if (this.radGlowT > 0 && (this.radGlowT -= dt) <= 0) this.radEaten = 0; // the radioactive glow wears off (CONFIG.toxic.glowTime)
   }
 
   // Body is approximated by circles along its length. Each one is pushed out of terrain, and the
@@ -358,7 +411,8 @@ class Whale {
     this.mass += sp.mass * r;
     const ns = 1 + (G.maxSize - 1) * Math.sqrt(Math.min(1, this.mass / G.massForMax));
     if (ns !== this.size) { this.size = ns; this.recomputeStats(); this.updatePoly(); }
-    return { r, first, epGain, unlocked: this.checkDiet() };
+    const snack = this.snackEat(sp);
+    return { r, first, epGain, snack, unlocked: this.checkDiet() };
   }
 
   damage(amount, reason, game, continuous = false) {

@@ -7,9 +7,9 @@ const res=await p.evaluate((MIN)=>{game.reset(1);game.state='playing';const w=ga
  const origRespawn=game.respawnAtSurface.bind(game);const why={};game.respawnAtSurface=()=>{deaths++;why[w.lastDamage]=(why[w.lastDamage]||0)+1;origRespawn();};
  for(let f=0;f<MIN*60*30;f++){
   const I=game.input;I.left=I.right=I.up=I.down=I.sprint=false;
-  const top=w.topSpecies();let tgt=null,bd=1e9;
+  const top=w.snackSpecies?w.snackSpecies():w.topSpecies();let tgt=null,bd=1e9;
   const needAir=w.oxygen<w.stats.maxOxygen*0.3||(w.surfacing&&w.oxygen<w.stats.maxOxygen*0.95);w.surfacing=needAir;
-  if(!needAir){for(const pr of game.prey){if(!w.canEat(pr.sp)||pr.sp.hunter)continue;const pri=pr.sp===top?0.35:(w.nutrition(pr.sp)<0.3?4:1.5);const d=Math.hypot(pr.x-w.x,pr.y-w.y)*pri;if(d<bd){bd=d;tgt=pr;}}}
+  if(!needAir){for(const pr of game.prey){if((!w.canEat(pr.sp)&&pr.sp!==top)||pr.sp.hunter)continue;const pri=pr.sp===top?0.35:(w.nutrition(pr.sp)<0.3?4:1.5);const d=Math.hypot(pr.x-w.x,pr.y-w.y)*pri;if(d<bd){bd=d;tgt=pr;}}}
   let tx=w.x+(Math.sin(f/3000)>0?400:-400),ty=needAir?-50:Math.min(game.world.floorAt(w.x)-200,1200*w.size);
   if(tgt){tx=tgt.x;ty=tgt.y;}
   I.right=tx>w.x+15;I.left=tx<w.x-15;I.down=ty>w.y+15;I.up=ty<w.y-15;
