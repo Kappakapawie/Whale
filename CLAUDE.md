@@ -400,10 +400,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   bumps come at half the old rate: thrash jerks `jerkEvery` (2) x slower, the bite thump + shake on every
   `feedbackEvery` (2nd) bite. A perfect power bite (Crushing Bite) plays a jaw animation (`grab.crunch`,
   `whale.crunchT`, `drawWhaleModel`): the lower jaw gapes wide, then slams shut a little past closed.
-- **Skill tree + three choices.** The upgrades are 8 MAIN skills with skills nested under them (`requires`): Lungs
+- **Skill tree + three choices.** BREACH STRIKE is the ROOT of the whole tree (`CONFIG.upgradeRoot`, drawn as a bar
+  above the grid): the 8 main skills are nested under it (`requires: 'breach'`), so none of them can have more levels
+  than Breach Strike - a new whale's first point always goes into it. The 8 MAIN skills have skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Recovery, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks, Echo Memory), Echo Focus
-  (Echo Intention, Quick Learner, Echo Hunter), Pressure Tolerance (Surface Agility, Breach Strike), plus the Sentient
+  (Echo Intention, Quick Learner, Echo Hunter), Pressure Tolerance (Surface Agility), plus the Sentient
   category (mystery upgrades, paid in ◆: Second Chance). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
@@ -469,7 +471,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   effect per level (e.g. +40% health): the first `upgradeSplit.buy` (2) are BOUGHT with points, the last
   `upgradeSplit.quest` (2) ONLY come from quest rewards (`Whale.buyMax`/`questMax`/`canBuy`/`canQuestGive`). One-level
   upgrades (Echo Hunter) come from either. The Evolve screen shows bought levels gold and quest levels blue (outlined
-  while still open); the saves deal out bought levels first, then quest levels.
+  while still open); the saves deal out bought and quest levels alternately.
 - **The giant squid trails two very long tentacles** (`trailTentacles` on the species, `updateTrailTentacles`/
   `drawTrailTentacles` in life.js): its path is recorded and the tentacles (2.6 body lengths, clubs at the ends) lie
   along it, following every turn it made. They are sonar solids owned by the squid (`Prey.trailSolids`).
@@ -727,6 +729,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   nearest open water its body fits in. *Start from save 1-5* (`Game.loadStage` / `applyStage`) starts a fresh run at
   a stage preset (`CONFIG.debug.stages`: 0, 25, 50, 75, 100 % through the game). One fraction drives size, diet
   (save 5 stops at the oarfish), eaten counts, upgrade levels (that share of all levels), scans and the kraken scan.
+  Upgrade levels are dealt ALTERNATING bought and quest levels, parents first, and a nested skill stays one below the
+  skill above it (unless that is maxed) - so a save always leaves skills you can still buy with points (saves 2-4).
 
 ## Roadmap / later
 

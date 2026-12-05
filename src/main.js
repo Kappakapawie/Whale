@@ -1207,13 +1207,23 @@ class Game {
     let left = Math.round(f * U.reduce((a, u) => a + u.max, 0));
     for (const u of U) w.levels[u.id] = 0;
     w.bonusLevels = {};
-    for (let guard = 0; left > 0 && guard < 50; guard++) for (const u of U) { // bought levels first, then the quest-only ones
+    // dealt out ALTERNATING bought and quest levels (bought, quest, bought, quest), so a save never fills the bought
+    // levels first and leaves you nothing to spend your points on
+    // Parents go first (root, then main skills, then nested ones) and a nested skill stays BELOW the skill above it
+    // (unless that one is maxed) - so there is always room to level something with your points.
+    const depth = u => { let d = 0, p = u; while (p && p.requires) { p = U.find(x => x.id === p.requires); d++; } return d; };
+    const order = U.slice().sort((a, b) => depth(a) - depth(b));
+    for (let guard = 0; left > 0 && guard < 50; guard++) for (const u of order) {
       if (left <= 0) break;
-      if (w.levels[u.id] < w.buyMax(u)) { w.levels[u.id]++; left--; }
-      else if ((w.bonusLevels[u.id] || 0) < w.questMax(u) && w.levels[u.id] + (w.bonusLevels[u.id] || 0) < u.max) { w.bonusLevels[u.id] = (w.bonusLevels[u.id] || 0) + 1; left--; }
+      const b = w.levels[u.id], q = w.bonusLevels[u.id] || 0, par = u.requires && U.find(x => x.id === u.requires);
+      if (b + q >= u.max) continue;
+      if (par && b + q + 1 >= w.totalLevel(par.id) && w.totalLevel(par.id) < par.max) continue;
+      const canB = b < w.buyMax(u), canQ = u.max > 1 && q < w.questMax(u);
+      if (canB && (!canQ || b <= q)) w.levels[u.id]++; else if (canQ) w.bonusLevels[u.id] = q + 1; else continue;
+      left--;
     }
-    for (const u of U) if (u.requires) { // a nested skill never has more levels than its main skill
-      while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
+    for (let pass = 0; pass < 4; pass++) for (const u of U) if (u.requires) { // a nested skill never has more levels than the skill above it
+      while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > (w.levels[u.id] ? w.levels[u.id] - 1 : -1) && w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
     }
     for (const u of U) if (u.requiresFull) w.levels[u.id] = Math.min(w.levels[u.id], w.upgradeCap(u)); // Echo Lock needs Focus + Memory maxed
     w.score = list.slice(0, top + 1).reduce((a, sp) => a + sp.ep * 6, 0);

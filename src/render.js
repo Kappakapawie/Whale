@@ -1240,7 +1240,8 @@ function evolveChoices(game) {
   if (!game.evolveChoices || game.evolveChoices.some(id => !w.canBuy(CONFIG.upgrades.find(u => u.id === id)))) {
     const U = CONFIG.upgrades, open = U.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
     // a skill category (main skill + its nested skills) you have no levels in at all is FORCED into the choices
-    const untouched = open.filter(u => !u.requires && U.every(x => (x.id !== u.id && x.requires !== u.id) || !w.totalLevel(x.id)));
+    const root = CONFIG.upgradeRoot, isMain = u => u.requires === root || (!u.requires && u.id !== root);
+    const untouched = open.filter(u => isMain(u) && U.every(x => (x.id !== u.id && x.requires !== u.id) || !w.totalLevel(x.id)));
     const pick = untouched.slice(0, 3);
     for (const u of open) if (pick.length < 3 && !pick.includes(u)) pick.push(u);
     game.evolveChoices = pick.sort(() => Math.random() - 0.5).map(u => u.id);
@@ -1269,7 +1270,7 @@ function drawUpgradeMenu(ctx, game) {
     ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
     ctx.textAlign = 'left';
     ctx.font = 'bold 12px system-ui'; ctx.fillStyle = u.mystery ? '#d8b8ff' : parent ? '#9ed9e3' : '#ffd166';
-    ctx.fillText(parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
+    ctx.fillText(u.id === CONFIG.upgradeRoot ? `${i + 1} · ROOT OF THE TREE` : parent && parent.id === CONFIG.upgradeRoot ? `${i + 1} · MAIN SKILL` : parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
     ctx.font = 'bold 20px system-ui'; ctx.fillStyle = can ? '#e8f4ff' : '#6f8294'; ctx.fillText(u.name, x + 16, y0 + 52);
     ctx.font = '13px system-ui'; ctx.fillStyle = can ? '#a9c8dc' : '#5f7080';
     let line = '', ly = y0 + 80; // wrap the description
@@ -1294,10 +1295,21 @@ function drawUpgradeMenu(ctx, game) {
     game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
   });
   // the skill tree (overview, not clickable)
-  const mains = U.filter(u => !u.requires), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
+  const root = U.find(u => u.id === CONFIG.upgradeRoot), rootH = root ? 30 : 0;
+  const mains = U.filter(u => u !== root && (!u.requires || (root && u.requires === root.id))), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
   let hoverU = null;
-  const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34;
-  ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than its main skill', tx0, ty0 - 14);
+  const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34 + rootH;
+  ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than the skill above it', tx0, ty0 - 14 - rootH);
+  if (root) { // the root of the whole tree: everything below is nested under it
+    const x = tx0, y = ty0 - rootH, tw2 = cols * tw, hov = mx > x + 4 && mx < x + tw2 - 4 && my > y && my < y + rootH - 6;
+    ctx.fillStyle = hov ? 'rgba(127,227,240,0.14)' : 'rgba(255,209,102,0.08)'; ctx.fillRect(x + 4, y, tw2 - 8, rootH - 6);
+    ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#ffd166'; ctx.fillText(`${root.name}  ·  the root - every skill below is nested under it`, x + 12, y + 12);
+    const bl = w.levels[root.id] || 0, ql = w.bonusLevels[root.id] || 0, bm = w.buyMax(root);
+    for (let k = 0; k < root.max; k++) { const qk = k >= bm, filled = qk ? k - bm < ql : k < bl;
+      if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw2 - 60 + k * 12, y + 8, 9, 9); }
+      else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw2 - 59.5 + k * 12, y + 8.5, 8, 8); } }
+    if (hov) hoverU = root;
+  }
   mains.forEach((m, i) => {
     const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
     ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
