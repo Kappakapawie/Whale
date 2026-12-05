@@ -1312,17 +1312,23 @@ function drawUpgradeMenu(ctx, game) {
       if (f) { ctx.fillStyle = qk ? '#9fe8ff' : u.mystery ? '#d8b8ff' : HUD.food; ctx.fillRect(x0 + i * (s + 3), y, s, s); }
       else { ctx.strokeStyle = qk ? 'rgba(159,232,255,0.45)' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + i * (s + 3) + 0.5, y + 0.5, s - 1, s - 1); } }
   };
+  // every level (bought or from a quest) adds a tight ring around the node: gold bought, blue from quests
+  const LR = E.levelRing, outR = (u, r) => r + (u.max > 0 ? LR.gap * (u.max + 0.5) : 0);
   const node = (u, p, r) => {
-    const s = st(u), c = col(u, s), hov = Math.hypot(mx - p[0], my - p[1]) < r + 6;
-    nodes.push({ u, x: p[0], y: p[1], r });
+    const s = st(u), c = col(u, s), R = outR(u, r), hov = Math.hypot(mx - p[0], my - p[1]) < R + 4;
+    nodes.push({ u, x: p[0], y: p[1], r: R });
     ctx.globalAlpha = alphaOf(u);
     ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fillStyle = s === 'own' ? 'rgba(255,209,102,0.2)' : 'rgba(3,18,30,0.95)'; ctx.fill();
     ctx.strokeStyle = c; ctx.lineWidth = hov ? 2.6 : r > 10 ? 2 : 1.4; ctx.setLineDash(s === 'lock' ? [3, 3] : []); ctx.stroke(); ctx.setLineDash([]);
     if (s === 'own') { ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.42, 0, TAU); ctx.fillStyle = c; ctx.fill(); }
+    const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0;
+    for (let i = 0; i < Math.min(u.max, bl + ql); i++) {
+      ctx.beginPath(); ctx.arc(p[0], p[1], r + LR.gap * (i + 1), 0, TAU); ctx.lineWidth = LR.width;
+      ctx.strokeStyle = i < bl ? (u.mystery ? '#d8b8ff' : HUD.food) : '#9fe8ff'; ctx.stroke(); }
     if (pick.has(u.id) || (!choosing && s === 'open')) { ctx.globalAlpha *= 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 3.9));
-      ctx.beginPath(); ctx.arc(p[0], p[1], r + 5, 0, TAU); ctx.strokeStyle = pick.has(u.id) ? '#ffe7a8' : c; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.beginPath(); ctx.arc(p[0], p[1], R + 4, 0, TAU); ctx.strokeStyle = pick.has(u.id) ? '#ffe7a8' : c; ctx.lineWidth = 1.5; ctx.stroke(); }
     ctx.globalAlpha = 1;
-    const ci = choices.indexOf(u); if (pick.has(u.id) && ci >= 0) { const bx = p[0] + r * 0.8 + 4, by = p[1] - r * 0.8 - 4;
+    const ci = choices.indexOf(u); if (pick.has(u.id) && ci >= 0) { const bx = p[0] + R * 0.75 + 4, by = p[1] - R * 0.75 - 4;
       ctx.beginPath(); ctx.arc(bx, by, 8, 0, TAU); ctx.fillStyle = HUD.food; ctx.fill();
       hudFont(ctx, 11, true, true); ctx.textAlign = 'center'; ctx.fillStyle = '#071420'; ctx.fillText(String(ci + 1), bx, by + 4); }
   };
@@ -1338,24 +1344,25 @@ function drawUpgradeMenu(ctx, game) {
     const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), kids = U.filter(u => u.requires === m.id), a = at(m.id), s = st(m);
     kids.forEach((kd, j) => { const d = deg + (j - (kids.length - 1) / 2) * (kids.length > 3 ? E.fanMany : E.fan) * 180 / Math.PI, p = ring(d, E.outer);
       link(mp, p, kd); node(kd, p, Math.max(6, 7 * k));
-      const cs = Math.cos(d * Math.PI / 180), right = cs > 0.2, left = cs < -0.2, sk = st(kd);
+      const kr = outR(kd, Math.max(6, 7 * k)), cs = Math.cos(d * Math.PI / 180), right = cs > 0.2, left = cs < -0.2, sk = st(kd);
       const c = sk === 'lock' ? '#5a768a' : kd.mystery ? '#d8b8ff' : '#a9c8dc';
-      if (kids.length > 1 || right || left) { hudFont(ctx, ks); const tw = ctx.measureText(kd.name).width; let r2 = cs >= 0; if (r2 && p[0] + 12 + tw > W - 6) r2 = false; else if (!r2 && p[0] - 12 - tw < 6) r2 = true;
-        label(kd, p[0] + (r2 ? 12 : -12), p[1] + 4, r2 ? 'left' : 'right', ks, false, c); }
-      else label(kd, p[0], p[1] + (Math.sin(d * Math.PI / 180) > 0 ? 20 * Math.max(1, k) : -13), 'center', ks, false, c);
+      if (kids.length > 1 || right || left) { hudFont(ctx, ks); const tw = ctx.measureText(kd.name).width; let r2 = cs >= 0; if (r2 && p[0] + kr + 5 + tw > W - 6) r2 = false; else if (!r2 && p[0] - kr - 5 - tw < 6) r2 = true;
+        label(kd, p[0] + (r2 ? kr + 5 : -kr - 5), p[1] + 4, r2 ? 'left' : 'right', ks, false, c); }
+      else label(kd, p[0], p[1] + (Math.sin(d * Math.PI / 180) > 0 ? kr + 13 : -kr - 6), 'center', ks, false, c);
       ctx.globalAlpha = 1; });
     // leader line from the body part to the skill
     link(a, mp, m, [2, 3]);
     ctx.globalAlpha = alphaOf(m); ctx.fillStyle = col(m, s); ctx.beginPath(); ctx.arc(a[0], a[1], s === 'own' ? 3.4 : 2.4, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
   for (const m of mains) {
-    const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), r = Math.max(11, 15 * k), up = Math.sin(deg * Math.PI / 180) < -0.3, s = st(m);
+    const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), r = Math.max(11, 15 * k), up = Math.sin(deg * Math.PI / 180) < -0.3, s = st(m), R = outR(m, r);
     node(m, mp, r);
-    label(m, mp[0], mp[1] + (up ? -r - 12 : r + 16), 'center', ms, true, s === 'lock' ? '#a9c8dc' : m.mystery ? '#d8b8ff' : HUD.ink);
-    ctx.globalAlpha = alphaOf(m); pips(m, mp[0], mp[1] + (up ? -r - 8 : r + 21)); ctx.globalAlpha = 1;
+    label(m, mp[0], mp[1] + (up ? -R - 7 : R + 16), 'center', ms, true, s === 'lock' ? '#a9c8dc' : m.mystery ? '#d8b8ff' : HUD.ink);
+    if (m.category) { ctx.globalAlpha = alphaOf(m); pips(m, mp[0], mp[1] + R + 21); }
+    ctx.globalAlpha = 1;
   }
   { const r = Math.max(9, 11 * k); node(root, bp, r);
-    label(root, bp[0], bp[1] - r - 10, 'center', ms, true, HUD.food); ctx.globalAlpha = alphaOf(root); pips(root, bp[0], bp[1] + r + 6); ctx.globalAlpha = 1; }
+    label(root, bp[0], bp[1] - outR(root, r) - 7, 'center', ms, true, HUD.food); ctx.globalAlpha = 1; }
   for (const p of game.evoPings) { const n = nodes.find(o => o.u.id === p.id); if (!n) continue; const q = (t - p.t) / 1.4;
     ctx.globalAlpha = 0.9 * (1 - q); ctx.strokeStyle = HUD.food; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + q * 110 * k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
 
@@ -1370,7 +1377,7 @@ function drawUpgradeMenu(ctx, game) {
     const can = w.canAfford(u) && atSurface, c = u.mystery ? '#d8b8ff' : HUD.food, cost = w.costOf(u);
     if (hov) { hoverU = u; tipAt = [x - 150, dy - 150]; const n = nodes.find(o => o.u === u); if (n) { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 5]);
       ctx.beginPath(); ctx.moveTo(x, dy - r); ctx.lineTo(n.x, n.y + n.r); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 9, 0, TAU); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); } }
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 6, 0, TAU); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); } }
     ctx.globalAlpha = can ? 1 : 0.45;
     ctx.beginPath(); ctx.arc(x, dy, r, 0, TAU); ctx.fillStyle = hov && can ? 'rgba(255,209,102,0.25)' : 'rgba(3,18,30,0.95)'; ctx.fill();
     ctx.strokeStyle = c; ctx.lineWidth = hov ? 3 : 2; ctx.stroke();
