@@ -142,6 +142,8 @@ const CONFIG = {
   // +hunterBoost speed (10% a level). hoverPad: screen px of slack around its body. Uses only what your sonar showed.
   echoHunter: { hoverPad: 30, followDot: 0.6, minSpeed: 0.3 },
   upgradeRoot: 'breach', // the skill every other skill is nested under (the Sentient mystery category stays apart)
+  rootStart: 1,     // a new whale starts with this many (bought) levels of the root - it can breach from the first second
+  rootForceTo: 2,   // until the root has this many levels, it is the ONLY Evolve choice (your first points go into it)
   upgrades: [
     // Few but strong levels (max 4: 2 bought + 2 from quests): points are scarce, so every level should be felt.
     // BREACH STRIKE is the ROOT of the whole tree (upgradeRoot): the 8 main skills are nested under it, so none of them

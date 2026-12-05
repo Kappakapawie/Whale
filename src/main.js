@@ -1155,7 +1155,7 @@ class Game {
     this.updateMealDirector(dt);
     if (!w.firstPointGiven && w.points > 0) { // the first upgrade point comes with a bonus one - and the lesson: evolve at the surface, then BREACH
       w.firstPointGiven = true; w.points += CONFIG.points.firstBonus;
-      this.say(`Your first upgrade point - plus ${CONFIG.points.firstBonus} bonus! Swim up to the surface and press U to EVOLVE. Start with BREACH STRIKE: then rush up fast and leap out of the water.`, 9, '#ffd166');
+      this.say(`Your first upgrade point - plus ${CONFIG.points.firstBonus} bonus! Rush up and BREACH (leap out of the water), then press U to EVOLVE: your first evolution is Breach Strike - every other skill grows from it.`, 9, '#ffd166');
     }
     this.updateHumans(dt);
 
@@ -1226,6 +1226,7 @@ class Game {
       if (canB && (!canQ || b <= q)) w.levels[u.id]++; else if (canQ) w.bonusLevels[u.id] = q + 1; else continue;
       left--;
     }
+    if (w.totalLevel(CONFIG.upgradeRoot) < CONFIG.rootStart) w.levels[CONFIG.upgradeRoot] = CONFIG.rootStart; // every whale starts with Breach Strike
     for (let pass = 0; pass < 4; pass++) for (const u of U) if (u.requires) { // a nested skill never has more levels than the skill above it
       while (w.totalLevel(u.id) > w.totalLevel(u.requires)) { if (w.bonusLevels[u.id] > (w.levels[u.id] ? w.levels[u.id] - 1 : -1) && w.bonusLevels[u.id] > 0) w.bonusLevels[u.id]--; else w.levels[u.id]--; }
     }

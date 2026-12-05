@@ -238,7 +238,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   you. The player can NOT buy diet. Use `whale.canEat(sp)`, `topSpecies()` (your tier), `nextSpecies()`,
   `snackSpecies()`. flow-bot (hunts the snack): squid 0.2 min, Humboldt 1.5, tuna 6.3, swordfish 13 min.
 - **Breach tutorial**: your very first upgrade point comes with `points.firstBonus` (1) extra and a message: surface, press
-  U, buy Breach Strike (the tree's root), then leap. While you are in the air from a breach the EVOLVE [U] button shows
+  U, buy Breach Strike rank 2 (forced - the tree's root), then leap. While you are in the air from a breach the EVOLVE [U] button shows
   (even when you can't afford anything) and PRESSES ITSELF - it sinks and glows gold on a beat - to teach the shortcut.
 - **Upgrade points are scarce.** Evolve (U): every bought rank costs 1 more than the last (`upgradeCost`: base 1 + perRank 1
   x ranks already bought - rank 1 costs 1, rank 2 costs 2; `Whale.costOf`, shown on each choice card). Points only come from diet steps
@@ -405,7 +405,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   `whale.crunchT`, `drawWhaleModel`): the lower jaw gapes wide, then slams shut a little past closed.
 - **Skill tree + three choices.** BREACH STRIKE is the ROOT of the whole tree (`CONFIG.upgradeRoot`, drawn as a bar
   above the grid): the 8 main skills are nested under it (`requires: 'breach'`), so none of them can have more levels
-  than Breach Strike - a new whale's first point always goes into it. The 8 MAIN skills have skills nested under them (`requires`): Lungs
+  than Breach Strike. A new whale STARTS with 1 level of it (`rootStart`, a bought level - it can breach at once) and
+  until it has `rootForceTo` (2) levels it is the ONLY Evolve choice: the first point (+ the bonus) buys rank 2 (cost 2). The 8 MAIN skills have skills nested under them (`requires`): Lungs
   (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Recovery, Thick Skin), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks, Echo Memory), Echo Focus
   (Echo Intention, Quick Learner, Echo Hunter), Pressure Tolerance (Surface Agility), plus the Sentient

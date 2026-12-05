@@ -1242,6 +1242,8 @@ function drawFoodChain(ctx, game) {
 // the skill tree below them - 8 main skills, each with its nested skills (which can't pass the main skill's level).
 function evolveChoices(game) {
   const w = game.whale;
+  const R = CONFIG.upgrades.find(u => u.id === CONFIG.upgradeRoot);
+  if (R && w.totalLevel(R.id) < CONFIG.rootForceTo && w.canBuy(R)) return [R]; // your first evolution is forced: Breach Strike
   if (!game.evolveChoices || game.evolveChoices.some(id => !w.canBuy(CONFIG.upgrades.find(u => u.id === id)))) {
     const U = CONFIG.upgrades, open = U.filter(u => w.canBuy(u)).sort(() => Math.random() - 0.5);
     // a skill category (main skill + its nested skills) you have no levels in at all is FORCED into the choices
@@ -1262,7 +1264,7 @@ function drawUpgradeMenu(ctx, game) {
   const atSurface = game.canEvolve();
   ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 && atSurface ? '#ffd166' : '#8fa6b8';
   ctx.fillText(!atSurface ? `${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  READ ONLY - surface to evolve  ·  hover a skill to read it  ·  U / Esc to close`
-             : w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - choose one of three  ·  1 / 2 / 3 or click  ·  hover a skill to read it  ·  U / Esc to close`
+             : w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - ${evolveChoices(game).length === 1 && evolveChoices(game)[0].id === CONFIG.upgradeRoot ? 'your first evolution: Breach Strike' : 'choose one of three'}  ·  1 / 2 / 3 or click  ·  hover a skill to read it  ·  U / Esc to close`
                             : 'No upgrade points - grow your diet and finish quests to earn them  ·  U / Esc to close', W / 2, 74);
   game.menuRects = [];
   const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);

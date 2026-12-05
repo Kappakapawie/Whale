@@ -39,7 +39,7 @@ function speciesById(id) { return CONFIG.species.find(s => s.id === id); }
 function regenBoost(w) { const R = CONFIG.whale.regenThirds, f = w.health / w.stats.maxHealth; return f < 1 / 3 ? R[0] : f < 2 / 3 ? R[1] : R[2]; }
 class Whale {
   constructor(x, y) {
-    this.levels = {};      // upgrade id -> level
+    this.levels = { [CONFIG.upgradeRoot]: CONFIG.rootStart }; // upgrade id -> level (you start with the root skill: Breach Strike)
     this.size = 1; this.mass = 0; this.points = 0; this.mystery = 0; this.eatenBy = {}; // mystery: points for a future upgrade set (balloon energy)
     this.bonusLevels = {}; // free upgrade levels from quests
     this.scans = {};       // species id (or 'orca') -> number of sonar scans
