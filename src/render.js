@@ -1015,11 +1015,16 @@ function drawHUD(ctx, game) {
 
     // --- bottom right: the EVOLVE button - only at the surface (you can only evolve up there); points shown below
     game.evolveRect = null;
-    if (game.canEvolve()) {
-      const bw = 190, bh = 40, bx = W - 54 - bw, by = H - 84, can = canAffordAny(w);
+    const airborne = w.breachAir && w.y < 0 && !game.cosmic; // mid-breach: the button "presses itself" to teach the shortcut
+    if (game.canEvolve() || airborne) {
+      const bw = 190, can = canAffordAny(w), press = airborne && (performance.now() / 1000 * 1.8) % 1 < 0.35;
+      const bh = press ? 37 : 40, bx = W - 54 - bw, by = H - 84 + (press ? 4 : 0);
+      if (airborne) { ctx.save(); ctx.shadowColor = HUD.food; ctx.shadowBlur = press ? 6 : 18; ctx.fillStyle = 'rgba(0,0,0,0)';
+        ctx.strokeStyle = 'rgba(255,209,102,0.5)'; ctx.lineWidth = 3; roundRect(ctx, bx - 2, H - 86, bw + 4, 44 + 4, 8); ctx.stroke(); ctx.restore();
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; roundRect(ctx, bx, H - 84 + 4, bw, 40 - 1, 6); ctx.fill(); } // the key's side, seen when it is up
       const hover = game.input.mx > bx && game.input.mx < bx + bw && game.input.my > by && game.input.my < by + bh;
-      ctx.fillStyle = hover ? 'rgba(127,227,240,0.28)' : 'rgba(2,14,26,0.75)'; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
-      ctx.strokeStyle = can && blinkOn ? HUD.food : HUD.cyan; ctx.lineWidth = 1.5; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 6); ctx.stroke();
+      ctx.fillStyle = press ? 'rgba(255,209,102,0.35)' : hover ? 'rgba(127,227,240,0.28)' : 'rgba(2,14,26,0.85)'; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
+      ctx.strokeStyle = airborne || (can && blinkOn) ? HUD.food : HUD.cyan; ctx.lineWidth = 1.5; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 6); ctx.stroke();
       ctx.textAlign = 'center'; hudFont(ctx, 15, false, true); ctx.fillStyle = can ? HUD.food : HUD.ink;
       ctx.fillText('EVOLVE  [U]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
       game.evolveRect = { x: bx, y: by, w: bw, h: bh };

@@ -1153,6 +1153,10 @@ class Game {
     this.popTimer -= dt;
     if (this.popTimer <= 0) { this.popTimer = CONFIG.population.checkInterval; this.managePopulation(); }
     this.updateMealDirector(dt);
+    if (!w.firstPointGiven && w.points > 0) { // the first upgrade point comes with a bonus one - and the lesson: evolve at the surface, then BREACH
+      w.firstPointGiven = true; w.points += CONFIG.points.firstBonus;
+      this.say(`Your first upgrade point - plus ${CONFIG.points.firstBonus} bonus! Swim up to the surface and press U to EVOLVE. Start with BREACH STRIKE: then rush up fast and leap out of the water.`, 9, '#ffd166');
+    }
     this.updateHumans(dt);
 
     // Momentum: a stream of small bubbles behind the tail while you are going fast
@@ -1195,7 +1199,7 @@ class Game {
     w.size = 1 + (G.maxSize - 1) * f;
     w.mass = G.massForMax * f * f; // inverse of size = 1 + (max-1) * sqrt(mass / massForMax)
     const top = Math.max(CONFIG.diet.start.length - 1, Math.round(f * (list.length - 2))); // never past the oarfish: the giant squid stays the boss fight
-    w.diet = new Set(list.slice(0, top + 1).map(s => s.id)); w.snacks = {}; // a fresh favorite snack around this tier
+    w.diet = new Set(list.slice(0, top + 1).map(s => s.id)); w.snacks = {}; w.firstPointGiven = stage > 1; // a fresh favorite snack around this tier
     w.eaten = 0;
     list.forEach((sp, i) => {
       if (i < top) { w.eatenBy[sp.id] = 6; w.eaten += 6; }

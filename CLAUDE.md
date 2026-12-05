@@ -237,6 +237,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   snack first `spawnChance` (40%) of the time and the top supply always brings it. Eating anything else still feeds
   you. The player can NOT buy diet. Use `whale.canEat(sp)`, `topSpecies()` (your tier), `nextSpecies()`,
   `snackSpecies()`. flow-bot (hunts the snack): squid 0.2 min, Humboldt 1.5, tuna 6.3, swordfish 13 min.
+- **Breach tutorial**: your very first upgrade point comes with `points.firstBonus` (1) extra and a message: surface, press
+  U, buy Breach Strike (the tree's root), then leap. While you are in the air from a breach the EVOLVE [U] button shows
+  (even when you can't afford anything) and PRESSES ITSELF - it sinks and glows gold on a beat - to teach the shortcut.
 - **Upgrade points are scarce.** Evolve (U): every bought rank costs 1 more than the last (`upgradeCost`: base 1 + perRank 1
   x ranks already bought - rank 1 costs 1, rank 2 costs 2; `Whale.costOf`, shown on each choice card). Points only come from diet steps
   (`points.perDietStep`, +`squidBonus` when the new prey is any squid), the FIRST catch of every species
@@ -684,7 +687,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   like a sonar hit, but no scan is counted and no noise is made.
 - Holograms keep a frozen position and pose but keep their swim cycle (they swim in place).
 - **Breach Strike** (stat `breachPower`, upgrade `breach`, `CONFIG.breach`, `Game.updateBreach`): crossing the surface
-  going up launches you out of the water to a SET height (`breach.heightM` 4/6/8/10 m per rank on the body scale, x your
+  going up launches you out of the water to a SET height (`breach.heightM` 5/6.3/7.6/9 m per rank on the body scale, x your
   body size - a full-size whale at rank 4 clears ~10 m, about one body length; the old leaps went several lengths up).
   In the air you can steer a little (`airControl`, horizontal only), the whole game runs in SLOW MOTION (`slowMo` 0.4,
   eased by `slowEase`, `Game.timeScale`) and the camera follows you up; and you breathe in +`airBonus` (50%) faster PER RANK while airborne

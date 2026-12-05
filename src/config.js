@@ -235,7 +235,8 @@ const CONFIG = {
   momentum: { boosts: [0.6, 0.8, 1.0, 1.2], delays: [5, 3.5, 2, 1.2], resetAngle: Math.PI / 4, turnWindow: 1.2, minSpeed: 0.5, rampTime: 0.8 },
 
   // Upgrade points: the only currency for Evolve. Scarce on purpose; quests supplement them.
-  points: { perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // (perNewSpecies was 2: too many points mid-game) // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
+  points: { firstBonus: 1, // your very first upgrade point comes with firstBonus extra (and the breach tutorial)
+            perDietStep: 1, squidBonus: 1, perNewSpecies: 1 }, // (perNewSpecies was 2: too many points mid-game) // perNewSpecies: the first time you eat any species   // diet steps to a squid species give squidBonus extra
   // start: the species you can eat from the first second (the first quest then asks for the first squid)
   diet: { start: ['sardine', 'mackerel'] },
   // FAVORITE SNACK (Whale.snack/rollSnack/snackSpecies, the hunting goal - replaces "eat 10 of your top species").
@@ -682,7 +683,8 @@ const CONFIG = {
   // rank 4), x your body size / growth.bodyEnd - a full-size whale at rank 4 clears ~10 m. While airborne you can steer a
   // little (airControl units/s^2 x sqrt(size), horizontal only) and the whole game runs in slow motion (slowMo, eased
   // in/out at slowEase per s) while the camera follows you up.
-  breach: { heightM: [4, 6, 8, 10], airControl: 150, slowMo: 0.4, slowEase: 6, airBonus: 0.5, airBonusMax: 2, /* a breach leap breathes in +50% faster per rank, at most +200% */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
+  breach: { heightM: [5, 6.3, 7.6, 9], // (was 4/6/8/10: a higher first leap, a lower top one)
+             airControl: 150, slowMo: 0.4, slowEase: 6, airBonus: 0.5, airBonusMax: 2, /* a breach leap breathes in +50% faster per rank, at most +200% */ minExitSpeed: 12, boost: 380, boostPerLevel: 0.5, cooldown: 3, minImpact: 60, damage: 28, refSpeed: 400,
             hitCooldown: 0.8, sinkTime: 6 },
 
   ship: {
