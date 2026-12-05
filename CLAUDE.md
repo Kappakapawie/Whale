@@ -200,7 +200,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   trying to scan (its guess) at `speedSearch` x your swim, slowing as it gets there; `memory` (8) s after it last located you it gives up ("?").
   **The lunge**: if `lungeAfter` (3) of its pings hit you IN A ROW (a miss resets the streak, `o.hitStreak`) while you are
   within `lungeRange` (6) x your body, it LAUNCHES at you ("LUNGE!"): `lungeSpeed` (1.25) x your sprint speed, homing
-  only `lungeTurn` rad/s, for `lungeTime` s; a hit does `lungeDamage` (32) and knocks you back; then `lungeCooldown` s.
+  only `lungeTurn` rad/s, for `lungeTime` s (longer if it needs it to reach you); it always launches from at least `lungeMinRange` (2)
+  body lengths away - if it is closer when its streak is ready it first peels off to `lungeBackOff` (2.6) for a run-up
+  (tested: launches at 2.6-3.8 body lengths); a hit does `lungeDamage` (32) and knocks you back; then `lungeCooldown` s.
   Tested 30 s: swimming straight 4 lunges (2 hit), zigzagging 2 (1 hit).
   **How to lose it: stop pinging it and break your line** - turn, zigzag, stop or dive so its predicted ping misses
   (tested: swimming straight gets caught, a 2 s zigzag loses it in ~11 s). It is ALWAYS hostile - ruling the Abyss
@@ -444,6 +446,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   manta, sleeper shark, oarfish, giant squid, whales, sunfish...) have a crowd of small striped fish streaming along
   their flank (a few, `count` 2-5), following every turn with a little lag. They echo on sonar (kind `pilot`, seafloor
   blue) and you can snap one up as a small snack (`energy`/`mass`).
+- **Echo colours never crash**: an echo/hologram kind missing from `sonar.colors` falls back to terrain cyan (a
+  kraken blood echo of kind 'predator' once crashed the game when clicked). Gore kinds must be `sonar.colors` keys.
 - **Health can never become NaN** (`Whale.damage` ignores non-finite amounts). Beware comments in config.js: a `//`
   in the middle of a line silently comments out every setting after it on that line (this broke harpoon damage once).
 - **Upgrades are few but strong - 2 bought + 2 from quests.** Every multi-level upgrade has `max` 4 levels with a big

@@ -172,7 +172,7 @@ class Kraken {
     const m = chainMult(this.weakChain), dmg = w.stats.bite * CONFIG.perfection.weakMult * m;
     this.hp -= dmg;
     game.sfx.chomp(1); game.shake = Math.max(game.shake || 0, CONFIG.grab.shake);
-    game.spawnGore(hit.p[0], hit.p[1], 60 * w.bodyScale(), 'predator', 0, 0, true);
+    game.spawnGore(hit.p[0], hit.p[1], 60 * w.bodyScale(), 'inedible', 0, 0, true);
     game.popup(hit.p[0], hit.p[1] - 60, `${hit.name.toUpperCase()}!${m > 1 ? ` x${m}` : ''}  ${Math.max(0, Math.round(100 * this.hp / K.hp))}%`, '#ffe9a0');
     const a = Math.atan2(w.y - hit.p[1], w.x - hit.p[0]), v = CONFIG.grab.bootSpeed * Math.sqrt(w.size) * 0.7; // you slip off
     w.vx = Math.cos(a) * v; w.vy = Math.sin(a) * v;
@@ -411,7 +411,7 @@ function krakenSlain(game, k) {
   k.dead = true; game.kraken = null; game.krakenSlain = true;
   w.points += K.slayPoints; w.score += K.slayScore;
   w.energy = w.stats.maxEnergy; w.health = Math.min(w.stats.maxHealth, w.health + w.stats.maxHealth * 0.5);
-  game.spawnGore(k.x, k.y, k.scale * 25, 'predator');
+  game.spawnGore(k.x, k.y, k.scale * 25, 'inedible');
   game.sonar.models = game.sonar.models.filter(m => m.owner !== k); game.sonar.echoes = game.sonar.echoes.filter(e => e.owner !== k);
   game.popup(k.x, k.y - k.scale * 20, 'THE KRAKEN IS DEAD', '#ffd166');
   game.say(`You slew the KRAKEN! +${K.slayPoints} upgrade points`, 8, '#ffd166');

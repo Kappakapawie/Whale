@@ -1621,11 +1621,19 @@ function trackerUpdate(o, dt, game) {
   // three pings in a row found you and you are close: it LAUNCHES at you (fast, straight, a hard hit)
   o.lungeCd = (o.lungeCd || 0) - dt;
   const body = 190 * w.bodyScale(), dw = dist(o.x, o.y, w.x, w.y);
-  if (!(o.lungeT > 0) && o.lungeCd <= 0 && (o.hitStreak || 0) >= T.lungeAfter && dw < T.lungeRange * body + o.length) {
-    o.hitStreak = 0; o.lungeT = T.lungeTime; o.lungeHit = false; o.lungeCd = T.lungeCooldown;
+  const ready = !(o.lungeT > 0) && o.lungeCd <= 0 && (o.hitStreak || 0) >= T.lungeAfter;
+  const minD = T.lungeMinRange * body + o.length * 0.5; // it launches from at least lungeMinRange body lengths away
+  if (ready && dw < minD) { // too close for a real launch: it peels away to get its run-up, then comes back like a torpedo
+    const a = Math.atan2(o.y - w.y, o.x - w.x), r = T.lungeBackOff * body + o.length * 0.5;
+    o.steer(w.x + Math.cos(a) * r, w.y + Math.sin(a) * r, T.speedLocated * Math.max(w.stats.maxSpeed, Math.hypot(w.vx || 0, w.vy || 0)) * 1.3, dt, 4);
+    return true;
+  }
+  if (ready && dw < T.lungeRange * body + o.length) {
     const v = T.lungeSpeed * w.stats.maxSpeed * w.stats.sprintMultiplier, lead = dw / v; // faster than your sprint
+    o.hitStreak = 0; o.lungeHit = false; o.lungeCd = T.lungeCooldown;
+    o.lungeT = Math.max(T.lungeTime, (dw + body) / v); // long enough to reach you and carry on a body length past
     const a = Math.atan2(w.y + (w.vy || 0) * lead - o.y, w.x + (w.vx || 0) * lead - o.x);
-    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a; o.planVx = o.vx; o.planVy = o.vy; o.planT = T.lungeTime;
+    o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a; o.planVx = o.vx; o.planVy = o.vy; o.planT = o.lungeT;
     game.popup(o.x, o.y - o.length * 0.5, 'LUNGE!', '#ff9a5a');
     if (!game.lungeHint) { game.lungeHint = true; game.say(`Its pings found you three times in a row - the ${sp.name} lunges! Swerve, and don't let it lock onto you.`, 5, '#ffcf9a'); }
   }

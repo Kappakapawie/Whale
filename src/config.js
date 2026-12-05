@@ -590,8 +590,9 @@ const CONFIG = {
              pingHear: 3000, pingColor: [255, 150, 70], chaseUpTo: 5000,
              // LUNGE: lungeAfter of its pings hit you IN A ROW (a miss resets it) while you are within lungeRange x your body:
              // it launches at you (lungeSpeed x your sprint speed, homing only lungeTurn rad/s, for lungeTime s) and a hit
-             // does lungeDamage. Then lungeCooldown s before it can do it again.
-             lungeAfter: 3, lungeRange: 6, lungeSpeed: 1.25, lungeTime: 1.1, lungeTurn: 0.6, lungeDamage: 32, lungeCooldown: 6 },
+             // does lungeDamage. Then lungeCooldown s before it can do it again. It always launches from at least lungeMinRange
+             // body lengths away: if it is closer when its streak is ready it first peels off to lungeBackOff for a run-up.
+             lungeAfter: 3, lungeMinRange: 2, lungeBackOff: 2.6, lungeRange: 6, lungeSpeed: 1.25, lungeTime: 1.1, lungeTurn: 0.6, lungeDamage: 32, lungeCooldown: 6 },
 
   // (The ascension ritual and the cosmic realm were removed at the user's request. Trench segments stay as rare,
   // extra-deep bottomless terrain. CONFIG.cosmic below is dormant: game.cosmic is always false.)
