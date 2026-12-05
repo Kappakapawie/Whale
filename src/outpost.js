@@ -98,8 +98,9 @@ function manageOutposts(game, dt) {
     const x = w.x + (Math.random() < 0.5 ? -1 : 1) * rand(half + 300, Math.max(half + 400, R * 0.9));
     if (Math.abs(x) < O.notNearStart) continue;
     const floor = game.world.floorAt(x);
-    if (floor < O.floorMin || floor > O.floorMax) continue;
-    const line = rand(O.line[0], O.line[1]), by = floor - line;
+    if (floor < O.floorMin) continue; // any seabed deep enough - the open ocean too
+    let line = rand(O.line[0], O.line[1]), by = floor - line;
+    if (by > O.maxY) { by = rand(O.minY, O.maxY); line = floor - by; } // deep water: it floats up high on a very long anchor line
     if (by < O.minY || game.world.blocked(x, by) || game.world.blocked(x, by - 160)) continue;
     const o = { balloon: new Balloon(x, floor, line), divers: [], fightT: 0, subCalled: false, state: 'guarded', harvestT: 0, t: 0 };
     for (let i = 0; i < O.divers; i++) o.divers.push(new Diver(o, i));
@@ -149,6 +150,7 @@ function updateOutposts(game, dt) {
           game.popup(b.x, b.y - 180 * b.scale, `ENERGY ABSORBED  +${H.mystery} MYSTERY POINT`, '#d8b8ff');
           game.say(`You drank the balloon's energy: +${H.mystery} mystery point (for something yet to come), food and health restored.`, 5, '#d8b8ff');
           game.sfx.enemyPing && game.sfx.enemyPing(0.6);
+          if (H.wanted > game.wanted) game.raiseWanted(H.wanted - game.wanted); // the humans want their balloon back
         }
       }
     }

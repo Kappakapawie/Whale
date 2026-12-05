@@ -81,7 +81,7 @@ function startGrab(game, p, need) {
     p.maxHp = preyMaxHp(sp, need);
     p.hp = p.maxHp;
   }
-  p.held = true; p.fleeT = 0;
+  p.held = true; p.fleeT = 0; p.lungeT = 0; // (a Goblin Shark seized mid-lunge stops lunging)
   const G = CONFIG.grab;
   game.grab = { prey: p, t: 0, escape: 0, biteT: 0, jerkT: 0.1, atkT: sp.attack ? sp.attack.cooldown : 0, chain: 0,
                 openings: need.strength >= G.openingMinStrength, openT: 0,
@@ -1639,6 +1639,7 @@ function trackerUpdate(o, dt, game) {
   }
   if (o.lungeT > 0) { // mid-lunge: committed to its line, homing only a little
     o.lungeT -= dt;
+    if (o.lungeT <= 0) { o.planT = 0; o.planVx = o.vx; o.planVy = o.vy; o.planTurn = o.planTurn || 1.5; } // lunge over: steer normally again next frame
     const want = Math.atan2(w.y - o.y, w.x - o.x), cur = Math.atan2(o.vy, o.vx), v = Math.hypot(o.vx, o.vy);
     const a = cur + clamp(angleDiff(cur, want), -T.lungeTurn * dt, T.lungeTurn * dt);
     o.vx = Math.cos(a) * v; o.vy = Math.sin(a) * v; o.angle = a;

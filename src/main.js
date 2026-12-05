@@ -381,9 +381,9 @@ class Game {
   }
 
   // ------------------------------------------------------------ wanted level (GTA-style)
-  raiseWanted() {
+  raiseWanted(n = 1) {
     const WN = CONFIG.wanted;
-    this.wanted = Math.min(WN.maxStars, this.wanted + 1);
+    this.wanted = Math.min(WN.maxStars, this.wanted + n);
     this.wantedT = WN.decayTime;
     this.humanHeat = Math.max(this.humanHeat, Math.min(1, WN.heatBase + WN.heatPerStar * this.wanted));
     this.reportWhale(CONFIG.ship.minTrackError);

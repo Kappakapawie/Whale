@@ -716,7 +716,7 @@ function drawModels(ctx, game, px) {
     const age = m.lock ? m.lockAge : (t - m.t) / m.life;
     const a = Math.pow(1 - age, 1.2) * (0.3 + 0.6 * m.f);
     if (a < 0.02) continue;
-    const c = S.colorCode ? (S.colors[m.kind] || S.colors.terrain) : S.colors.terrain;
+    const c = (S.colorCode && S.colors[m.kind]) || S.colors.terrain;
     const col = (al) => `rgba(${c[0]},${c[1]},${c[2]},${Math.min(1, al).toFixed(3)})`;
     if (m.kraken) { drawKrakenModel(ctx, m, col, Math.pow(1 - age, 1.2) * 0.9, px, t); continue; }
     // the snapshot glides along the heading it had at the hit (dead reckoning) until a newer one replaces it
@@ -832,7 +832,7 @@ function drawSonar(ctx, game, px) {
     const age = (t - e.t) / e.life;
     const a = e.i * Math.pow(1 - age, 1.4);
     if (a < 0.02) continue;
-    const c = S.colorCode ? (S.colors[e.kind] || S.colors.terrain) : S.colors.terrain; // an unknown kind falls back to cyan, never a crash
+    const c = (S.colorCode && S.colors[e.kind]) || S.colors.terrain; // (an unknown kind falls back to terrain, never crashes)
     const rgb = `${c[0]},${c[1]},${c[2]}`;
     const dr = S.driftMax > 0 ? Math.min(t - e.t, S.driftMax) : 0; // echoes are still images (driftMax 0)
     const ox = (e.vx || 0) * dr, oy = (e.vy || 0) * dr;
