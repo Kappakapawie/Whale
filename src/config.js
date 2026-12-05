@@ -144,6 +144,16 @@ const CONFIG = {
   upgradeRoot: 'breach', // the skill every other skill is nested under (the Sentient mystery category stays apart)
   rootStart: 1,     // a new whale starts with this many (bought) levels of the root - it can breach from the first second
   rootForceTo: 2,   // until the root has this many levels, it is the ONLY Evolve choice (your first points go into it)
+  // The Evolve screen ("whale at the centre", drawUpgradeMenu): your whale's faint outline in the middle of sonar rings,
+  // Breach Strike pulsing inside it, the main skills on an inner ring (angle in degrees, 0 = right, + = down) joined by a
+  // leader line to their body part (`anchor`: the whale's local outline coordinates, snout +x), nested skills on the
+  // outer ring. While choosing, everything that isn't one of the three choices is dimmed to `dim`.
+  evolveUI: {
+    whaleScale: 1.8, inner: [268, 150], outer: [345, 208], fan: 0.2, fanMany: 0.17, dim: 0.14, pulseEvery: 2.2,
+    angle: { rapid: 0, jaws: 30, sentient: 62, stomach: 98, pressure: 140, agility: 180, blubber: -136, lungs: -94, focus: -50 },
+    anchor: { breach: [2, -3], rapid: [91, -2], focus: [45, -13], jaws: [60, 17], lungs: [24, -13], stomach: [-14, 16],
+              blubber: [-38, -14], pressure: [-60, 3], agility: [-95, 0], sentient: [30, 3] },
+  },
   upgrades: [
     // Few but strong levels (max 4: 2 bought + 2 from quests): points are scarce, so every level should be felt.
     // BREACH STRIKE is the ROOT of the whole tree (upgradeRoot): the 8 main skills are nested under it, so none of them

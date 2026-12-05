@@ -416,8 +416,15 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   uses it now.) The Evolve screen opens anywhere (U / Tab) so you can READ the skills -
   hover any skill in the tree for a tooltip (`drawSkillTip`: what it does, level, parent, what it opens) - but you can
   only BUY at the surface (`Game.canEvolve`; underwater the header says READ ONLY). It offers THREE random
-  choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click) above an
-  overview of the whole tree.
+  choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click).
+  **The Evolve screen is "whale at the centre"** (`drawUpgradeMenu`, `CONFIG.evolveUI`): your whale's real faint
+  outline (`drawWhaleModel` 'outline', swimming in place) in the middle of sonar rings; BREACH STRIKE sits in the middle
+  of the whale and its gold pulse rings stay INSIDE the body (clipped to the outline); the 8 main skills + Sentient sit
+  on an inner ring (`angle`), each joined by a dotted leader line to its body part (`anchor`), nested skills on the
+  outer ring. The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
+  every skill that is not one of them is dimmed to `dim` (0.14) and the chosen ones pulse with a 1/2/3 badge. Hovering
+  a dot draws a line to its node and rings it; clicking a dot, its node, or 1/2/3 buys it. A level going up sends a gold
+  ping from its node (`game.evoPings`). Underwater (read only) nothing is dimmed.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
   mark on the bar). It burns `sprintEnergyDrain` 11.25/s (it was 22.5 - too punishing early) - ~6 s from a full bar at
   size 1. Sprint Efficiency (under Agility, id `sprintdist`) cuts that by only 12% per level (was 25% - late game the

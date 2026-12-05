@@ -1257,85 +1257,136 @@ function evolveChoices(game) {
 }
 
 function drawUpgradeMenu(ctx, game) {
-  const w = game.whale, W = game.cw, H = game.ch, U = CONFIG.upgrades;
-  ctx.fillStyle = 'rgba(0,6,16,0.8)'; ctx.fillRect(0, 0, W, H);
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-  ctx.fillStyle = '#bfefff'; ctx.font = 'bold 28px system-ui'; ctx.fillText('EVOLVE', W / 2, 46);
-  const atSurface = game.canEvolve();
-  ctx.font = '14px system-ui'; ctx.fillStyle = w.points > 0 && atSurface ? '#ffd166' : '#8fa6b8';
-  ctx.fillText(!atSurface ? `${w.points} upgrade point${w.points === 1 ? '' : 's'}  ·  READ ONLY - surface to evolve  ·  hover a skill to read it  ·  U / Esc to close`
-             : w.points > 0 ? `${w.points} upgrade point${w.points === 1 ? '' : 's'} - ${evolveChoices(game).length === 1 && evolveChoices(game)[0].id === CONFIG.upgradeRoot ? 'your first evolution: Breach Strike' : 'choose one of three'}  ·  1 / 2 / 3 or click  ·  hover a skill to read it  ·  U / Esc to close`
-                            : 'No upgrade points - grow your diet and finish quests to earn them  ·  U / Esc to close', W / 2, 74);
-  game.menuRects = [];
-  const mx = game.input.mx, my = game.input.my, choices = evolveChoices(game);
-  const cw = Math.min(300, (W - 80) / 3), ch = 170, gap = 20, x0 = (W - (choices.length * cw + (choices.length - 1) * gap)) / 2, y0 = 100;
-  if (!choices.length) { ctx.fillStyle = '#8fd18f'; ctx.font = '16px system-ui'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, y0 + 60); }
-  choices.forEach((u, i) => {
-    const cost = w.costOf(u), x = x0 + i * (cw + gap), hover = mx > x && mx < x + cw && my > y0 && my < y0 + ch, can = w.canAfford(u) && atSurface;
-    const parent = u.requires && U.find(p => p.id === u.requires), kids = U.filter(k => k.requires === u.id);
-    ctx.fillStyle = hover && can ? 'rgba(60,140,190,0.45)' : 'rgba(10,34,54,0.95)'; roundRect(ctx, x, y0, cw, ch, 10); ctx.fill();
-    ctx.strokeStyle = can ? (hover ? '#ffd166' : 'rgba(127,227,240,0.6)') : 'rgba(127,227,240,0.2)'; ctx.lineWidth = 2; roundRect(ctx, x + 1, y0 + 1, cw - 2, ch - 2, 10); ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.font = 'bold 12px system-ui'; ctx.fillStyle = u.mystery ? '#d8b8ff' : parent ? '#9ed9e3' : '#ffd166';
-    ctx.fillText(u.id === CONFIG.upgradeRoot ? `${i + 1} · ROOT OF THE TREE` : parent && parent.id === CONFIG.upgradeRoot ? `${i + 1} · MAIN SKILL` : parent ? `${i + 1} · UNDER ${parent.name.toUpperCase()}` : `${i + 1} · MAIN SKILL`, x + 16, y0 + 22);
-    ctx.font = 'bold 20px system-ui'; ctx.fillStyle = can ? '#e8f4ff' : '#6f8294'; ctx.fillText(u.name, x + 16, y0 + 52);
-    ctx.font = '13px system-ui'; ctx.fillStyle = can ? '#a9c8dc' : '#5f7080';
-    let line = '', ly = y0 + 80; // wrap the description
-    for (const word of u.desc.split(' ')) { const t = line ? line + ' ' + word : word; if (ctx.measureText(t).width > cw - 32) { ctx.fillText(line, x + 16, ly); ly += 17; line = word; } else line = t; }
-    if (line) ctx.fillText(line, x + 16, ly);
-    const lv = w.levels[u.id] || 0, bonus = w.bonusLevels[u.id] || 0;
-    { // gold boxes: levels bought with points; blue boxes (after a gap): the levels only quests can give
-      const bm = w.buyMax(u), qm = u.max > 1 ? u.max - bm : 0;
-      for (let k = 0; k < bm; k++) { ctx.fillStyle = k < lv ? '#ffd166' : 'rgba(255,255,255,0.15)'; ctx.fillRect(x + 16 + k * 16, y0 + ch - 34, 12, 12); }
-      for (let k = 0; k < qm; k++) { const bx = x + 16 + (bm + k) * 16 + 6;
-        if (k < bonus) { ctx.fillStyle = '#9fe8ff'; ctx.fillRect(bx, y0 + ch - 34, 12, 12); }
-        else { ctx.strokeStyle = 'rgba(159,232,255,0.45)'; ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, y0 + ch - 33.5, 11, 11); } }
-      if (qm) { ctx.font = '10px system-ui'; ctx.fillStyle = '#7fb8c8'; ctx.fillText('quest', x + 16 + (bm + qm) * 16 + 12, y0 + ch - 24); }
-    }
-    if (u.requiresFull) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4'; ctx.fillText(`needs ${u.requiresFull.map(id => U.find(x => x.id === id).name).join(' + ')} maxed`, x + 16, y0 + ch - 50); }
-    if (kids.length) { ctx.font = '11px system-ui'; ctx.fillStyle = '#7fa0b4';
-      let txt = `unlocks levels of ${kids.map(k => k.name).join(', ')}`; // trimmed to the card
-      while (txt.length > 4 && ctx.measureText(txt).width > cw - 32) txt = txt.slice(0, -2).trimEnd() + '…';
-      if (txt.endsWith('……')) txt = txt.replace(/…+$/, '…');
-      ctx.fillText(txt, x + 16, y0 + ch - 50); }
-    ctx.textAlign = 'right'; ctx.font = 'bold 14px system-ui'; ctx.fillStyle = can ? '#ffd166' : '#6f8294'; ctx.fillStyle = w.canAfford(u) ? (u.mystery ? '#d8b8ff' : atSurface ? '#ffd166' : '#a08a50') : '#c07a6a'; ctx.fillText(u.mystery ? `${cost} ◆` : `${cost} pt${cost === 1 ? '' : 's'}`, x + cw - 16, y0 + ch - 28); // the price of the next rank
-    game.menuRects.push({ x, y: y0, w: cw, h: ch, upgrade: u });
-  });
-  // the skill tree (overview, not clickable)
-  const root = U.find(u => u.id === CONFIG.upgradeRoot), rootH = root ? 30 : 0;
-  const mains = U.filter(u => u !== root && (!u.requires || (root && u.requires === root.id))), cols = 4, tw = Math.min(250, (W - 60) / cols), rowH = 108;
-  let hoverU = null;
-  const tx0 = (W - cols * tw) / 2, ty0 = y0 + ch + 34 + rootH;
-  ctx.textAlign = 'left'; ctx.font = 'bold 12px system-ui'; ctx.fillStyle = '#9ed9e3'; ctx.fillText('SKILL TREE  ·  a nested skill can never be higher than the skill above it', tx0, ty0 - 14 - rootH);
-  if (root) { // the root of the whole tree: everything below is nested under it
-    const x = tx0, y = ty0 - rootH, tw2 = cols * tw, hov = mx > x + 4 && mx < x + tw2 - 4 && my > y && my < y + rootH - 6;
-    ctx.fillStyle = hov ? 'rgba(127,227,240,0.14)' : 'rgba(255,209,102,0.08)'; ctx.fillRect(x + 4, y, tw2 - 8, rootH - 6);
-    ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#ffd166'; ctx.fillText(`${root.name}  ·  the root - every skill below is nested under it`, x + 12, y + 12);
-    const bl = w.levels[root.id] || 0, ql = w.bonusLevels[root.id] || 0, bm = w.buyMax(root);
-    for (let k = 0; k < root.max; k++) { const qk = k >= bm, filled = qk ? k - bm < ql : k < bl;
-      if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw2 - 60 + k * 12, y + 8, 9, 9); }
-      else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw2 - 59.5 + k * 12, y + 8.5, 8, 8); } }
-    if (hov) hoverU = root;
+  const w = game.whale, W = game.cw, H = game.ch, U = CONFIG.upgrades, E = CONFIG.evolveUI, t = performance.now() / 1000;
+  const atSurface = game.canEvolve(), mx = game.input.mx, my = game.input.my;
+  const choices = evolveChoices(game), choosing = atSurface && choices.length > 0 && choices.some(u => w.canAfford(u));
+  const pick = new Set(choosing ? choices.map(u => u.id) : []);
+  ctx.save();
+  ctx.fillStyle = 'rgba(1,8,16,0.97)'; ctx.fillRect(0, 0, W, H);
+  ctx.textBaseline = 'alphabetic';
+  // header
+  ctx.textAlign = 'left'; hudFont(ctx, 22, false, true); ctx.fillStyle = HUD.ink; ctx.fillText('EVOLVE', 28, 44);
+  hudFont(ctx, 13); ctx.fillStyle = w.points > 0 && atSurface ? HUD.food : '#8fa6b8';
+  const pts = `${w.points} upgrade point${w.points === 1 ? '' : 's'}${w.mystery ? `  ·  ${w.mystery} ◆` : ''}`;
+  ctx.fillText(!atSurface ? `${pts}  ·  READ ONLY - surface to evolve` : choosing
+    ? `${pts}  ·  ${choices.length === 1 && choices[0].id === CONFIG.upgradeRoot ? 'your first evolution: Breach Strike' : 'choose one of the three below'}`
+    : w.points > 0 ? `${pts}  ·  nothing you can afford right now` : 'No upgrade points - grow your diet and finish quests to earn them', 28, 66);
+  ctx.textAlign = 'right'; hudFont(ctx, 12); ctx.fillStyle = '#6f8aa0';
+  ctx.fillText('hover a skill to read it  ·  1 / 2 / 3 or click a choice  ·  U / Esc to close', W - 28, 44);
+
+  // layout: the tree fits a 820 x 470 box above the choice row
+  const bottom = 128, k = Math.max(0.45, Math.min(W / 840, (H - 84 - bottom) / 470));
+  const cx = W / 2, cy = 84 + (H - 84 - bottom) / 2, z = E.whaleScale * k;
+  const ph = t * 1.6, amp = 0.3, A = CONFIG.whaleLook;
+  const off = u => amp * A.tailSwing * Math.pow(clamp(u, 0, 1), 2.2) * Math.sin(ph - u * 3.2);
+  const wx = cx + 7 * k, wy = cy + 4 * k;
+  const at = (id) => { const [x, y] = E.anchor[id] || [0, 0]; return [wx + x * z, wy + (y + off((94 - x) / 174)) * z]; };
+  const ring = (deg, r) => [cx + Math.cos(deg * Math.PI / 180) * r[0] * k, cy + Math.sin(deg * Math.PI / 180) * r[1] * k];
+  for (let i = 1; i <= 5; i++) { ctx.strokeStyle = 'rgba(127,227,240,0.06)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(cx, cy, i * 72 * k, i * 43 * k, 0, 0, TAU); ctx.stroke(); }
+
+  // the whale: its real outline (as you see yourself in the deep); Breach Strike pulses inside it, clipped to the body
+  const fake = { x: wx, y: wy, angle: 0, bodyScale: () => z, swimPhase: ph, swimAmp: amp, bend: 0 };
+  const root = U.find(u => u.id === CONFIG.upgradeRoot), bp = at(CONFIG.upgradeRoot);
+  ctx.save(); ctx.beginPath();
+  for (let i = 0; i <= 26; i++) { const u = i / 26, [tp] = whaleProfile(u); const x = wx + (94 - 174 * u) * z, y = wy + (off(u) + tp) * z; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  for (let i = 26; i >= 0; i--) { const u = i / 26, [, bt] = whaleProfile(u); ctx.lineTo(wx + (94 - 174 * u) * z, wy + (off(u) + bt) * z); }
+  ctx.closePath(); ctx.clip();
+  ctx.globalAlpha = choosing && !pick.has(root.id) ? 0.5 : 1;
+  for (let i = 0; i < 3; i++) { const q = (t / E.pulseEvery + i / 3) % 1, r = (14 + q * 190) * k;
+    ctx.strokeStyle = `rgba(255,209,102,${(0.35 * (1 - q)).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(bp[0], bp[1], r, r * 0.55, 0, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(150,180,210,0.6)'; ctx.lineJoin = 'round'; drawWhaleModel(ctx, fake, 'outline', 1);
+
+  // skill state + drawing helpers
+  const st = u => w.totalLevel(u.id) > 0 ? 'own' : w.canBuy(u) ? 'open' : 'lock';
+  const col = (u, s) => u.mystery ? (s === 'lock' ? '#5c4f78' : '#d8b8ff') : s === 'own' ? HUD.food : s === 'open' ? HUD.cyan : '#3d5a70';
+  const alphaOf = u => choosing && !pick.has(u.id) ? E.dim : 1;
+  const nodes = [];
+  // a level just went up (bought or from a quest): a ping from that node
+  game.evoSeen = game.evoSeen || {}; game.evoPings = (game.evoPings || []).filter(p => t - p.t < 1.4);
+  for (const u of U) { const lv = w.totalLevel(u.id); if (game.evoSeen[u.id] !== undefined && lv > game.evoSeen[u.id]) game.evoPings.push({ id: u.id, t }); game.evoSeen[u.id] = lv; }
+  const pips = (u, x, y) => { // gold = bought, blue = quest levels (outlined while still open)
+    if (u.category) { hudFont(ctx, 10, true); ctx.textAlign = 'center'; ctx.fillStyle = '#d8b8ff'; ctx.fillText(`${w.mystery} ◆`, x, y + 6); return; }
+    const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0, bm = w.buyMax(u), n = u.max, s = 6, x0 = x - (n * (s + 3) - 3) / 2;
+    for (let i = 0; i < n; i++) { const qk = i >= bm && n > 1, f = qk ? i - bm < ql : i < bl;
+      if (f) { ctx.fillStyle = qk ? '#9fe8ff' : u.mystery ? '#d8b8ff' : HUD.food; ctx.fillRect(x0 + i * (s + 3), y, s, s); }
+      else { ctx.strokeStyle = qk ? 'rgba(159,232,255,0.45)' : 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + i * (s + 3) + 0.5, y + 0.5, s - 1, s - 1); } }
+  };
+  const node = (u, p, r) => {
+    const s = st(u), c = col(u, s), hov = Math.hypot(mx - p[0], my - p[1]) < r + 6;
+    nodes.push({ u, x: p[0], y: p[1], r });
+    ctx.globalAlpha = alphaOf(u);
+    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU); ctx.fillStyle = s === 'own' ? 'rgba(255,209,102,0.2)' : 'rgba(3,18,30,0.95)'; ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = hov ? 2.6 : r > 10 ? 2 : 1.4; ctx.setLineDash(s === 'lock' ? [3, 3] : []); ctx.stroke(); ctx.setLineDash([]);
+    if (s === 'own') { ctx.beginPath(); ctx.arc(p[0], p[1], r * 0.42, 0, TAU); ctx.fillStyle = c; ctx.fill(); }
+    if (pick.has(u.id) || (!choosing && s === 'open')) { ctx.globalAlpha *= 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 3.9));
+      ctx.beginPath(); ctx.arc(p[0], p[1], r + 5, 0, TAU); ctx.strokeStyle = pick.has(u.id) ? '#ffe7a8' : c; ctx.lineWidth = 1.5; ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    const ci = choices.indexOf(u); if (pick.has(u.id) && ci >= 0) { const bx = p[0] + r * 0.8 + 4, by = p[1] - r * 0.8 - 4;
+      ctx.beginPath(); ctx.arc(bx, by, 8, 0, TAU); ctx.fillStyle = HUD.food; ctx.fill();
+      hudFont(ctx, 11, true, true); ctx.textAlign = 'center'; ctx.fillStyle = '#071420'; ctx.fillText(String(ci + 1), bx, by + 4); }
+  };
+  const link = (a, b, u, dash) => { const s = st(u); ctx.globalAlpha = alphaOf(u) * (s === 'lock' ? 0.45 : 0.75);
+    ctx.strokeStyle = col(u, s); ctx.lineWidth = s === 'own' ? 1.8 : 1; ctx.setLineDash(dash || (s === 'lock' ? [3, 4] : []));
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; };
+  const label = (u, x, y, align, size, bold, color) => { ctx.globalAlpha = alphaOf(u); hudFont(ctx, size, false, bold); ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(u.name, x, y); };
+
+  // main skills on the inner ring, nested skills on the outer ring
+  const mains = U.filter(u => u.id !== CONFIG.upgradeRoot && (u.requires === CONFIG.upgradeRoot || u.category || !u.requires));
+  const ks = Math.max(10, 10 * k), ms = Math.max(11, 12.5 * k);
+  for (const m of mains) {
+    const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), kids = U.filter(u => u.requires === m.id), a = at(m.id), s = st(m);
+    kids.forEach((kd, j) => { const d = deg + (j - (kids.length - 1) / 2) * (kids.length > 3 ? E.fanMany : E.fan) * 180 / Math.PI, p = ring(d, E.outer);
+      link(mp, p, kd); node(kd, p, Math.max(6, 7 * k));
+      const cs = Math.cos(d * Math.PI / 180), right = cs > 0.2, left = cs < -0.2, sk = st(kd);
+      const c = sk === 'lock' ? '#5a768a' : kd.mystery ? '#d8b8ff' : '#a9c8dc';
+      if (kids.length > 1 || right || left) { hudFont(ctx, ks); const tw = ctx.measureText(kd.name).width; let r2 = cs >= 0; if (r2 && p[0] + 12 + tw > W - 6) r2 = false; else if (!r2 && p[0] - 12 - tw < 6) r2 = true;
+        label(kd, p[0] + (r2 ? 12 : -12), p[1] + 4, r2 ? 'left' : 'right', ks, false, c); }
+      else label(kd, p[0], p[1] + (Math.sin(d * Math.PI / 180) > 0 ? 20 * Math.max(1, k) : -13), 'center', ks, false, c);
+      ctx.globalAlpha = 1; });
+    // leader line from the body part to the skill
+    link(a, mp, m, [2, 3]);
+    ctx.globalAlpha = alphaOf(m); ctx.fillStyle = col(m, s); ctx.beginPath(); ctx.arc(a[0], a[1], s === 'own' ? 3.4 : 2.4, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
   }
-  mains.forEach((m, i) => {
-    const x = tx0 + (i % cols) * tw, y = ty0 + Math.floor(i / cols) * rowH, kids = U.filter(k => k.requires === m.id);
-    ctx.fillStyle = 'rgba(255,255,255,0.04)'; ctx.fillRect(x + 4, y, tw - 8, rowH - 8);
-    const row = (u, yy, indent, bold) => {
-      const hov = mx > x + 4 && mx < x + tw - 4 && my > yy - 8 && my < yy + 9;
-      if (hov) { hoverU = u; ctx.fillStyle = 'rgba(127,227,240,0.12)'; ctx.fillRect(x + 6, yy - 8, tw - 12, 17); }
-      ctx.font = `${bold ? 'bold ' : ''}12px system-ui`; ctx.fillStyle = u.mystery ? (bold ? '#d8b8ff' : '#c2a8e8') : bold ? '#e8f4ff' : '#a9c8dc';
-      ctx.fillText((indent ? '└ ' : '') + u.name + (u.requiresFull && !w.upgradeCap(u) ? ' (locked)' : ''), x + 12 + indent, yy);
-      const bl = w.levels[u.id] || 0, ql = w.bonusLevels[u.id] || 0, bm = w.buyMax(u);
-      for (let k = 0; k < u.max; k++) { // gold = bought, blue = from quests; the quest-only boxes are outlined
-        const qk = k >= bm && u.max > 1, filled = qk ? k - bm < ql : k < bl;
-        if (filled || !qk) { ctx.fillStyle = filled ? (qk ? '#9fe8ff' : u.mystery ? '#d8b8ff' : '#ffd166') : 'rgba(255,255,255,0.13)'; ctx.fillRect(x + tw - 56 + k * 12, yy - 4, 9, 9); }
-        else { ctx.strokeStyle = 'rgba(159,232,255,0.4)'; ctx.lineWidth = 1; ctx.strokeRect(x + tw - 55.5 + k * 12, yy - 3.5, 8, 8); }
-      }
-    };
-    row(m, y + 14, 0, true);
-    kids.forEach((k, j) => row(k, y + 32 + j * 17, 10, false));
+  for (const m of mains) {
+    const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), r = Math.max(11, 15 * k), up = Math.sin(deg * Math.PI / 180) < -0.3, s = st(m);
+    node(m, mp, r);
+    label(m, mp[0], mp[1] + (up ? -r - 12 : r + 16), 'center', ms, true, s === 'lock' ? '#a9c8dc' : m.mystery ? '#d8b8ff' : HUD.ink);
+    ctx.globalAlpha = alphaOf(m); pips(m, mp[0], mp[1] + (up ? -r - 8 : r + 21)); ctx.globalAlpha = 1;
+  }
+  { const r = Math.max(9, 11 * k); node(root, bp, r);
+    label(root, bp[0], bp[1] - r - 10, 'center', ms, true, HUD.food); ctx.globalAlpha = alphaOf(root); pips(root, bp[0], bp[1] + r + 6); ctx.globalAlpha = 1; }
+  for (const p of game.evoPings) { const n = nodes.find(o => o.u.id === p.id); if (!n) continue; const q = (t - p.t) / 1.4;
+    ctx.globalAlpha = 0.9 * (1 - q); ctx.strokeStyle = HUD.food; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + q * 110 * k, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; }
+
+  // the three choices: dots at the bottom (the "cards"); hovering one lights its node in the tree
+  game.menuRects = [];
+  let hoverU = null, tipAt = null;
+  const dy = H - 74, gap = Math.min(220, (W - 80) / 3), dx0 = W / 2 - (choices.length - 1) * gap / 2;
+  ctx.strokeStyle = 'rgba(127,227,240,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(40, H - bottom + 8); ctx.lineTo(W - 40, H - bottom + 8); ctx.stroke();
+  if (!choices.length) { hudFont(ctx, 14); ctx.textAlign = 'center'; ctx.fillStyle = '#8fd18f'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, dy); }
+  choices.forEach((u, i) => {
+    const x = dx0 + i * gap, r = 24, hov = Math.hypot(mx - x, my - dy) < r + 8 || (mx > x - gap / 2 + 10 && mx < x + gap / 2 - 10 && my > dy - r - 8 && my < H - 8);
+    const can = w.canAfford(u) && atSurface, c = u.mystery ? '#d8b8ff' : HUD.food, cost = w.costOf(u);
+    if (hov) { hoverU = u; tipAt = [x - 150, dy - 150]; const n = nodes.find(o => o.u === u); if (n) { ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.globalAlpha = 0.5; ctx.setLineDash([3, 5]);
+      ctx.beginPath(); ctx.moveTo(x, dy - r); ctx.lineTo(n.x, n.y + n.r); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 9, 0, TAU); ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.stroke(); } }
+    ctx.globalAlpha = can ? 1 : 0.45;
+    ctx.beginPath(); ctx.arc(x, dy, r, 0, TAU); ctx.fillStyle = hov && can ? 'rgba(255,209,102,0.25)' : 'rgba(3,18,30,0.95)'; ctx.fill();
+    ctx.strokeStyle = c; ctx.lineWidth = hov ? 3 : 2; ctx.stroke();
+    ctx.globalAlpha *= 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 3.9 + i)); ctx.beginPath(); ctx.arc(x, dy, r + 6, 0, TAU); ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = can ? 1 : 0.45;
+    hudFont(ctx, 18, true, true); ctx.textAlign = 'center'; ctx.fillStyle = HUD.ink; ctx.fillText(String(i + 1), x, dy + 6);
+    hudFont(ctx, 14, false, true); ctx.fillStyle = HUD.ink; ctx.fillText(u.name, x, dy + r + 22);
+    hudFont(ctx, 12, true); ctx.fillStyle = w.canAfford(u) ? c : '#c07a6a'; ctx.fillText(u.mystery ? `${cost} ◆` : `${cost} pt${cost === 1 ? '' : 's'}`, x, dy + r + 40);
+    ctx.globalAlpha = 1;
+    game.menuRects.push({ x: x - gap / 2 + 10, y: dy - r - 8, w: gap - 20, h: H - 8 - (dy - r - 8), upgrade: u });
   });
-  if (hoverU) drawSkillTip(ctx, game, hoverU, mx, my);
+  // clicking a chosen skill in the tree buys it too
+  for (const n of nodes) if (pick.has(n.u.id)) game.menuRects.push({ x: n.x - n.r - 6, y: n.y - n.r - 6, w: 2 * n.r + 12, h: 2 * n.r + 12, upgrade: n.u });
+  if (!hoverU) { const n = nodes.find(o => Math.hypot(mx - o.x, my - o.y) < o.r + 6); if (n) hoverU = n.u; }
+  ctx.restore();
+  ctx.textBaseline = 'middle';
+  if (hoverU) drawSkillTip(ctx, game, hoverU, tipAt ? tipAt[0] : mx, tipAt ? tipAt[1] : my);
   ctx.textAlign = 'left';
 }
 
