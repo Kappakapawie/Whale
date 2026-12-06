@@ -758,10 +758,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   The top-centre box (`Game.say`) is kept for game info: points, WANTED, warnings, test tools.
 - **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` right after the vignette; V
   toggles it): the finished world picture (darkness, echoes and glows included) goes through a WebGL shader built from
-  the usual pixel-art tricks (the steps are listed at the top of pixel.js): blocks of `size` (3) screen px (block average;
+  the usual pixel-art tricks (the steps are listed at the top of pixel.js): blocks of `size` (2) screen px (block average;
   flat areas take a wider average - `smooth` - so no speckle; a much brighter sample wins - `keepBright`); a GLOW that
   only spills from something brighter onto darker neighbours (`glow`/`glowFrom`/`glowRadius`, never washes out the sky);
-  colour snapped in OKLCH (`lightSteps`, `chromaSteps`, `hueSteps` - perceptual, so dark areas never jitter); HUE-SHIFTED
+  colour snapped in OKLCH (`lightSteps` 12 - few, wide light bands down from the surface, `chromaSteps`, `hueSteps` - perceptual, so dark areas never jitter); HUE-SHIFTED
   RAMPS (`hueShift`: shadows lean blue-violet, lights warm); dark OUTLINES and top RIM highlights on strong edges (`edge`,
   `outline`, `rim`); blacks lifted to navy (`navy`, `lift`). No dither (the user found it messy). History: a plain
   HSV/brightness posterize looked like a contour map and was replaced. Speech, the talk lane and the HUD are drawn after
