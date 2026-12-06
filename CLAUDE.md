@@ -576,6 +576,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
   fish (clownfish, tangs, butterflyfish, damselfish, wrasse - `reef: true` fauna, `manageReefFish`/`reefFishUpdate`)
   that dart about and hide down in the coral when you come close. Ambient, not food.
+- **Plants and corals grow in natural clusters** (`CONFIG.cluster`, `clusterLayout` in util.js): a design rule - one or
+  more BIG items in the middle, then on each side its own random number of MEDIUM ones and, outside those, SMALL ones
+  (e.g. 2 medium + 1 small left, 1 medium + 3 small right), so every group tapers big -> small toward its edges and is
+  never symmetric. Used by seabed decor (`buildDecor`: `decor.clusters` groups of one kind per chunk), coral reefs
+  (`reefs.clusters`/`bigSize`/`spacing`) and the seabed kelp forests (`updateKelp`, `kelp.forestWidth`). Seabed kelp
+  was too big: forests `kelp.anchoredLen` 110-240 with `leafWidth` 18, decor kelp `decor.kelpH` 90-220.
 - **Plants echo in detail** (`decorSolids`): every decoration has a detailed sonar outline (kelp stalk + leaves, coral
   branches, fan edges, sponge bumps, seagrass blades, whale-fall ribs) of kind `flora`, which echoes pale blue
   (`sonar.colors.flora`) - not a creature colour.

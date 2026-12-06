@@ -947,12 +947,19 @@ const CONFIG = {
   // Seabed decorations per chunk (kelp/reefs in the shallows, sponges/corals mid-depth, sea pens/tube worms/whale falls deep).
   // Every decoration has a detailed sonar outline (branches, blades, ribs: decorSolids in life.js) and echoes in the
   // `flora` colour. Shallow floors get seagrass meadows (seagrassChance per chunk, blades per meadow).
-  decor: { perChunk: [7, 14], seagrassChance: 0.55, seagrassBlades: [26, 50] },
+  // Natural clusters (util.js clusterLayout): seabed plants and corals come in groups - `big` big ones in the middle,
+  // then on EACH side its own random count of medium (`mid`) and, outside those, small (`small`) ones, so a group
+  // tapers big -> small toward its edges and is never symmetric. scale: size of big/medium/small (x jitter);
+  // spacing: centre distance between neighbours in units of their width (below 1 = they overlap a little).
+  cluster: { big: [1, 2], mid: [1, 3], small: [0, 3], scale: [1, 0.62, 0.34], jitter: 0.1, spacing: 0.8 },
+  // clusters: decoration clusters of one kind per chunk; kelpH: height of a cluster's big seabed kelp
+  decor: { clusters: [2, 4], kelpH: [90, 220], seagrassChance: 0.55, seagrassBlades: [26, 50] },
 
   // Coral reefs (life.js): on shallow floors (< maxFloor units) a chunk gets a reef with `chance`: a wide bed of bright
   // corals (pieces) with reef fish (fish per reef, from the reef: true fauna) that dart about and hide in the coral
   // when you come within hide + hidePerSize x size.
-  reefs: { chance: 0.4, maxFloor: 640, width: [500, 900], pieces: [9, 15], fish: [14, 22], hide: 160, hidePerSize: 120 },
+  reefs: { chance: 0.4, maxFloor: 640, width: [500, 900], clusters: [1, 3], bigSize: [1.1, 1.5], spacing: 40, // clusters of corals (clusterLayout); bigSize: size of the big middle ones; spacing: their width
+           fish: [14, 22], hide: 160, hidePerSize: 120 },
 
   // Drifting seagrass (life.js): torn-off clumps floating in the upper water (to maxDepth units), perScreen of them on
   // screen near the surface; they drift with a slow current and tumble out of your way.
@@ -963,8 +970,8 @@ const CONFIG = {
   // floatDepth (the stonefish band) - only deepShare of them drift deeper, down to deepDepth. perScreenWidth: strands
   // per 1600 units of width. Stonefish within hideReach of one slip into it when you come within hideNotice (+ per size)
   // and stay hidden (uncatchable) until you have been gone calmTime s.
-  kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [3, 6], groupSpread: 90, anchoredLen: [220, 620],
-          floatLen: [70, 160], floatWidth: 14, floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
+  kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [3, 6], groupSpread: 90, anchoredLen: [110, 240], forestWidth: 45,
+          floatLen: [70, 160], floatWidth: 14, floatDepth: [60, 700], segments: 16, leafWidth: 18, sway: 40, swaySpeed: 0.7, drift: 6,
           wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[196, 172, 48], [178, 160, 40], [210, 160, 44], [168, 150, 52]], // golden yellow: answers the blue water
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
   // The water the whale pushes (life.js whaleFlowAt, pushKelp): invisible movement vectors, used only to move the kelp.

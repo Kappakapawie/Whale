@@ -334,21 +334,29 @@ function drawBeachBall(ctx, game) {
 // ---------------------------------------------------------------- seabed decorations
 // Built per chunk from the seeded rng, so they are the same every time a chunk is rebuilt.
 function buildDecor(world, x0, cw, rng) {
-  const [a, b] = CONFIG.decor.perChunk, n = a + Math.floor(rng() * (b - a + 1)), out = [];
-  for (let i = 0; i < n; i++) {
-    const x = x0 + rng() * cw, y = world.floorAt(x) + 4, r = rng();
+  const D = CONFIG.decor, out = [], nc = D.clusters[0] + Math.floor(rng() * (D.clusters[1] - D.clusters[0] + 1));
+  // decorations grow in natural clusters of one kind (clusterLayout): big ones in the middle, smaller toward the edges
+  for (let c = 0; c < nc; c++) {
+    const cx = x0 + rng() * cw, cy = world.floorAt(cx) + 4, r = rng();
     let type;
-    if (y < 450) type = r < 0.35 ? 'kelp' : r < 0.6 ? 'reef' : r < 0.8 ? 'anemone' : r < 0.9 ? 'seafan' : 'seastar';
-    else if (y < 2500) type = r < 0.3 ? 'sponge' : r < 0.55 ? 'seafan' : r < 0.75 ? 'lophelia' : r < 0.9 ? 'seastar' : 'cucumber';
+    if (cy < 450) type = r < 0.35 ? 'kelp' : r < 0.6 ? 'reef' : r < 0.8 ? 'anemone' : r < 0.9 ? 'seafan' : 'seastar';
+    else if (cy < 2500) type = r < 0.3 ? 'sponge' : r < 0.55 ? 'seafan' : r < 0.75 ? 'lophelia' : r < 0.9 ? 'seastar' : 'cucumber';
     else type = r < 0.3 ? 'seapen' : r < 0.5 ? 'tubeworms' : r < 0.7 ? 'glassponge' : r < 0.85 ? 'cucumber' : r < 0.97 ? 'seastar' : 'whalefall';
-    const h = { kelp: 180 + rng() * 300, reef: 40 + rng() * 60, anemone: 14 + rng() * 10, seafan: 50 + rng() * 60, seastar: 8,
-                sponge: 30 + rng() * 40, lophelia: 40 + rng() * 50, cucumber: 8, seapen: 40 + rng() * 40, tubeworms: 30 + rng() * 40,
-                glassponge: 60 + rng() * 60, whalefall: 120 }[type] * (type === 'kelp' ? Math.min(1, (y - 25) / 480) : 1);
+    const big = rng(), lay = clusterLayout(rng);
+    for (const p of lay) {
+    const k = p.k;
+    const hb = { kelp: D.kelpH[0] + big * (D.kelpH[1] - D.kelpH[0]), reef: 40 + big * 60, anemone: 14 + big * 10, seafan: 50 + big * 60, seastar: 8,
+                sponge: 30 + big * 40, lophelia: 40 + big * 50, cucumber: 8, seapen: 40 + big * 40, tubeworms: 30 + big * 40,
+                glassponge: 60 + big * 60, whalefall: 120 }[type];
+    const wid = { kelp: 0.08, whalefall: 4 }[type] || 0.6, x = cx + p.off * hb * wid * 1.4 * (type === 'kelp' ? 4 : 1), y = world.floorAt(x) + 4;
+    if (type === 'whalefall' && p.off !== lay[0].off) continue; // a whale fall stands alone
+    const h = hb * (type === 'seastar' || type === 'cucumber' || type === 'whalefall' ? 1 : k) * (type === 'kelp' ? Math.min(1, (y - 25) / 480) : 1);
     if (type !== 'seastar' && type !== 'cucumber' && h > y - 30) continue; // never poke out of the water
-    const d = { type, x, y, h, seed: rng() * 1000, w: h * (type === 'kelp' ? 0.08 : type === 'whalefall' ? 4 : 0.6) };
+    const d = { type, x, y, h, k, seed: rng() * 1000, w: h * wid };
     // a detailed outline so sonar draws its branches, blades and ribs (life.js; tiny things are skipped)
     d.solids = ['seastar', 'cucumber'].includes(type) ? [] : decorSolids(d, rng);
     out.push(d);
+    }
   }
   buildShallowLife(world, x0, cw, rng, out); // coral reefs (with reef fish) and seagrass meadows
   buildToxicZone(world, x0, cw, rng, out);   // rare radioactive dump sites (barrels leaking glowing liquid)
@@ -367,12 +375,12 @@ function drawDecor(ctx, list, x0, x1, t, game) {
         d.lx = lerp(d.lx || 0, clamp(fx * F.decorLean, -F.decorMax, F.decorMax), 0.04);
         d.ly = lerp(d.ly || 0, clamp(fy * F.decorLean, -F.decorMax, F.decorMax) * 0.5, 0.04);
         const kx = k => x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5 + d.lx * (k / 10) * (k / 10), ky = k => y - h * k / 10 + d.ly * (k / 10) * (k / 10);
-        ctx.strokeStyle = '#8a7a26'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y);
+        const ks = 0.5 + 0.5 * (d.k || 1); ctx.strokeStyle = '#8a7a26'; ctx.lineWidth = 4 * ks; ctx.beginPath(); ctx.moveTo(x, y);
         for (let k = 1; k <= 10; k++) ctx.lineTo(kx(k), ky(k));
         ctx.stroke();
         ctx.fillStyle = '#b8a238';
         for (let k = 2; k <= 9; k += 2) { const lx = kx(k), ly = ky(k);
-          ctx.beginPath(); ctx.ellipse(lx + 10, ly, 12, 4, 0.5, 0, TAU); ctx.fill(); }
+          ctx.beginPath(); ctx.ellipse(lx + 8 * ks, ly, 10 * ks, 3.5 * ks, 0.5, 0, TAU); ctx.fill(); }
         break; }
       case 'coral': drawCoral(ctx, d, t); break;
       case 'barrel': drawBarrel(ctx, d); break;

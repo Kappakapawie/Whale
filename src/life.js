@@ -867,11 +867,13 @@ function buildShallowLife(world, x0, cw, rng, out) {
   const cx = x0 + cw * (0.2 + 0.6 * rng()), floor = world.floorAt(cx);
   if (floor < RF.maxFloor && floor > 120 && rng() < RF.chance) {
     const width = RF.width[0] + rng() * (RF.width[1] - RF.width[0]), reef = { id: Math.round(cx), x: cx, y: floor, w: width, h: 0 };
-    const n = RF.pieces[0] + Math.floor(rng() * (RF.pieces[1] - RF.pieces[0] + 1));
     const kinds = ['brain', 'staghorn', 'table', 'pillar', 'tube', 'fan', 'barrel', 'staghorn', 'brain'];
-    for (let i = 0; i < n; i++) {
-      const px = cx + (rng() - 0.5) * width, py = world.floorAt(px) + 3, kind = kinds[Math.floor(rng() * kinds.length)];
-      const size = 0.6 + rng() * 0.8;
+    // the reef is a few natural clusters (clusterLayout): big corals in the middle of each, smaller toward its edges
+    const places = [], nc = RF.clusters[0] + Math.floor(rng() * (RF.clusters[1] - RF.clusters[0] + 1));
+    for (let c = 0; c < nc; c++) { const ccx = cx + (nc > 1 ? (c / (nc - 1) - 0.5) * width * 0.75 : 0) + (rng() - 0.5) * width * 0.15, big = RF.bigSize[0] + rng() * (RF.bigSize[1] - RF.bigSize[0]);
+      for (const p of clusterLayout(rng)) places.push([ccx + p.off * RF.spacing * big, big * p.k]); }
+    for (const [px0, size] of places) {
+      const px = px0, py = world.floorAt(px) + 3, kind = kinds[Math.floor(rng() * kinds.length)];
       const dims = { brain: [26, 18], staghorn: [50, 30], table: [45, 34], pillar: [60, 30], tube: [36, 22], fan: [60, 30], barrel: [40, 18] }[kind];
       let ch = dims[0] * size, cwid = dims[1] * size;
       if (ch > py - 40) continue; // never poke out of the water
@@ -1787,10 +1789,12 @@ function updateKelp(game, dt) {
     const x = onScreen ? rand(V.x0 - m, V.x1 + m) : (side < 0 ? rand(V.x0 - m, V.x0 - 50) : rand(V.x1 + 50, V.x1 + m));
     const floor = game.world.floorAt(x);
     if (floor < K.anchorFloor) { // a small forest on the shallow seabed, rising toward the surface
-      for (let j = randInt(K.group[0], K.group[1]); j > 0; j--) {
-        const xx = x + rand(-1, 1) * K.groupSpread, fl = game.world.floorAt(xx);
-        const len = Math.min(rand(K.anchoredLen[0], K.anchoredLen[1]), fl - 30);
-        if (len > 80) list.push(makeKelp(xx, fl, len, true));
+      // a natural cluster: the tallest strands in the middle, shorter ones toward the edges (clusterLayout)
+      const top = rand(K.anchoredLen[0], K.anchoredLen[1]);
+      for (const c of clusterLayout()) {
+        const xx = x + c.off * K.forestWidth, fl = game.world.floorAt(xx);
+        const len = Math.min(top * c.k, fl - 30);
+        if (len > 30) { const kk = makeKelp(xx, fl, len, true); kk.wid *= 0.5 + 0.5 * c.k; list.push(kk); }
       }
     } else {
       const lo = K.floatDepth[0], hi = Math.random() < K.deepShare ? K.deepDepth : K.floatDepth[1]; // mostly the stonefish band

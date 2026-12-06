@@ -17,6 +17,29 @@ function mulberry32(a) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
+// A natural cluster (CONFIG.cluster): one or more BIG items in the middle, MEDIUM ones on each side and SMALL ones
+// outside those - big -> small toward the edges, with a random, uneven count per side (e.g. 2 medium + 1 small on the
+// left, 1 medium + 3 small on the right). Returns [{ off, k }]: off = position in units of a big item's width (0 =
+// cluster centre), k = size factor (1 big). rng defaults to Math.random.
+function clusterLayout(rng) {
+  const C = CONFIG.cluster, r = rng || Math.random, ri = ([a, b]) => a + Math.floor(r() * (b - a + 1)), out = [];
+  const nb = ri(C.big), step = k => k * C.spacing;
+  const kOf = t => C.scale[t] * (1 + (r() - 0.5) * 2 * C.jitter);
+  let half = 0; // big ones side by side in the middle
+  const bigs = []; for (let i = 0; i < nb; i++) bigs.push(kOf(0));
+  const span = bigs.reduce((a, k) => a + step(k), 0) - step(bigs[0]) / 2 - step(bigs[nb - 1]) / 2;
+  let x = -span / 2;
+  bigs.forEach((k, i) => { if (i) x += (step(bigs[i - 1]) + step(k)) / 2; out.push({ off: x, k }); });
+  half = span / 2;
+  for (const side of [-1, 1]) {
+    let edge = half + step(bigs[side < 0 ? 0 : nb - 1]) / 2; // the outer rim of the last big one
+    for (let t = 1; t < C.scale.length; t++) {
+      for (let n = ri(t === 1 ? C.mid : C.small); n > 0; n--) { const k = kOf(t);
+        out.push({ off: side * (edge + step(k) / 2), k }); edge += step(k); }
+    }
+  }
+  return out;
+}
 function hash(a, b) { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); }
 
 // The sea surface (CONFIG.surface): a few travelling swells summed, with sharp crests and flat troughs (a Gerstner-
