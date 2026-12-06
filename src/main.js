@@ -767,6 +767,7 @@ class Game {
         else if (this.state === 'playing' && !e.repeat) { this.openEvolve(); return; } }
       if (e.code === 'KeyE') this.input.burstHeld = true;
       if (e.code === 'KeyM') this.sfx.toggleMute();
+      if (e.code === 'KeyV') { CONFIG.pixelArt.on = !CONFIG.pixelArt.on; this.say(CONFIG.pixelArt.on ? 'Pixel art: on (V)' : 'Pixel art: off (V)'); }
       if (this.state === 'upgrades' && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Space'].includes(e.code)) { // pick one of the three choices
         // (Space takes the default choice: the dot you hover, else choice 1)
         const r = this.menuRects[e.code === 'Space' ? (this.evoDefault || 0) : +e.code.slice(5) - 1];

@@ -334,6 +334,7 @@ function drawGame(game) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  pixelPass(ctx, game, W, H); // the pixel-art look (pixel.js); speech, talk lane and HUD stay crisp on top
   drawSpeech(ctx, game, W, H);
   drawTalk(ctx, game, W, H); // saying a word back: the wave, the pulse and your pitch dot (talk.js)
   if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges

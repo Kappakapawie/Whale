@@ -663,6 +663,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/audio.js` | Procedural WebAudio sounds (clicks, echoes, hurt, harpoon, breath), volume channels + saved volumes |
 | `src/render.js` | Zoomed world drawing, water shading, whale body model, darkness overlay, echoes, HUD, food chain panel, menus |
 | `src/warships.js` | Warships (after you attack a balloon): depth mines and surface cannons |
+| `src/pixel.js` | Pixel-art look: a WebGL post-process (blocks, HSV posterize, Bayer dither, navy blacks) over the world picture |
 | `src/neon.js` | The Veil (barrier at the bottom) and the White beyond it: the neon food chain clones, realm switch, drawing |
 | `assets/` | The user's art (.psd sources + exported .png): Echo Hunter calm/angry eyes |
 | `docs/creature-sheet.png` | Snapshot sheet of all creature models (regenerate with `tools/model-sheet.js`) |
@@ -755,6 +756,13 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   where the creature was when it spoke and stays there (a sound, not a live marker). Blue whales, humpbacks and
   dolphin pods say hello once when you come within `greet.range` x size (pod mates chime in, the whale may reply).
   The top-centre box (`Game.say`) is kept for game info: points, WANTED, warnings, test tools.
+- **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` right after the vignette; V
+  toggles it): the finished world picture (darkness, echoes and glows included) is uploaded to a WebGL texture and redrawn
+  in blocks of `size` screen px: each block is its average colour, but a much brighter sample wins (`keepBright`, so thin
+  sonar lines, glows and specks stay bright pixels), then posterized in HSV (`valueLevels`, `satLevels`, `hueSteps`) with a
+  light 4x4 Bayer dither (`dither`) and the blacks lifted to deep navy (`navy`, `lift`) - the dark-blue, glowing pixel
+  look. Rendered at block resolution and scaled up without smoothing. Speech, the talk lane and the HUD are drawn after
+  it and stay crisp. Without WebGL (or if the shader fails) it silently does nothing.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
   behind that flag). **The sky** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl gradient, a big soft
