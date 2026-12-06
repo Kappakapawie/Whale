@@ -13,6 +13,14 @@ function talkContour(word, u) {
   }
   return C[C.length - 1][1];
 }
+// The letters of a word (what is spelled out) and a fresh try: every letter starts as a sound-wave scribble.
+function talkLetters(word) { return CONFIG.talk.words[word].say.replace(/[^a-z]/gi, '').toLowerCase(); }
+function beginTry(tk) {
+  const n = talkLetters(tk.word).length;
+  tk.phase = 'spell'; tk.t = 0; tk.tries++;
+  tk.good = new Array(n).fill(0);     // seconds on pitch while the pulse was over each letter
+  tk.revealAt = new Array(n).fill(-1); // game time each letter turned from scribble into its real letter
+}
 // The pitch you are making: the mouse height on screen.
 function talkPitch(game) {
   const T = CONFIG.talk, H = game.ch, my = game.input.my ?? H / 2;
@@ -34,7 +42,7 @@ function updateTalk(game, dt) {
       break;
     case 'hello':
       if (tk.t >= T.helloDelay) {
-        tk.phase = 'spell'; tk.t = 0; tk.tries++;
+        beginTry(tk);
         if (tk.tries === 1) game.say('Say it back: move the mouse up and down to keep the dot on the wave', 5, '#bfefff');
       }
       break;
@@ -54,11 +62,16 @@ function updateTalk(game, dt) {
       const u = Math.min(1, tk.t / T.sweepTime), p = talkPitch(game), target = talkContour(tk.word, u);
       const err = Math.abs(p - target), s = clamp(1 - (err - T.tolerance) / T.falloff, 0, 1);
       tk.sum += s * dt; tk.n += dt; tk.trace.push([u, p, s]);
+      // the letter under the pulse comes clear while you are close to its pitch; enough and it is revealed
+      const n = tk.good.length, li = Math.min(n - 1, Math.floor(u * n)), need = T.sweepTime / n * T.revealNeed;
+      tk.good[li] += s * dt;
+      if (tk.revealAt[li] < 0 && tk.good[li] >= need) { tk.revealAt[li] = game.time; revealPing(game, li / (n - 1 || 1)); }
       setVoice(game, p);
       if (u >= 1) {
         stopVoice(game);
         tk.acc = tk.n ? tk.sum / tk.n : 0; tk.phase = 'result'; tk.t = 0;
-        if (tk.acc >= T.pass) {
+        if (tk.acc >= T.pass) { // said it: any letters still scribbled come clear one after another
+          tk.revealAt.forEach((r, i) => { if (r < 0) tk.revealAt[i] = game.time + 0.12 * i; });
           tk.ok = true; game.speak(w, T.words[tk.word].say);
           game.speak(tk.dolphin, pick(T.success), { delay: 1.1 });
           game.think(pick(T.proud), 2.6);
@@ -71,7 +84,7 @@ function updateTalk(game, dt) {
     case 'result':
       if (tk.t >= T.resultTime) {
         if (tk.ok) { tk.phase = 'done'; tk.t = 0; }
-        else { tk.phase = 'spell'; tk.t = 0; tk.tries++; } // try again
+        else beginTry(tk); // try again
       }
       break;
     case 'done': // swim out of talk range (a little past it) and come back to talk again
@@ -90,6 +103,25 @@ function talkerUpdate(f, dt, game) {
   const want = w.x < f.x ? Math.PI : 0, talking = game.talk && game.talk.phase !== 'idle';
   f.angle = want + Math.sin(t * (talking ? 3 : 1.2)) * (talking ? 0.12 : 0.05);
   f.updatePoly();
+}
+
+// A little chime when a letter is revealed (higher for later letters).
+function revealPing(game, k) { game.sfx.tone(880 + 500 * k, 1320 + 600 * k, 0.12, 0.05, 'sine'); }
+// A letter that has not been said yet: a jittery scribble of sound wave in the letter's place.
+function drawScribble(ctx, i, lw, h, t, clarity) {
+  const steps = 24, amp = h * 0.5 * (1 - 0.55 * clarity), frame = Math.floor(t * 12); // redrawn 12x a second, like a hand-drawn loop
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    for (let k = 0; k <= steps; k++) {
+      const f = k / steps, x = (f - 0.5) * lw, env = Math.sin(f * Math.PI);
+      const n = hash(i * 31 + k + pass * 7, frame) - 0.5;
+      const y = (Math.sin(f * (9 + i % 3 * 2) + t * 7 + i + pass * 1.7) * 0.7 + n * 0.9) * amp * env;
+      k ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    }
+    ctx.lineWidth = pass ? 2.2 : 3.5; ctx.strokeStyle = pass ? `rgba(170,240,255,${(0.75 + 0.25 * clarity).toFixed(2)})` : 'rgba(3,22,40,0.55)';
+    if (pass) { ctx.shadowColor = 'rgba(120,220,255,0.9)'; ctx.shadowBlur = 6; }
+    ctx.stroke(); ctx.shadowBlur = 0;
+  }
 }
 
 // A metronome click for the count-in (the 4th, accented, starts the sweep).
@@ -124,7 +156,7 @@ function stopVoice(game) {
 function drawTalk(ctx, game, W, H) {
   const T = CONFIG.talk, tk = game.talk;
   if (!tk || !['spell', 'count', 'sweep', 'result'].includes(tk.phase)) return;
-  const w = game.whale, z = game.cam.z, B = T.box, word = T.words[tk.word].say.replace(/[^a-z]/gi, '').toLowerCase();
+  const w = game.whale, z = game.cam.z, B = T.box, word = talkLetters(tk.word);
   const hx = (w.x - game.cam.x) * z, hy = (w.y - game.cam.y) * z - 34 * w.bodyScale() * z;
   const runUp = T.countIn * T.beat / T.sweepTime * B.w; // (room on the left for the run-up)
   const x0 = clamp(hx - B.w / 2 + runUp / 2, 16 + runUp, W - B.w - 16), y0 = clamp(hy - B.above - B.h, 70, H - B.h - 16);
@@ -139,16 +171,29 @@ function drawTalk(ctx, game, W, H) {
   // the word, spelled out letter by letter; letters light up as the pulse passes them
   ctx.font = `${B.font}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const shown = tk.phase === 'spell' ? Math.min(word.length, Math.floor(tk.t / T.spellTime * word.length) + 1) : word.length;
-  for (let i = 0; i < shown; i++) { // letters bob on a swell; sea-glass colours, foam where the pulse has passed
-    const lu = (i + 0.5) / word.length, lit = u >= lu ? 1 : 0, pop = tk.phase === 'spell' && i === shown - 1 ? 1.15 : 1;
+  const need = T.sweepTime / word.length * T.revealNeed;
+  for (let i = 0; i < shown; i++) { // letters bob on a swell; each is a sound-wave scribble until you sing it right
+    const lu = (i + 0.5) / word.length, pop = tk.phase === 'spell' && i === shown - 1 ? 1.15 : 1;
     const bob = Math.sin(game.time * 2.2 + i * 0.9) * B.bob, tilt = Math.sin(game.time * 1.6 + i * 1.3) * 0.06;
+    const ra = tk.revealAt ? tk.revealAt[i] : -1, rv = ra >= 0 ? clamp((game.time - ra) / T.revealTime, 0, 1) : 0;
+    const clarity = tk.good ? Math.min(1, tk.good[i] / need) : 0;
     ctx.save(); ctx.translate(X(lu), y0 + B.h / 2 + bob); ctx.rotate(tilt); ctx.scale(pop, pop);
-    const g = ctx.createLinearGradient(0, -B.font * 0.5, 0, B.font * 0.5);
-    if (lit) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9f6ff'); g.addColorStop(1, '#4fd0e0'); }
-    else { g.addColorStop(0, 'rgba(170,225,235,0.75)'); g.addColorStop(1, 'rgba(40,120,150,0.75)'); }
-    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(3,22,40,0.95)'; ctx.strokeText(word[i], 0, 0);
-    ctx.fillStyle = g; ctx.fillText(word[i], 0, 0);
-    if (lit) { ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText(word[i], 0, -1); } // a foam rim
+    const lw = Math.max(ctx.measureText(word[i]).width, B.font * 0.55) + 8; // (scribbles a bit wider than thin letters)
+    if (rv < 1) { ctx.save(); ctx.globalAlpha *= 1 - rv; drawScribble(ctx, i, lw, B.font * 0.6, game.time, clarity); ctx.restore(); }
+    if (rv > 0) {
+      const sc = 1 + Math.sin(rv * Math.PI) * 0.35; // it pops into its real shape
+      ctx.save(); ctx.globalAlpha *= rv; ctx.scale(sc, sc);
+      const g = ctx.createLinearGradient(0, -B.font * 0.5, 0, B.font * 0.5);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9f6ff'); g.addColorStop(1, '#4fd0e0');
+      ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(3,22,40,0.95)'; ctx.strokeText(word[i], 0, 0);
+      ctx.fillStyle = g; ctx.fillText(word[i], 0, 0);
+      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText(word[i], 0, -1); // a foam rim
+      ctx.restore();
+      if (rv < 1) { // a ring of light as it comes clear
+        ctx.strokeStyle = `rgba(200,250,255,${(0.8 * (1 - rv)).toFixed(2)})`; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, B.font * (0.3 + 0.6 * rv), 0, TAU); ctx.stroke();
+      }
+    }
     ctx.restore();
   }
   // the run-up track: a dotted line from where the pulse starts to the word, at the word's first pitch, with the four

@@ -729,7 +729,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   in a sea-chart font (`talk.font`, Pirata One, letters bobbing on a swell, no backing box) with its sound drawn over
   it as a wave (pitch contour, wiggling faster where the pitch is higher). A count-in follows: metronome clicks on
   beats 1-3 while the pulse already runs up a dotted track left of the word, reaching the first letter (GO) exactly
-  on beat 4. A pulse with a trailing light then sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
+  on beat 4. Each letter is a jittery sound-wave scribble until you hold the pitch close while the pulse is over it
+  (`revealNeed` of its time): then it pops into its real letter with a chime; saying the word reveals the rest.
+  A pulse with a trailing light then sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
   whistle, WebAudio). Average closeness >= `pass` and the whale says the word and the dolphin answers; otherwise it
   asks you to try again. After a talk, swim out of range (`rearmMult` x range) and back to talk again. Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
   stops orcas and subs). Direct launchers: `?test=talk` (or `#talk`) on the game URL, and the separate

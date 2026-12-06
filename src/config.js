@@ -788,10 +788,12 @@ const CONFIG = {
   // moment scores 1 within `tolerance` of the word's pitch contour, falling to 0 over `falloff` more; the average
   // must reach `pass`. Your whistle plays from freq[0] to freq[1] Hz. Words: contour = [u, pitch] control points,
   // cycles = how many wave wiggles across the word at low..high pitch (just the look of the sound). Swim more than
+  // Letters start as sound-wave scribbles; one is revealed once you have been on pitch for revealNeed of the time the
+  // pulse spends on it (it pops into shape over revealTime s); saying the word reveals the rest.
   // leaveMult x range away and the talk breaks off; after a talk, leave rearmMult x range and come back to talk again. box: the drawing above your head (screen px).
   talk: { range: 300, leaveMult: 2.2, rearmMult: 1.35, helloDelay: 1.4, spellTime: 0.9, beat: 0.55, countIn: 3, sweepTime: 3.2, resultTime: 2.8,
           font: '"Pirata One", "Comic Neue", cursive', // the word's lettering: a weathered sea-chart / pirate face
-          pitchBand: [0.15, 0.85], tolerance: 0.08, falloff: 0.2, pass: 0.7, freq: [420, 2200], voiceGain: 0.06,
+          pitchBand: [0.15, 0.85], tolerance: 0.08, falloff: 0.2, pass: 0.7, revealNeed: 0.45, revealTime: 0.35, freq: [420, 2200], voiceGain: 0.06,
           box: { w: 320, h: 110, above: 80, font: 64, bob: 3, amp: 6, dot: 9, trail: 90 },
           words: { hallo: { say: 'Hallo!', contour: [[0, 0.35], [0.14, 0.62], [0.28, 0.55], [0.44, 0.8], [0.6, 0.5], [0.76, 0.28], [0.9, 0.42], [1, 0.36]], cycles: [8, 26] } },
           hello: ['Hello!', 'Hello there!', 'Hi! Hello!'],
