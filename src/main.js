@@ -1250,7 +1250,6 @@ class Game {
     updateVeil(this, dt); // the barrier at the bottom and the White beyond it (neon.js)
     updateDeepCall(this, dt); // at your dive limit: a call and clicks from far below // warships after you once you attacked a balloon
     updateKelp(this, dt); // kelp strands that swallow sonar
-    updateWake(this, dt); // streaks of water around the whale (CONFIG.flow)
     this.updateDay(dt);
     this.soakZone(dt);
     // whatever died takes its echoes and holograms with it, instantly

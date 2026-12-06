@@ -248,7 +248,6 @@ function drawGame(game) {
   }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); drawDeepLightning(ctx, game, W, H); ctx.restore(); // ominous, dim, far away
 
-  drawWake(ctx, game, px); // streaks of water the whale pushes: which way you are going (CONFIG.flow)
   // Faint self-outline so the player can find themself in the dark
   const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
   if (selfA > 0.02 && !blink) {

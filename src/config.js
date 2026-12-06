@@ -879,15 +879,12 @@ const CONFIG = {
           floatLen: [180, 420], floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
           wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[128, 140, 52], [104, 128, 46], [146, 124, 48], [88, 116, 52]],
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
-  // The water the whale pushes (life.js whaleFlowAt/updateWake/drawWake). Within `radius` (x body scale) of the whale's
-  // body the water is carried along at `carry` x its velocity and pushed out sideways at `spread` x its speed (falling off
-  // with distance squared). Kelp strands are dragged by that water (`kelpDrag` per s) and spring back (`kelpSpring`),
-  // slowly and a little past rest, so they look like they float; shallow seabed kelp leans with it (`decorLean` s,
-  // at most `decorMax` units). Streaks: faint lines of moving water around the whale that show where it is going -
-  // `rate` per s at full speed (`fullSpeed`), living `life` s, up to `len` units (x body scale) long, spawned `ring` x the body's
-  // half-height out from it. Drawn after the darkness (it is your own body, no information leak).
-  flow: { radius: 300, carry: 1, spread: 0.6, kelpDrag: 2.4, kelpSpring: 0.55, kelpMax: 0.5, decorLean: 1.4, decorMax: 90,
-          streaks: { rate: 40, minSpeed: 10, fullSpeed: 65, life: [1.0, 1.8], len: 46, ring: [1.3, 3.4], alpha: 0.5, width: 1.8 } },
+  // The water the whale pushes (life.js whaleFlowAt, pushKelp): invisible movement vectors, used only to move the kelp.
+  // Within `radius` (x body scale) of the whale's body the water is carried along at `carry` x its velocity and pushed
+  // out sideways at `spread` x its speed (falling off with distance squared). Kelp strands are dragged by that water
+  // (`kelpDrag` per s) and spring back (`kelpSpring`), slowly and a little past rest, so they look like they float;
+  // shallow seabed kelp leans with it (`decorLean` s, at most `decorMax` units).
+  flow: { radius: 300, carry: 1, spread: 0.6, kelpDrag: 2.4, kelpSpring: 0.55, kelpMax: 0.5, decorLean: 1.4, decorMax: 90 },
   drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160, leaves: [1, 3], leafLen: [50, 120], leafWidth: [8, 15] },
 
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on

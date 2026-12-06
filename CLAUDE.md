@@ -723,10 +723,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.
-- **The water the whale pushes** (`CONFIG.flow`, life.js `whaleFlowAt`/`pushKelp`/`updateWake`/`drawWake`): near its
-  body the water is carried along and pushed out sideways. Faint streaks of that moving water show which way you are
-  swimming (drawn after the darkness, it's your own body). Kelp strands are dragged by it and spring back slowly and a
-  little past rest, so they float; shallow seabed kelp (`drawDecor`) leans with it too.
+- **The water the whale pushes** (`CONFIG.flow`, life.js `whaleFlowAt`/`pushKelp`): near its body the water is
+  carried along and pushed out sideways. These are invisible movement vectors (never drawn) used only to move the
+  kelp: strands are dragged by the water and spring back slowly and a little past rest, so they float; shallow seabed
+  kelp (`drawDecor`) leans with it too.
 - **Speech** (`CONFIG.speech`, `Game.think`/`speak`/`updateSpeech`, `drawSpeech` in render.js): comic-style lines
   (Comic Neue, outlined, pop-in + typewriter) that float slowly up. **Inner voice** (`think`, cream with thought
   bubbles) spawns at the whale and follows it: story moments (zones, whalers, kraken, ascension, new diet) plus rare
