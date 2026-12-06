@@ -104,6 +104,9 @@ const CONFIG = {
   // par: how fast a layer follows the camera (lower = further away); vertical: share of that in y; depth/height: base
   // depth and hill height (world units); peaks: extra tall summits; scale: stretches the hills; color/alpha: faded into
   // the water (the darkness covers them in the deep).
+  // The regen steps on the HP bar (render.js drawRegenSteps): notches at 1/3 and 2/3, and while you heal `regenThirds`
+  // chevrons (3 / 2 / 1) drift right from the fill's edge, `gap` px apart, `speed` cycles/s per x of regen.
+  regenHud: { notch: 'rgba(6,16,24,0.9)', color: '#ffb3a8', alpha: 0.9, gap: 7, speed: 0.45 },
   backdrop: { on: true, step: 20, vertical: 0.12, minDepth: 260, crag: 0.07, // vertical: little - distant seabed stays deep; minDepth: no ridge shallower
     // seabed, not mountains: hills flattened toward `terraces` levels by `terrace`, rock outcrops only above outcropFrom;
     // life: silhouettes of kelp / fans / sponges / boulders on the ridges every ~gap (x layer scale), size x layer scale

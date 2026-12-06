@@ -1318,6 +1318,29 @@ function bar(ctx, x, y, w, frac, color, label, warn) {
   return bx;
 }
 
+// The regen steps on the HP bar (CONFIG.whale.regenThirds, CONFIG.regenHud): notches split the bar into thirds, and
+// while you heal little chevrons drift right from the fill's edge - one per x of regen speed (>>> in the lowest third,
+// >> in the middle, > in the top), so the player sees that a low bar heals faster.
+function drawRegenSteps(ctx, game, bx, y, bw, poisoned) {
+  const w = game.whale, H = CONFIG.regenHud, h = 8;
+  ctx.save();
+  ctx.fillStyle = H.notch; // two notches cut into the bar at 1/3 and 2/3
+  for (const k of [1 / 3, 2 / 3]) ctx.fillRect(Math.round(bx + bw * k) - 1, y - h / 2 - 1, 2, h + 2);
+  if (w.regenOn && !poisoned && game.state === 'playing') {
+    const f = clamp(w.health / w.stats.maxHealth, 0, 1), n = regenBoost(w), ex = bx + bw * f;
+    const room = bx + bw - ex - 3; // only inside the empty part of the bar
+    if (room > 6) {
+      ctx.beginPath(); ctx.rect(ex + 2, y - h, room + 1, h * 2); ctx.clip();
+      ctx.strokeStyle = H.color; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const ph = (game.time * H.speed * n) % 1; // faster drift at a faster step
+      for (let i = 0; i < n; i++) {
+        const cx = ex + 5 + (i + ph) * H.gap; ctx.globalAlpha = H.alpha * (1 - 0.6 * (i + ph) / n);
+        ctx.beginPath(); ctx.moveTo(cx - 2, y - 3); ctx.lineTo(cx + 1.5, y); ctx.lineTo(cx - 2, y + 3); ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
 function canAffordAny(w) {
   return CONFIG.upgrades.some(u => w.canBuy(u) && w.canAfford(u));
 }
@@ -1335,6 +1358,7 @@ function drawHUD(ctx, game) {
     bar(ctx, L, 32, BW, w.oxygen / s.maxOxygen, BARS.air, 'AIR', lowAir && blinkOn);
     const poisoned = w.poisonT > 0; // stonefish venom: the health bar turns sickly green and blinks
     bar(ctx, L, 54, BW, w.health / s.maxHealth, poisoned ? BARS.venom : BARS.health, poisoned ? 'VENOM' : 'HP', (w.health / s.maxHealth < 0.25 || poisoned) && blinkOn);
+    drawRegenSteps(ctx, game, L + 52, 54, BW, poisoned);
     const canSprint = w.energy > s.maxEnergy * s.sprintMinEnergy;
     const fx = bar(ctx, L, 76, BW, w.energy / s.maxEnergy, canSprint ? BARS.food : BARS.foodLow, 'FOOD', w.energy < s.maxEnergy * 0.12 && blinkOn);
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect(fx + BW * s.sprintMinEnergy - 1, 69, 2, 14); // sprint threshold mark
