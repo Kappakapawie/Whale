@@ -97,12 +97,13 @@ function manageOutposts(game, dt) {
   for (let tries = 0; tries < 12; tries++) {
     const x = w.x + (Math.random() < 0.5 ? -1 : 1) * rand(half + 300, Math.max(half + 400, R * 0.9));
     if (Math.abs(x) < O.notNearStart) continue;
-    const floor = game.world.floorAt(x);
-    if (floor < O.floorMin) continue; // any seabed deep enough - the open ocean too
-    let line = rand(O.line[0], O.line[1]), by = floor - line;
-    if (by > O.maxY) { by = rand(O.minY, O.maxY); line = floor - by; } // deep water: it floats up high on a very long anchor line
-    if (by < O.minY || game.world.blocked(x, by) || game.world.blocked(x, by - 160)) continue;
-    const o = { balloon: new Balloon(x, floor, line), divers: [], fightT: 0, subCalled: false, state: 'guarded', harvestT: 0, t: 0 };
+    // it is always anchored to the bottom - the VEIL: only over open ocean, where the Veil lies above the seabed, and the
+    // anchor is a harvester rig drilling into the barrier for its energy (look.rig)
+    const VY = CONFIG.neon.barrierY, H = O.look.rig;
+    if (Math.min(game.world.floorAt(x - H.clear), game.world.floorAt(x), game.world.floorAt(x + H.clear)) < VY + 50) continue;
+    const anchorY = VY - H.top, by = rand(O.minY, O.maxY), line = anchorY - by;
+    if (game.world.blocked(x, by) || game.world.blocked(x, by - 160)) continue;
+    const o = { balloon: new Balloon(x, anchorY, line), divers: [], fightT: 0, subCalled: false, state: 'guarded', harvestT: 0, t: 0 };
     for (let i = 0; i < O.divers; i++) o.divers.push(new Diver(o, i));
     game.outposts.push(o); game.outpostCd = O.cooldown;
     return;
@@ -345,19 +346,100 @@ function drawBalloonTether(ctx, game, b, t, px, spent) {
     ctx.fillStyle = `rgba(${T.lamp},${(0.9 * on * k).toFixed(3)})`; ctx.fillRect(x - 2 * px, y - 2 * px, 4 * px, 4 * px);
   }
   if (!spent) for (let d = (t * T.speed) % T.pulseGap; d < len; d += T.pulseGap) { // power rising from the seabed into the balloon
-    const [x, y] = at(1 - d / len);
+    const [x, y] = at(1 - d / len), pc = T.pulseColors[Math.floor((d - t * T.speed) / T.pulseGap + 1e4) % T.pulseColors.length];
     if (x < x0 || x > x1 || y < y0 || y > y1) continue;
     const g = ctx.createRadialGradient(x, y, 0, x, y, 14 * px);
-    g.addColorStop(0, `rgba(${T.color},0.8)`); g.addColorStop(1, `rgba(${T.color},0)`);
+    g.addColorStop(0, `rgba(${pc},0.85)`); g.addColorStop(1, `rgba(${pc},0)`);
     ctx.fillStyle = g; ctx.fillRect(x - 14 * px, y - 14 * px, 28 * px, 28 * px);
   }
-  if (b.ax > x0 - 200 && b.ax < x1 + 200 && b.ay > y0 - 200 && b.ay < y1 + 200) { // the power source: a generator on the seabed
-    const on = 0.5 + 0.5 * Math.sin(t * 3), hum = 0.75 + 0.25 * Math.sin(t * TAU / CONFIG.outpost.energy.period);
-    const R = T.coreGlow, g = ctx.createRadialGradient(b.ax, b.ay - 12, 0, b.ax, b.ay - 12, R);
-    g.addColorStop(0, `rgba(${T.color},${(0.55 * k * hum).toFixed(3)})`); g.addColorStop(1, `rgba(${T.color},0)`);
-    ctx.fillStyle = g; ctx.fillRect(b.ax - R, b.ay - 12 - R, R * 2, R * 2);
-    ctx.fillStyle = `rgba(235,220,255,${(0.8 * k * hum).toFixed(3)})`; ctx.fillRect(b.ax - 24, b.ay - 16, 48, 4); // the glowing core slot
-    ctx.fillStyle = `rgba(${T.lamp},${(0.9 * on).toFixed(3)})`; ctx.fillRect(b.ax - 3 * px, b.ay - 36 - 3 * px, 6 * px, 6 * px);
+  ctx.restore();
+  drawVeilHarvester(ctx, b, t, px, x0, x1, y0, y1, spent);
+}
+// the anchor: a harvester rig standing on the Veil, its drills piercing the barrier, pumping its energy up the tether
+// (after the darkness and after the Veil, so it stands dark against the glowing membrane; look.rig)
+function drawVeilHarvester(ctx, b, t, px, x0, x1, y0, y1, spent) {
+  const R = CONFIG.outpost.look.rig, L = CONFIG.outpost.look, Y = CONFIG.neon.barrierY, ax = b.ax, s = R.scale;
+  if (ax + R.feed + 50 < x0 || ax - R.feed - 50 > x1 || Y + 120 < y0 || Y - R.top - 200 > y1) return;
+  const k = spent ? 0.25 : 1, flick = Math.floor(t * 14), C = R.colors, dark = R.dark, metal = R.metal;
+  ctx.save();
+  // drain threads: the barrier's light pulled up into the drills
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < R.threads; i++) {
+    const h = hash(i, 17), sx = ax + (h - 0.5) * R.reach * 2, f = (t * (0.4 + h * 0.5) + h) % 1;
+    const tx = ax + R.drills[i % R.drills.length] * s, ty = Y + 10 * s;
+    ctx.strokeStyle = `rgba(${C[i % C.length]},${(0.35 * k * Math.sin(f * Math.PI)).toFixed(3)})`; ctx.lineWidth = 1.5 * px + 0.5;
+    ctx.beginPath(); ctx.moveTo(sx, Y + 4); ctx.quadraticCurveTo((sx + tx) / 2, Y - 30 * s * f, tx, ty); ctx.stroke();
+  }
+  // glow where the drills pierce the membrane
+  for (const dx of R.drills) {
+    const x = ax + dx * s, gr = 60 * s * (0.8 + 0.2 * Math.sin(t * 5 + dx));
+    const g = ctx.createRadialGradient(x, Y, 0, x, Y, gr);
+    g.addColorStop(0, `rgba(255,255,255,${(0.7 * k).toFixed(3)})`); g.addColorStop(0.4, `rgba(${C[0]},${(0.4 * k).toFixed(3)})`); g.addColorStop(1, `rgba(${C[0]},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - gr, Y - gr, gr * 2, gr * 2);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  // feeder pipes lying along the membrane on both sides, tapping it every so often
+  for (const side of [-1, 1]) {
+    const xa = ax + side * 90 * s, xb = ax + side * R.feed;
+    ctx.strokeStyle = dark; ctx.lineWidth = 9 * s; ctx.beginPath(); ctx.moveTo(xa, Y - 80 * s); ctx.quadraticCurveTo(xa + side * 60 * s, Y - 10, xa + side * 120 * s, Y - 8); ctx.lineTo(xb, Y - 8); ctx.stroke();
+    ctx.strokeStyle = metal; ctx.lineWidth = 1.2 * s; ctx.stroke();
+    ctx.fillStyle = dark;
+    for (let x = xa + side * 150 * s; side * (xb - x) > 0; x += side * R.tapEvery) { ctx.fillRect(x - 6 * s, Y - 14 * s, 12 * s, 20 * s); ctx.fillRect(x - 2 * s, Y, 4 * s, 14 * s); }
+  }
+  // the rig: drills, legs, a platform, a stack of collector coils up to the tether
+  ctx.lineCap = 'round';
+  for (const dx of R.drills) { // drills slanting into the barrier
+    const x = ax + dx * s;
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.moveTo(x - 9 * s, Y - 70 * s); ctx.lineTo(x + 9 * s, Y - 70 * s); ctx.lineTo(x + dx * 0.08 * s, Y + 28 * s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = metal; ctx.lineWidth = 1.2 * s; ctx.stroke();
+    ctx.strokeStyle = metal; ctx.lineWidth = 1 * s; for (let j = 1; j < 4; j++) { const yy = Y - 70 * s + j * 22 * s, ww = 9 * s * (1 - j / 4.2); ctx.beginPath(); ctx.moveTo(x - ww, yy); ctx.lineTo(x + ww, yy + 4 * s); ctx.stroke(); }
+  }
+  ctx.strokeStyle = dark; ctx.lineWidth = 7 * s; // splayed legs
+  for (const dx of [-1, 1]) { ctx.beginPath(); ctx.moveTo(ax + dx * 50 * s, Y - 90 * s); ctx.lineTo(ax + dx * 105 * s, Y - 2); ctx.stroke(); }
+  ctx.fillStyle = dark; ctx.fillRect(ax - 80 * s, Y - 100 * s, 160 * s, 30 * s); // the platform
+  ctx.strokeStyle = metal; ctx.lineWidth = 1.5 * s; ctx.strokeRect(ax - 80 * s, Y - 100 * s, 160 * s, 30 * s);
+  for (let x = -70; x < 72; x += 9) { ctx.beginPath(); ctx.moveTo(ax + x * s, Y - 95 * s); ctx.lineTo(ax + x * s, Y - 75 * s); ctx.stroke(); }
+  for (let j = 0; j < 4; j++) { // collector coils stacked up to the cable
+    const yy = Y - 100 * s - (j + 1) * 12 * s, ww = (44 - j * 7) * s;
+    ctx.fillStyle = dark; ctx.beginPath(); ctx.ellipse(ax, yy, ww, 6 * s, 0, 0, TAU); ctx.fill();
+    ctx.strokeStyle = metal; ctx.stroke();
+  }
+  ctx.fillStyle = dark; ctx.fillRect(ax - 8 * s, Y - R.top, 16 * s, R.top - 145 * s); // mast to the tether
+  ctx.strokeStyle = '#3a4452'; ctx.lineWidth = 5 * s; // feed pipes from the drills into the coils
+  for (const dx of R.drills) { ctx.beginPath(); ctx.moveTo(ax + dx * s, Y - 70 * s); ctx.quadraticCurveTo(ax + dx * 0.6 * s, Y - 120 * s, ax, Y - 130 * s); ctx.stroke(); }
+  // light: coils charging, lamps, arcs between the drills and the membrane, a glitch now and then
+  ctx.globalCompositeOperation = 'lighter';
+  for (let j = 0; j < 4; j++) {
+    const on = 0.5 + 0.5 * Math.sin(t * 6 - j * 1.2), yy = Y - 100 * s - (j + 1) * 12 * s, ww = (44 - j * 7) * s;
+    ctx.strokeStyle = `rgba(${C[j % C.length]},${(0.8 * on * k).toFixed(3)})`; ctx.lineWidth = 2 * px + 1;
+    ctx.beginPath(); ctx.ellipse(ax, yy, ww, 6 * s, 0, 0, Math.PI); ctx.stroke();
+  }
+  for (let i = 0; i < 6; i++) { const on = 0.5 + 0.5 * Math.sin(t * 3 + i * 1.7); if (on < 0.4) continue;
+    ctx.fillStyle = `rgba(${L.tether.lamp},${on.toFixed(3)})`; ctx.fillRect(ax + (-70 + i * 28) * s - 2 * px, Y - 104 * s - 2 * px, 4 * px, 4 * px); }
+  for (const side of [-1, 1]) { // taps glowing, and light flowing along the feeders toward the rig
+    const xa = ax + side * 90 * s, xb = ax + side * R.feed;
+    for (let x = xa + side * 150 * s, i = 0; side * (xb - x) > 0; x += side * R.tapEvery, i++) {
+      const on = (0.5 + 0.5 * Math.sin(t * 4 + i * 0.9)) * k;
+      ctx.fillStyle = `rgba(${C[i % 2]},${(0.85 * on).toFixed(3)})`; ctx.fillRect(x - 3 * s, Y - 10 * s, 6 * s, 3 * s);
+    }
+    if (!spent) for (let d = (t * 220) % 140; d < R.feed - 120 * s; d += 140) {
+      const x = xb - side * d; ctx.fillStyle = `rgba(${C[1]},0.7)`; ctx.fillRect(x - 5 * s, Y - 10 * s, 10 * s, 3 * s);
+    }
+  }
+  if (!spent) for (const dx of R.drills) { // arcs
+    const rr = mulberry32(flick * 31 + dx * 7 + 999);
+    if (rr() > R.arcChance) continue;
+    const x = ax + dx * s + dx * 0.08 * s, c = C[Math.floor(rr() * C.length)];
+    ctx.strokeStyle = `rgba(${c},0.9)`; ctx.lineWidth = 1.5 * px + 0.8;
+    ctx.beginPath(); let px0 = x, py0 = Y + 20 * s; ctx.moveTo(px0, py0);
+    const ex = x + (rr() - 0.5) * 120 * s;
+    for (let q = 1; q <= 5; q++) { const f = q / 5; ctx.lineTo(lerp(x, ex, f) + (rr() - 0.5) * 18 * s, lerp(py0, Y + 2, f) - (q < 5 ? rr() * 14 * s : 0)); }
+    ctx.stroke();
+  }
+  if (!spent && flick % 9 === 0) { // the barrier's glitch bleeds into the machine
+    const rr = mulberry32(flick);
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(${C[i % C.length]},0.35)`;
+      ctx.fillRect(ax + (rr() - 0.6) * 160 * s, Y - rr() * R.top, (40 + rr() * 90) * s, (2 + rr() * 4) * s); }
   }
   ctx.restore();
 }
@@ -391,8 +473,6 @@ function drawOutposts(ctx, game, inView, t) {
     ctx.strokeStyle = '#0b0e13'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo((bx + b.ax) / 2 + 30, (by + b.ay) / 2, b.ax, b.ay); ctx.stroke();
     ctx.strokeStyle = '#3a4452'; ctx.lineWidth = 3; ctx.stroke();
-    ctx.fillStyle = '#2c333d'; ctx.fillRect(b.ax - 34, b.ay - 26, 68, 30); // the anchor: a machine bolted to the seabed
-    ctx.fillStyle = '#56606e'; ctx.fillRect(b.ax - 40, b.ay - 6, 80, 10); ctx.fillRect(b.ax - 10, b.ay - 36, 20, 12);
     if (!inView(b.solid, 80)) { drawDiverBodies(ctx, o, inView, t); continue; }
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(s, s);
     // conduits from the mouth to the basket instead of ropes, and a tech box on the basket
