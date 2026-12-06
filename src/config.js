@@ -794,14 +794,20 @@ const CONFIG = {
   talk: { range: 300, leaveMult: 2.2, rearmMult: 1.35, helloDelay: 1.4, spellTime: 0.9, beat: 0.55, countIn: 3, sweepTime: 3.2, resultTime: 2.8,
           font: '"Pirata One", "Comic Neue", cursive', // the word's lettering: a weathered sea-chart / pirate face
           pitchBand: [0.15, 0.85], tolerance: 0.08, falloff: 0.2, pass: 0.7, revealNeed: 0.45, revealTime: 0.35, freq: [420, 2200], voiceGain: 0.06,
-          box: { w: 320, h: 110, above: 80, font: 64, bob: 3, amp: 6, dot: 9, trail: 90 },
-          words: { hallo: { say: 'Hallo!', contour: [[0, 0.35], [0.14, 0.62], [0.28, 0.55], [0.44, 0.8], [0.6, 0.5], [0.76, 0.28], [0.9, 0.42], [1, 0.36]], cycles: [8, 26] } },
+          box: { w: 320, h: 110, above: 130, sub: 34, subGap: 40, line: 4, bob: 3, amp: 6, dot: 9, trail: 90 }, // sub: subtitle font px, line: pitch line width
+          // what you say back, talk after talk (the last one repeats)
+          sequence: ['hallo', 'nice'],
+          words: { hallo: { say: 'Hallo!', contour: [[0, 0.35], [0.14, 0.62], [0.28, 0.55], [0.44, 0.8], [0.6, 0.5], [0.76, 0.28], [0.9, 0.42], [1, 0.36]], cycles: [8, 26] },
+                   // a longer phrase: more time and a wider lane; one bump per syllable (nice / tal-king / to / you / friend)
+                   nice: { say: 'Nice talking to you, friend!', sweepTime: 5.8, width: 560, cycles: [14, 44],
+                           contour: [[0, 0.45], [0.09, 0.68], [0.17, 0.42], [0.27, 0.72], [0.36, 0.5], [0.45, 0.6], [0.54, 0.38], [0.64, 0.55], [0.72, 0.66], [0.82, 0.48], [0.91, 0.82], [1, 0.5]],
+                           success: ['You too, friend! Eee!', 'Come back soon, friend!', 'Eee-hee! Friends!'] } },
           hello: ['Hello!', 'Hello there!', 'Hi! Hello!'],
-          again: ['Nice talking to you, friend!'], // the opening line once you have talked with it before
+          again: ['Hi again!', 'Hello again, friend!', 'You came back!'], // its greeting once you have talked before
           success: ['You speak dolphin! Hi hi hi!', 'Yes! Hallo, friend!', 'Eee! You said it!'],
           close: ['Almost! Try again!', 'So close! Again!'],
           fail: ['Huh? Try again!', '...what? Say it again!'],
-          proud: ['I said hallo!', 'I talked to a dolphin.'] },
+          proud: ['I talked to a dolphin.', 'We understand each other.', 'It understood me!'] },
   // Beach ball (fauna.js updateBeachBall/drawBeachBall/beachPeople): sometimes (spawnChance per population check) a ball
   // floats in the water off a beach. Touching it bumps it into the air in the direction the whale is LOOKING, at
   // bumpSpeed x size^bumpSizeExp (+ bumpPerSpeed x your speed), always at least minUp of that upward. The people on

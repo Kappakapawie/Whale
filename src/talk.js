@@ -14,6 +14,11 @@ function talkContour(word, u) {
   return C[C.length - 1][1];
 }
 // The letters of a word (what is spelled out) and a fresh try: every letter starts as a sound-wave scribble.
+// Per-word timing and lane width (a long phrase gets more time and a wider lane).
+function talkSweep(word) { return CONFIG.talk.words[word].sweepTime || CONFIG.talk.sweepTime; }
+function talkWidth(word) { return CONFIG.talk.words[word].width || CONFIG.talk.box.w; }
+// What is shown as the subtitle (letters, spaces, apostrophes).
+function talkSubtitle(word) { return CONFIG.talk.words[word].say.replace(/[^a-z' ]/gi, '').trim(); }
 function talkLetters(word) { return CONFIG.talk.words[word].say.replace(/[^a-z]/gi, '').toLowerCase(); }
 function beginTry(tk) {
   const n = talkLetters(tk.word).length;
@@ -38,7 +43,10 @@ function updateTalk(game, dt) {
   }
   switch (tk.phase) {
     case 'idle':
-      if (w.alive && d < R) { tk.phase = 'hello'; tk.t = 0; game.speak(tk.dolphin, tk.talked ? pick(T.again) : pick(T.hello)); } // friends after the first talk
+      if (w.alive && d < R) { // it greets you; what you say back moves on along T.sequence with every talk you finished
+        tk.talked = tk.talked || 0; tk.word = T.sequence[Math.min(tk.talked, T.sequence.length - 1)];
+        tk.phase = 'hello'; tk.t = 0; game.speak(tk.dolphin, tk.talked ? pick(T.again) : pick(T.hello));
+      }
       break;
     case 'hello':
       if (tk.t >= T.helloDelay) {
@@ -59,11 +67,11 @@ function updateTalk(game, dt) {
       break;
     }
     case 'sweep': {
-      const u = Math.min(1, tk.t / T.sweepTime), p = talkPitch(game), target = talkContour(tk.word, u);
+      const u = Math.min(1, tk.t / talkSweep(tk.word)), p = talkPitch(game), target = talkContour(tk.word, u);
       const err = Math.abs(p - target), s = clamp(1 - (err - T.tolerance) / T.falloff, 0, 1);
       tk.sum += s * dt; tk.n += dt; tk.trace.push([u, p, s]);
       // the letter under the pulse comes clear while you are close to its pitch; enough and it is revealed
-      const n = tk.good.length, li = Math.min(n - 1, Math.floor(u * n)), need = T.sweepTime / n * T.revealNeed;
+      const n = tk.good.length, li = Math.min(n - 1, Math.floor(u * n)), need = talkSweep(tk.word) / n * T.revealNeed;
       tk.good[li] += s * dt;
       if (tk.revealAt[li] < 0 && tk.good[li] >= need) { tk.revealAt[li] = game.time; revealPing(game, li / (n - 1 || 1)); }
       setVoice(game, p);
@@ -73,7 +81,7 @@ function updateTalk(game, dt) {
         if (tk.acc >= T.pass) { // said it: any letters still scribbled come clear one after another
           tk.revealAt.forEach((r, i) => { if (r < 0) tk.revealAt[i] = game.time + 0.12 * i; });
           tk.ok = true; tk.talked = (tk.talked || 0) + 1; game.speak(w, T.words[tk.word].say);
-          game.speak(tk.dolphin, pick(T.success), { delay: 1.1 });
+          game.speak(tk.dolphin, pick(T.words[tk.word].success || T.success), { delay: 1.1 });
           game.think(pick(T.proud), 2.6);
         } else {
           tk.ok = false; game.speak(tk.dolphin, pick(tk.acc > T.pass * 0.6 ? T.close : T.fail), { delay: 0.5 });
@@ -156,43 +164,43 @@ function stopVoice(game) {
 function drawTalk(ctx, game, W, H) {
   const T = CONFIG.talk, tk = game.talk;
   if (!tk || !['spell', 'count', 'sweep', 'result'].includes(tk.phase)) return;
-  const w = game.whale, z = game.cam.z, B = T.box, word = talkLetters(tk.word);
+  const w = game.whale, z = game.cam.z, B = T.box, word = talkLetters(tk.word), SW = talkSweep(tk.word), LW = talkWidth(tk.word);
   const hx = (w.x - game.cam.x) * z, hy = (w.y - game.cam.y) * z - 34 * w.bodyScale() * z;
-  const runUp = T.countIn * T.beat / T.sweepTime * B.w; // (room on the left for the run-up)
-  const x0 = clamp(hx - B.w / 2 + runUp / 2, 16 + runUp, W - B.w - 16), y0 = clamp(hy - B.above - B.h, 70, H - B.h - 16);
-  const X = u => x0 + u * B.w, Y = p => y0 + (1 - p) * B.h;
+  const runUp = T.countIn * T.beat / SW * LW; // (room on the left for the run-up)
+  const x0 = clamp(hx - LW / 2 + runUp / 2, 16 + runUp, W - LW - 16), y0 = clamp(hy - B.above - B.h, 70, H - B.h - B.subGap - 30);
+  const X = u => x0 + u * LW, Y = p => y0 + (1 - p) * B.h;
   const fade = tk.phase === 'result' ? clamp(1 - (tk.t - (T.resultTime - 0.6)) / 0.6, 0, 1) : 1;
-  const u = tk.phase === 'sweep' ? Math.min(1, tk.t / T.sweepTime) : tk.phase === 'result' ? 1 : 0;
+  const u = tk.phase === 'sweep' ? Math.min(1, tk.t / SW) : tk.phase === 'result' ? 1 : 0;
   // the run-up: during the count-in the pulse already moves (same speed) from left of the word, so that it reaches
   // the word's first letter exactly on beat 4. lead = how far left of the word it starts (in word widths)
-  const lead = T.countIn * T.beat / T.sweepTime, beatU = i => -(T.countIn - i) * T.beat / T.sweepTime;
-  const pu = tk.phase === 'count' ? -(T.countIn * T.beat - tk.t) / T.sweepTime : tk.phase === 'spell' ? -lead : u; // where the pulse / dot is
+  const lead = T.countIn * T.beat / SW, beatU = i => -(T.countIn - i) * T.beat / SW;
+  const pu = tk.phase === 'count' ? -(T.countIn * T.beat - tk.t) / SW : tk.phase === 'spell' ? -lead : u; // where the pulse / dot is
   ctx.save(); ctx.globalAlpha = fade;
-  // the word, spelled out letter by letter; letters light up as the pulse passes them
-  ctx.font = `${B.font}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-  const shown = tk.phase === 'spell' ? Math.min(word.length, Math.floor(tk.t / T.spellTime * word.length) + 1) : word.length;
-  const need = T.sweepTime / word.length * T.revealNeed;
-  for (let i = 0; i < shown; i++) { // letters bob on a swell; each is a sound-wave scribble until you sing it right
-    const lu = (i + 0.5) / word.length, pop = tk.phase === 'spell' && i === shown - 1 ? 1.15 : 1;
-    const bob = Math.sin(game.time * 2.2 + i * 0.9) * B.bob, tilt = Math.sin(game.time * 1.6 + i * 1.3) * 0.06;
-    const ra = tk.revealAt ? tk.revealAt[i] : -1, rv = ra >= 0 ? clamp((game.time - ra) / T.revealTime, 0, 1) : 0;
-    const clarity = tk.good ? Math.min(1, tk.good[i] / need) : 0;
-    ctx.save(); ctx.translate(X(lu), y0 + B.h / 2 + bob); ctx.rotate(tilt); ctx.scale(pop, pop);
-    const lw = Math.max(ctx.measureText(word[i]).width, B.font * 0.55) + 8; // (scribbles a bit wider than thin letters)
-    if (rv < 1) { ctx.save(); ctx.globalAlpha *= 1 - rv; drawScribble(ctx, i, lw, B.font * 0.6, game.time, clarity); ctx.restore(); }
+  // the words, as a subtitle under the lane: every letter is a sound-wave scribble until you sing it right
+  const sub = talkSubtitle(tk.word), need = SW / word.length * T.revealNeed, cur = Math.min(word.length - 1, Math.floor(u * word.length));
+  ctx.font = `${B.sub}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  const adv = [...sub].map(ch => ctx.measureText(ch).width + (ch === ' ' ? B.sub * 0.15 : 1));
+  const subW = adv.reduce((a, b) => a + b, 0), sy = y0 + B.h + B.subGap;
+  const shownChars = tk.phase === 'spell' ? Math.floor(tk.t / T.spellTime * sub.length) + 1 : sub.length;
+  let cx = X(0.5) - subW / 2, k = -1;
+  for (let i = 0; i < sub.length && i < shownChars; i++) {
+    const ch = sub[i], aw = adv[i], mx = cx + aw / 2; cx += aw;
+    if (ch === ' ') continue;
+    k++; // the k-th letter of the word (scored while the pulse is over u in [k/n, (k+1)/n])
+    const bob = Math.sin(game.time * 2.2 + k * 0.9) * B.bob * 0.6, now = tk.phase === 'sweep' && k === cur;
+    const ra = tk.revealAt ? tk.revealAt[k] : -1, rv = ra >= 0 ? clamp((game.time - ra) / T.revealTime, 0, 1) : 0;
+    const clarity = tk.good ? Math.min(1, tk.good[k] / need) : 0;
+    ctx.save(); ctx.translate(mx, sy + bob - (now ? 3 : 0));
+    if (rv < 1) { ctx.save(); ctx.globalAlpha *= (1 - rv) * (now ? 1 : 0.8); drawScribble(ctx, k, Math.max(aw, B.sub * 0.45), B.sub * 0.5, game.time, clarity); ctx.restore(); }
     if (rv > 0) {
       const sc = 1 + Math.sin(rv * Math.PI) * 0.35; // it pops into its real shape
       ctx.save(); ctx.globalAlpha *= rv; ctx.scale(sc, sc);
-      const g = ctx.createLinearGradient(0, -B.font * 0.5, 0, B.font * 0.5);
+      const g = ctx.createLinearGradient(0, -B.sub * 0.5, 0, B.sub * 0.5);
       g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9f6ff'); g.addColorStop(1, '#4fd0e0');
-      ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(3,22,40,0.95)'; ctx.strokeText(word[i], 0, 0);
-      ctx.fillStyle = g; ctx.fillText(word[i], 0, 0);
-      ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText(word[i], 0, -1); // a foam rim
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(3,22,40,0.95)'; ctx.strokeText(ch, 0, 0);
+      ctx.fillStyle = g; ctx.fillText(ch, 0, 0);
       ctx.restore();
-      if (rv < 1) { // a ring of light as it comes clear
-        ctx.strokeStyle = `rgba(200,250,255,${(0.8 * (1 - rv)).toFixed(2)})`; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(0, 0, B.font * (0.3 + 0.6 * rv), 0, TAU); ctx.stroke();
-      }
+      if (rv < 1) { ctx.strokeStyle = `rgba(200,250,255,${(0.8 * (1 - rv)).toFixed(2)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, B.sub * (0.25 + 0.5 * rv), 0, TAU); ctx.stroke(); }
     }
     ctx.restore();
   }
@@ -216,13 +224,14 @@ function drawTalk(ctx, game, W, H) {
       ctx.textBaseline = 'alphabetic'; ctx.fillText(go ? 'GO' : `${i + 1}`, bx, ty - r - 6);
     }
     ctx.restore();
-    ctx.font = `${B.font}px ${T.font}`; ctx.textBaseline = 'middle';
+    ctx.font = `${B.sub}px ${T.font}`; ctx.textBaseline = 'middle';
   }
-  // the sound: a wave around the pitch contour, wiggling faster where the pitch is higher
-  const C = T.words[tk.word], steps = 140;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(120,220,255,0.12)'; ctx.lineWidth = (T.tolerance * 2) * B.h; // the "close enough" band
-  ctx.beginPath(); for (let i = 0; i <= steps; i++) { const uu = i / steps; i ? ctx.lineTo(X(uu), Y(talkContour(tk.word, uu))) : ctx.moveTo(X(uu), Y(talkContour(tk.word, uu))); } ctx.stroke();
+  // THE LINE TO FOLLOW: a thick, bright pitch line (dark-edged so it reads over any water), dimmed where the pulse
+  // has passed; around it a faint "close enough" band and a thin wave texture (faster wiggle = higher pitch)
+  const C = T.words[tk.word], steps = Math.round(LW / 2.5);
+  const path = (a0, a1) => { ctx.beginPath(); for (let i = 0; i <= steps; i++) { const uu = a0 + (a1 - a0) * i / steps; i ? ctx.lineTo(X(uu), Y(talkContour(tk.word, uu))) : ctx.moveTo(X(uu), Y(talkContour(tk.word, uu))); } };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  path(0, 1); ctx.strokeStyle = 'rgba(120,220,255,0.10)'; ctx.lineWidth = (T.tolerance * 2) * B.h; ctx.stroke(); // the band
   let ph = 0; ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const uu = i / steps, c = talkContour(tk.word, uu);
@@ -230,8 +239,13 @@ function drawTalk(ctx, game, W, H) {
     const y = Y(c) + Math.sin(ph + game.time * 4) * B.amp * (0.6 + 0.4 * c);
     i ? ctx.lineTo(X(uu), y) : ctx.moveTo(X(uu), y);
   }
-  ctx.strokeStyle = 'rgba(140,230,255,0.85)'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(120,220,255,0.8)'; ctx.shadowBlur = 8; ctx.stroke();
-  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(140,230,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); // the wave texture
+  const cutU = clamp(u, 0, 1);
+  if (cutU > 0) { path(0, cutU); ctx.strokeStyle = 'rgba(3,22,40,0.5)'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = 'rgba(150,225,245,0.35)'; ctx.lineWidth = 3; ctx.stroke(); }
+  if (cutU < 1) {
+    path(cutU, 1); ctx.strokeStyle = 'rgba(3,22,40,0.85)'; ctx.lineWidth = B.line + 4; ctx.stroke();
+    ctx.shadowColor = 'rgba(120,230,255,0.9)'; ctx.shadowBlur = 10; ctx.strokeStyle = '#bff4ff'; ctx.lineWidth = B.line; ctx.stroke(); ctx.shadowBlur = 0;
+  }
   // the pulse: a bright line sweeping across, with light trailing behind it
   if (tk.phase === 'sweep' || tk.phase === 'count') { // (dimmer during the run-up)
     if (tk.phase === 'count') { ctx.save(); ctx.globalAlpha *= 0.55; }
@@ -263,7 +277,7 @@ function drawTalk(ctx, game, W, H) {
   if (tk.phase === 'result') {
     ctx.font = `bold 22px ${CONFIG.speech.font}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(4,14,24,0.9)';
     const txt = `${tk.ok ? '✓ ' : ''}${Math.round(tk.acc * 100)}%`;
-    ctx.strokeText(txt, x0 + B.w / 2, y0 - 14); ctx.fillStyle = tk.ok ? '#ffd666' : '#bfd4e4'; ctx.fillText(txt, x0 + B.w / 2, y0 - 14);
+    ctx.strokeText(txt, X(0.5), y0 - 14); ctx.fillStyle = tk.ok ? '#ffd666' : '#bfd4e4'; ctx.fillText(txt, X(0.5), y0 - 14);
   }
   ctx.restore();
 }

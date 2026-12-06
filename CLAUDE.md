@@ -726,15 +726,16 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   upgrade you only bump off ships.
 - **Talking** (`src/talk.js`, `CONFIG.talk`, `game.talk`): a pitch-following "say it back" game. A talker (so far only
   the test dolphin, `f.talker`) says hello when you come close; then the word ("hallo") is spelled out above your head
-  in a sea-chart font (`talk.font`, Pirata One, letters bobbing on a swell, no backing box) with its sound drawn over
-  it as a wave (pitch contour, wiggling faster where the pitch is higher). A count-in follows: metronome clicks on
+  as a SUBTITLE under the lane in a sea-chart font (`talk.font`, Pirata One, no backing box); the lane shows the line
+  to follow - a thick bright pitch line, dimmed where the pulse has passed - with a faint wave texture (pitch contour, wiggling faster where the pitch is higher). A count-in follows: metronome clicks on
   beats 1-3 while the pulse already runs up a dotted track left of the word, reaching the first letter (GO) exactly
   on beat 4. Each letter is a jittery sound-wave scribble until you hold the pitch close while the pulse is over it
   (`revealNeed` of its time): then it pops into its real letter with a chime; saying the word reveals the rest.
   A pulse with a trailing light then sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
   whistle, WebAudio). Average closeness >= `pass` and the whale says the word and the dolphin answers; otherwise it
-  asks you to try again. After a talk, swim out of range (`rearmMult` x range) and back to talk again; it then opens
-  with `talk.again` ("Nice talking to you, friend!") instead of hello. Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
+  asks you to try again. After a talk, swim out of range (`rearmMult` x range) and back to talk again: it greets you
+  with `talk.again` and what YOU say moves on along `talk.sequence` (hallo, then "Nice talking to you, friend!"; words
+  can have their own `sweepTime`, lane `width` and `success` replies). Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
   stops orcas and subs). Direct launchers: `?test=talk` (or `#talk`) on the game URL, and the separate
   "Deep Echo – Talk test" artifact (https://claude.ai/artifact/EFY66E6A1RJny6ztUxC5qT, page `artifact/talk-test.html`, sets `window.DEEP_ECHO_TEST = 'talk'`; same files as the game).
 - **Beach ball** (`CONFIG.beachBall`, fauna.js `spawnBeachBall`/`updateBeachBall`/`drawBeachBall`/`beachPeople`): now and
