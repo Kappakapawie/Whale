@@ -122,7 +122,8 @@ const CONFIG = {
     { par: 0.72, depth: 760, height: 270, peaks: 270, scale: 1.1, seed: 11.2, alpha: 0.54, fade: 540, rim: 0.13 },
     { par: 0.81, depth: 840, height: 260, peaks: 240, scale: 1, seed: 15.7, alpha: 0.68, fade: 520, rim: 0.14 },
     { par: 0.9, depth: 920, height: 250, peaks: 210, scale: 0.92, seed: 19.4, alpha: 0.82, fade: 500, rim: 0.15 }] },
-  shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
+  shallows: { bubbles: false, full: 520, // bubbles: rising bubble streams in shallow water (off for now, at the user's request)
+    none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 10, density: 0.55, shallow: 700, shallowStep: 9, mid: 2200,
     shallowDensity: 0.5, tallChance: 0.07, crustScale: 0.8, // fewer, smaller crust/coral pieces (they were out of hand)

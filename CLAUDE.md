@@ -571,7 +571,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Shallow water is green and alive** (`CONFIG.shallows`, `shallowK`/`drawShallowTint`/`drawShallowBubbles` in render.js):
   over a seabed shallower than `full` (fading out by `none`) the water turns a rich green (a horizontal gradient sampled
   from the floor across the view, plus a sunlit glow near the surface) and bubbles rise everywhere - streams from the
-  seabed and loose drifting bubbles (procedural, no state).
+  seabed and loose drifting bubbles (procedural, no state). The bubbles are OFF for now (`shallows.bubbles: false`, the user's request - set true to bring them back).
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
   fish (clownfish, tangs, butterflyfish, damselfish, wrasse - `reef: true` fauna, `manageReefFish`/`reefFishUpdate`)

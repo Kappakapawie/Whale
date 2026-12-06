@@ -652,7 +652,7 @@ function drawSeabedGlow(ctx, game, x0, x1, y0, y1, px) {
 // Procedural (positions come from hashes and time), so they cost no state.
 function drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t) {
   const S = CONFIG.shallows, w = game.world;
-  if (y0 > S.none || y1 < 0) return;
+  if (!S.bubbles || y0 > S.none || y1 < 0) return;
   const bub = (x, y, r, a) => {
     r = Math.max(r, 0.9 * px);
     ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
