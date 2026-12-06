@@ -246,17 +246,22 @@ function buildDecor(world, x0, cw, rng) {
   return out;
 }
 
-function drawDecor(ctx, list, x0, x1, t) {
+function drawDecor(ctx, list, x0, x1, t, game) {
   for (const d of list) {
     if (d.x + d.w + 60 < x0 || d.x - d.w - 60 > x1) continue;
     const { x, y, h, seed } = d;
     switch (d.type) {
       case 'kelp': {
+        // leans with the water the whale pushes (CONFIG.flow), eased so it settles back slowly like it floats
+        const F = CONFIG.flow, [fx, fy] = game ? whaleFlowAt(game, x, y - h * 0.6) : [0, 0];
+        d.lx = lerp(d.lx || 0, clamp(fx * F.decorLean, -F.decorMax, F.decorMax), 0.04);
+        d.ly = lerp(d.ly || 0, clamp(fy * F.decorLean, -F.decorMax, F.decorMax) * 0.5, 0.04);
+        const kx = k => x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5 + d.lx * (k / 10) * (k / 10), ky = k => y - h * k / 10 + d.ly * (k / 10) * (k / 10);
         ctx.strokeStyle = '#4f6a2a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(x, y);
-        for (let k = 1; k <= 10; k++) ctx.lineTo(x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5, y - h * k / 10);
+        for (let k = 1; k <= 10; k++) ctx.lineTo(kx(k), ky(k));
         ctx.stroke();
         ctx.fillStyle = '#5f7f32';
-        for (let k = 2; k <= 9; k += 2) { const lx = x + Math.sin(t * 0.8 + seed + k * 0.5) * k * 2.5, ly = y - h * k / 10;
+        for (let k = 2; k <= 9; k += 2) { const lx = kx(k), ly = ky(k);
           ctx.beginPath(); ctx.ellipse(lx + 10, ly, 12, 4, 0.5, 0, TAU); ctx.fill(); }
         break; }
       case 'coral': drawCoral(ctx, d, t); break;

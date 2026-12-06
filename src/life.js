@@ -1741,6 +1741,7 @@ function updateKelp(game, dt) {
       const off = sway + wave + (k.anchored ? Math.sin(f * 3 + k.ph) * 12 : 0);
       pts[i][0] = bx + ux * f * k.len + nx * off; pts[i][1] = by + uy * f * k.len + ny * off;
     }
+    pushKelp(game, k, dt); // the water the whale pushes bends it (CONFIG.flow)
     k.solid.poly = stripPoly(pts, K.leafWidth * 0.6, K.leafWidth * 0.25); refreshSolid(k.solid);
   }
 }
@@ -1838,4 +1839,81 @@ function drawDeepCall(ctx, game, px) {
     ctx.save(); ctx.strokeStyle = `rgba(${c0},${(0.6 * w.deepLitT / D.litTime).toFixed(3)})`; ctx.shadowColor = `rgba(${c0},0.6)`; ctx.shadowBlur = 10;
     drawWhaleModel(ctx, w, 'outline', px); ctx.restore();
   }
+}
+
+// ================================================================ the water the whale pushes (CONFIG.flow)
+// Water velocity at (x, y) caused by the whale swimming: carried along near its body and pushed out to the sides
+// (and ahead of the head), fading out within flow.radius x body scale. Returns [vx, vy] in units/s.
+function whaleFlowAt(game, x, y) {
+  const w = game.whale, F = CONFIG.flow;
+  if (!w || !w.alive) return [0, 0];
+  const sp = Math.hypot(w.vx, w.vy); if (sp < 1) return [0, 0];
+  const R = F.radius * w.bodyScale(), [ax, ay, bx, by] = whaleAxis(w);
+  const [cx, cy] = closestOnSeg(x, y, ax, ay, bx, by), dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+  if (d > R) return [0, 0];
+  const k = (1 - d / R) * (1 - d / R), nx = d > 0.01 ? dx / d : 0, ny = d > 0.01 ? dy / d : 0;
+  return [(w.vx * F.carry + nx * sp * F.spread) * k, (w.vy * F.carry + ny * sp * F.spread) * k];
+}
+// Kelp strands: each spine point has a little offset with its own velocity, dragged toward the water's motion and
+// springing back slowly (underdamped), so a strand the whale swims past sways away and floats back.
+function pushKelp(game, k, dt) {
+  const F = CONFIG.flow, n = k.spine.length - 1;
+  if (!k.off) k.off = k.spine.map(() => [0, 0, 0, 0]);
+  const maxOff = k.len * F.kelpMax, w = game.whale;
+  const near = w && w.alive && dist(k.x, k.y, w.x, w.y) < k.len + F.radius * w.bodyScale() * 2;
+  let moving = near;
+  for (let i = 0; i <= n; i++) {
+    const o = k.off[i], f = i / n, c = k.anchored ? Math.pow(f, 1.2) : 0.6 + 0.4 * f; // anchored stems hold at the base
+    const [wx, wy] = near ? whaleFlowAt(game, k.spine[i][0] + o[0], k.spine[i][1] + o[1]) : [0, 0];
+    o[2] += ((wx * c - o[2]) * F.kelpDrag - o[0] * F.kelpSpring) * dt;
+    o[3] += ((wy * c - o[3]) * F.kelpDrag - o[1] * F.kelpSpring) * dt;
+    o[0] += o[2] * dt; o[1] += o[3] * dt;
+    const l = Math.hypot(o[0], o[1]), cap = maxOff * Math.max(0.05, c);
+    if (l > cap) { o[0] *= cap / l; o[1] *= cap / l; }
+    if (l > 0.3 || Math.abs(o[2]) + Math.abs(o[3]) > 0.3) moving = true;
+  }
+  if (!moving) return;
+  for (let i = 0; i <= n; i++) { k.spine[i][0] += k.off[i][0]; k.spine[i][1] += k.off[i][1]; }
+  k.solid.poly = stripPoly(k.spine, CONFIG.kelp.leafWidth * 0.6, CONFIG.kelp.leafWidth * 0.25); refreshSolid(k.solid);
+}
+// Streaks of moving water around the whale: they spawn beside its body and ride the water it pushes, drawn as short
+// tapered lines pointing where they flow - so you can see which way you are going, even in the dark.
+function updateWake(game, dt) {
+  const S = CONFIG.flow.streaks, w = game.whale, list = game.wake || (game.wake = []);
+  for (const p of list) {
+    const [vx, vy] = whaleFlowAt(game, p.x, p.y);
+    p.vx = lerp(p.vx, vx, Math.min(1, dt * 4)); p.vy = lerp(p.vy, vy, Math.min(1, dt * 4));
+    p.x += p.vx * dt; p.y += p.vy * dt; p.t += dt;
+  }
+  for (let i = list.length - 1; i >= 0; i--) if (list[i].t >= list[i].life) list.splice(i, 1);
+  if (!w.alive) return;
+  const sp = Math.hypot(w.vx, w.vy);
+  if (sp < S.minSpeed) return;
+  game.wakeAcc = (game.wakeAcc || 0) + S.rate * Math.min(1.5, sp / S.fullSpeed) * dt;
+  const z = w.bodyScale(), [ax, ay, bx, by] = whaleAxis(w), L = Math.hypot(bx - ax, by - ay) || 1;
+  const ux = (bx - ax) / L, uy = (by - ay) / L;
+  while (game.wakeAcc >= 1) {
+    game.wakeAcc -= 1;
+    const u = rand(-0.1, 1.15), side = Math.random() < 0.5 ? -1 : 1, off = rand(S.ring[0], S.ring[1]) * 24 * z;
+    const x = ax + (bx - ax) * u - uy * off * side, y = ay + (by - ay) * u + ux * off * side;
+    const [vx, vy] = whaleFlowAt(game, x, y);
+    list.push({ x, y, vx, vy, t: 0, life: rand(S.life[0], S.life[1]) });
+  }
+}
+function drawWake(ctx, game, px) {
+  const S = CONFIG.flow.streaks, list = game.wake;
+  if (!list || !list.length) return;
+  ctx.save(); ctx.lineCap = 'round';
+  for (const p of list) {
+    const sp = Math.hypot(p.vx, p.vy); if (sp < 2) continue;
+    const a = S.alpha * Math.sin(Math.PI * p.t / p.life) * Math.min(1, sp / (S.fullSpeed * 0.5));
+    if (a < 0.02) continue;
+    const L = S.len * game.whale.bodyScale() * Math.min(1, sp / (S.fullSpeed * 0.6)); // tail behind, head where the water is going
+    const tx = p.x - p.vx / sp * L, ty = p.y - p.vy / sp * L;
+    const g = ctx.createLinearGradient(tx, ty, p.x, p.y);
+    g.addColorStop(0, 'rgba(190,230,255,0)'); g.addColorStop(1, `rgba(200,236,255,${a.toFixed(3)})`);
+    ctx.strokeStyle = g; ctx.lineWidth = S.width * px;
+    ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(p.x, p.y); ctx.stroke();
+  }
+  ctx.restore();
 }
