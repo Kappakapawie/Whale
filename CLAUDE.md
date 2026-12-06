@@ -154,8 +154,13 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   always visible over the darkness with a hot outline, glow and churning bubble trail (`drawTorpedoNoise`), and an
   edge arrow "TORPEDO" points to any you can hear off-screen (`subs.hearRange`).
 - **Balloon outposts** (`src/outpost.js`, `CONFIG.outpost`, `Balloon`/`Diver` classes, `manageOutposts`/`updateOutposts`/
-  `drawOutposts`/`drawOutpostEnergy`/`outpostSolids`): rare balloons that look almost like real hot-air balloons (striped
-  gores, shading, ropes, a wicker basket), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
+  `drawOutposts`/`drawOutpostEnergy`/`outpostSolids`): rare hot-air-balloon shaped outposts whose envelope looks like the
+  old COSMIC REALM - a window into deep space (violet dark, nebulae, stars, a spiral galaxy, a ringed planet) wrapped in
+  machinery: big pipes from crown to mouth and round it, flanges and valve wheels where they cross, thin cables routed
+  in right angles, junction boxes, pressure tanks and blinking lamps (`CONFIG.outpost.look`; painted ONCE per variant
+  into a cached sprite - `balloonSprite`/`balloonTech` - and drawn again after the darkness at `look.glow` with live
+  twinkles and lamps, `drawBalloonLights`, so it shows in the deep); conduits instead of ropes down to a wicker basket
+  with a generator box (`drawBalloonRig`), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
   at least `minY` deep - below 1000 m, where submarines go), tugging gently at it. Rare: `chance` per `checkEvery` s,
   not before `firstAfter` s, `cooldown` s after the last one, one at a time, never near the start. Around each float
   `divers` small DIVERS in very heavy suits (brass helmet with a porthole, lead boots) on air hoses to the basket. They

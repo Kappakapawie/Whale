@@ -630,7 +630,16 @@ const CONFIG = {
              // wanted: absorbing the energy sets your WANTED level to this many stars (the humans want their balloon back)
              harvest: { time: 6, heal: 0.6, mystery: 1, mass: 30, score: 120, weakAt: [0, 100], weakReach: 40, wanted: 5 },
              scans: { full: 30, lock: 60 },
-             colors: ['#b8402f', '#e9dcc0', '#2f5f8a', '#e9dcc0'],
+             // look: the envelope is a window into deep space (like the old cosmic realm: violet dark, nebulae, stars, a
+             // galaxy, a ringed planet) wrapped in pipes and machinery. It is painted once per variant into a sprite
+             // (res px per balloon unit, box = [left, top, width, height] in balloon units) and drawn again after the
+             // darkness at `glow` (spentGlow once drained) so it shows in the deep. meridians/rings: the big pipes,
+             // runs: thin cables routed in right angles, panels/tanks: machinery, lights: blinking lamps.
+             look: { variants: 3, res: 2.2, box: [132, 172, 264, 280], glow: 0.62, spentGlow: 0.22,
+                     sky: ['#0a0620', '#03020c'], nebula: 5, nebulaAlpha: 0.45, stars: 190, twinkle: 22,
+                     meridians: 5, rings: 3, runs: 16, panels: 7, tanks: 3, lights: 16,
+                     pipe: ['#3a4452', '#4a3f38', '#2f4a4a'], pipeDark: '#0b0e13', pipeHi: '#a8b8cc',
+                     cable: ['#b0703a', '#3aa0a0', '#8a6ad0', '#c0c8d0'], lightColors: ['255,80,80', '120,255,200', '255,200,90', '150,160,255'] },
              energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
                        colors: ['190,120,255', '110,210,255', '255,120,220'] } },
 

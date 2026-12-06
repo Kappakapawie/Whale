@@ -20,7 +20,7 @@ class Balloon extends Creature {
     const O = CONFIG.outpost;
     super('human', 'balloon', ax, ay - line, O.balloonScale);
     this.angle = 0; this.length = 330 * O.balloonScale; this.ax = ax; this.ay = ay; this.line = line;
-    this.baseX = ax; this.baseY = ay - line; this.t = rand(0, 10);
+    this.baseX = ax; this.baseY = ay - line; this.t = rand(0, 10); this.look = Math.floor(rand(0, O.look.variants));
     this.lineSolid = makeSolid('terrain', [], null);
     this.updatePoly();
   }
@@ -191,6 +191,165 @@ function balloonEnvelopePath(ctx, b) {
   ctx.closePath();
   return n;
 }
+// ------------------------------------------------------------------ the cosmic, piped envelope (CONFIG.outpost.look)
+const BALLOON_SPRITES = [];
+function envHalfW(ly) { return ly < -30 ? 120 * Math.sqrt(Math.max(0, 1 - ((ly + 30) / 130) ** 2)) : 28 + 92 * Math.pow(Math.cos((ly + 30) / 125 * Math.PI / 2), 1.1); }
+function envLocalPath(c) {
+  const S = SHAPES.balloon, pts = [...S.slice(0, 19), ...S.slice(S.length - 6)];
+  c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath();
+}
+// the machinery of one variant: pipes, cables, fittings, panels, tanks and lamps (balloon units)
+function balloonTech(v) {
+  const L = CONFIG.outpost.look, r = mulberry32(9137 + v * 7919), R = (a, b) => a + (b - a) * r();
+  const pick = a => a[Math.floor(r() * a.length)];
+  const pipes = [], fits = [], panels = [], tanks = [], lights = [];
+  const ringYs = [];
+  for (let i = 0; i < L.rings; i++) ringYs.push(-120 + (i + R(0.2, 0.8)) * 205 / L.rings);
+  const ringPt = (y, x) => { const hw = envHalfW(y); return y + hw * 0.14 * Math.sqrt(Math.max(0, 1 - (x / hw) ** 2)); };
+  const merU = [];
+  for (let i = 0; i < L.meridians; i++) merU.push(-1 + 2 * (i + 0.5) / L.meridians + R(-0.06, 0.06));
+  const merY0 = [];
+  for (const u of merU) { // big pipes running crown -> mouth
+    const pts = [];
+    const y0 = r() < 0.5 ? -158 : R(-110, -20); merY0.push(y0);
+    for (let y = y0; y <= 98; y += 6) pts.push([u * envHalfW(y) * 0.98, y]);
+    pipes.push({ pts, w: R(5, 8), col: pick(L.pipe) });
+  }
+  for (const y of ringYs) { // latitude rings round the front
+    const hw = envHalfW(y), pts = [];
+    for (let k = 0; k <= 24; k++) { const x = -hw + 2 * hw * k / 24; pts.push([x, ringPt(y, x)]); }
+    pipes.push({ pts, w: R(6, 9), col: pick(L.pipe) });
+    merU.forEach((u, i) => { if (y < merY0[i]) return; const x = u * envHalfW(y) * 0.98; fits.push([x, ringPt(y, x), R(0, 1)]); }); // flanges where they cross
+  }
+  for (let i = 0; i < L.runs; i++) { // thin cables routed in right angles
+    let x = R(-90, 90), y = R(-130, 90); const pts = [[x, y]];
+    for (let k = 0, n = 3 + Math.floor(r() * 4); k < n; k++) {
+      if (k % 2) y += R(-60, 60); else x += R(-70, 70);
+      pts.push([x, y]);
+    }
+    pipes.push({ pts, w: R(1.6, 3), col: pick(L.cable), thin: true });
+  }
+  for (let i = 0; i < L.panels; i++) { const y = R(-120, 80), hw = envHalfW(y) * 0.8; panels.push([R(-hw, hw), y, R(14, 26), R(10, 18)]); }
+  for (let i = 0; i < L.tanks; i++) { const y = R(-60, 60), hw = envHalfW(y) * 0.7; tanks.push([R(-hw, hw), y, R(8, 12), R(26, 40)]); }
+  for (let i = 0; i < L.lights; i++) {
+    const src = r() < 0.5 && panels.length ? panels[Math.floor(r() * panels.length)] : null;
+    const y = src ? src[1] - src[3] / 2 + 3 : R(-140, 90), hw = envHalfW(y) * 0.9;
+    lights.push({ x: src ? src[0] + src[2] / 2 - 4 : R(-hw, hw), y, c: pick(L.lightColors), ph: R(0, TAU), sp: R(0.6, 2.2) });
+  }
+  return { pipes, fits, panels, tanks, lights };
+}
+function strokePipe(c, P, L) {
+  const tube = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke(); };
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  c.strokeStyle = L.pipeDark; c.lineWidth = P.w + 2.4; tube(P.pts);
+  c.strokeStyle = P.col; c.lineWidth = P.w; tube(P.pts);
+  c.save(); c.translate(-P.w * 0.18, -P.w * 0.22); c.globalAlpha = P.thin ? 0.35 : 0.45;
+  c.strokeStyle = L.pipeHi; c.lineWidth = Math.max(0.6, P.w * 0.28); tube(P.pts); c.restore();
+  if (!P.thin) { // pipe joints every so often
+    c.fillStyle = L.pipeDark;
+    for (let i = 4; i < P.pts.length - 1; i += 7) { const [x, y] = P.pts[i], [x2, y2] = P.pts[i + 1], a = Math.atan2(y2 - y, x2 - x);
+      c.save(); c.translate(x, y); c.rotate(a); c.fillRect(-1.5, -P.w * 0.75, 3, P.w * 1.5); c.restore(); }
+  }
+}
+function balloonSprite(v) {
+  if (BALLOON_SPRITES[v]) return BALLOON_SPRITES[v];
+  const L = CONFIG.outpost.look, [bl, bt, bw, bh] = L.box, res = L.res;
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(bw * res); cv.height = Math.ceil(bh * res);
+  const c = cv.getContext('2d'), r = mulberry32(4211 + v * 131), R = (a, b) => a + (b - a) * r();
+  c.scale(res, res); c.translate(bl, bt);
+  c.save(); envLocalPath(c); c.clip();
+  // deep space, like the old cosmic realm
+  const g = c.createLinearGradient(0, -170, 0, 100); g.addColorStop(0, L.sky[0]); g.addColorStop(1, L.sky[1]);
+  c.fillStyle = g; c.fillRect(-bl, -bt, bw, bh);
+  c.globalCompositeOperation = 'lighter';
+  const COL = typeof COSMOS_COLORS !== 'undefined' ? COSMOS_COLORS : ['120,80,220', '60,120,230', '220,90,180'];
+  for (let i = 0; i < L.nebula; i++) {
+    const x = R(-90, 90), y = R(-130, 60), rad = R(50, 110), col = COL[Math.floor(r() * COL.length)];
+    const ng = c.createRadialGradient(x, y, 0, x, y, rad);
+    ng.addColorStop(0, `rgba(${col},${L.nebulaAlpha})`); ng.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = ng; c.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < L.stars; i++) { const a = R(0.25, 0.9), s = r() < 0.08 ? 1.4 : 0.7;
+    c.fillStyle = `rgba(220,230,255,${a.toFixed(2)})`; c.fillRect(R(-125, 125), R(-165, 100), s, s); }
+  { // a small spiral galaxy
+    const gx = R(-60, 60), gy = R(-110, -30), rot = R(0, TAU), col = COL[Math.floor(r() * COL.length)];
+    const core = c.createRadialGradient(gx, gy, 0, gx, gy, 10); core.addColorStop(0, 'rgba(255,240,255,0.7)'); core.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = core; c.fillRect(gx - 10, gy - 10, 20, 20);
+    for (let arm = 0; arm < 2; arm++) for (let k = 0; k < 40; k++) {
+      const f = k / 40, ang = rot + arm * Math.PI + f * 4.2, rr = 3 + f * 24;
+      c.fillStyle = `rgba(${col},${(0.7 * (1 - f)).toFixed(2)})`;
+      c.fillRect(gx + Math.cos(ang) * rr, gy + Math.sin(ang) * rr * 0.45, 1.2, 1.2);
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+  { // a ringed planet
+    const px = R(-70, 70), py = R(-20, 60), pr = R(9, 15), col = COL[Math.floor(r() * COL.length)];
+    const pg = c.createRadialGradient(px - pr * 0.4, py - pr * 0.4, 1, px, py, pr);
+    pg.addColorStop(0, `rgba(${col},1)`); pg.addColorStop(1, 'rgba(8,4,20,1)');
+    c.fillStyle = pg; c.beginPath(); c.arc(px, py, pr, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(230,220,255,0.55)'; c.lineWidth = 1.2;
+    c.beginPath(); c.ellipse(px, py, pr * 1.9, pr * 0.45, -0.35, 0, TAU); c.stroke();
+  }
+  // a round sphere's shading over the window
+  const sh = c.createRadialGradient(-40, -80, 10, 0, -20, 170);
+  sh.addColorStop(0, 'rgba(255,255,255,0.08)'); sh.addColorStop(0.55, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.55)');
+  c.fillStyle = sh; c.fillRect(-bl, -bt, bw, bh);
+  // the machinery wrapped round it
+  const T = balloonTech(v);
+  for (const P of T.pipes) if (P.thin) strokePipe(c, P, L);
+  for (const [x, y, w, h] of T.tanks) { // pressure tanks
+    const tg = c.createLinearGradient(x - w, 0, x + w, 0); tg.addColorStop(0, '#1a1f27'); tg.addColorStop(0.35, '#6a7686'); tg.addColorStop(1, '#14181e');
+    c.fillStyle = tg; c.beginPath(); c.roundRect(x - w / 2, y - h / 2, w, h, w / 2); c.fill();
+    c.strokeStyle = L.pipeDark; c.lineWidth = 1.2; c.stroke();
+    c.fillStyle = L.pipeDark; c.fillRect(x - w / 2, y - 2, w, 2.5);
+  }
+  for (const P of T.pipes) if (!P.thin) strokePipe(c, P, L);
+  for (const [x, y, a] of T.fits) { // flanges, valves and bolts where pipes cross
+    c.fillStyle = '#56606e'; c.strokeStyle = L.pipeDark; c.lineWidth = 1;
+    c.beginPath(); c.arc(x, y, 5, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = L.pipeDark; for (let k = 0; k < 4; k++) { const q = a * TAU + k * Math.PI / 2; c.fillRect(x + Math.cos(q) * 3.3 - 0.7, y + Math.sin(q) * 3.3 - 0.7, 1.4, 1.4); }
+    if (a < 0.3) { c.strokeStyle = '#b04030'; c.lineWidth = 1.6; c.beginPath(); c.moveTo(x - 3, y - 3); c.lineTo(x + 3, y + 3); c.moveTo(x + 3, y - 3); c.lineTo(x - 3, y + 3); c.stroke(); } // a valve wheel
+  }
+  for (const [x, y, w, h] of T.panels) { // junction boxes with grilles
+    c.fillStyle = '#262c35'; c.fillRect(x - w / 2, y - h / 2, w, h);
+    c.strokeStyle = '#66727f'; c.lineWidth = 0.9; c.strokeRect(x - w / 2, y - h / 2, w, h);
+    c.strokeStyle = '#11151a'; for (let yy = y - h / 2 + 3; yy < y + h / 2 - 1; yy += 2.6) { c.beginPath(); c.moveTo(x - w / 2 + 2, yy); c.lineTo(x + w / 6, yy); c.stroke(); }
+    c.fillStyle = '#8a96a4'; for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) c.fillRect(x + dx * (w / 2 - 1.6) - 0.6, y + dy * (h / 2 - 1.6) - 0.6, 1.2, 1.2);
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(10,8,20,0.9)'; c.lineWidth = 2.2; envLocalPath(c); c.stroke();
+  BALLOON_SPRITES[v] = cv; cv.tech = T;
+  return cv;
+}
+// conduits from the envelope's mouth down to the basket (lit pass, balloon units)
+function drawBalloonRig(ctx, v, t) {
+  const L = CONFIG.outpost.look;
+  for (const [x, w, col] of [[-26, 4, L.pipe[0]], [-10, 2.4, L.cable[0]], [10, 2.4, L.cable[1]], [26, 4, L.pipe[2]]]) {
+    strokePipe(ctx, { pts: [[x * 1.1, 92], [x, 112], [x * 0.9, 130]], w, col, thin: w < 3 }, L);
+  }
+}
+// lamps and twinkling stars, drawn after the darkness (world space)
+function drawBalloonLights(ctx, b, t, px, k) {
+  const L = CONFIG.outpost.look, spr = balloonSprite(b.look || 0), T = spr.tech, s = b.scale;
+  ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(s, s);
+  ctx.globalAlpha = k; ctx.drawImage(spr, -L.box[0], -L.box[1], L.box[2], L.box[3]); ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < L.twinkle; i++) {
+    const tw = 0.5 + 0.5 * Math.sin(t * (1.5 + hash(i, 5) * 2) + i * 2.1);
+    const y = -150 + hash(i, 11) * 240, hw = envHalfW(y) * 0.92, x = (hash(i, 13) * 2 - 1) * hw;
+    ctx.fillStyle = `rgba(230,235,255,${(0.8 * tw * k / 0.62).toFixed(3)})`; const z = 1.6 + tw;
+    ctx.fillRect(x - z / 2, y - z / 2, z, z);
+  }
+  for (const l of T.lights) {
+    const on = 0.5 + 0.5 * Math.sin(t * l.sp * TAU + l.ph); if (on < 0.25) continue;
+    const a = Math.min(1, on * 1.2);
+    const g = ctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, 9);
+    g.addColorStop(0, `rgba(${l.c},${(0.6 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${l.c},0)`);
+    ctx.fillStyle = g; ctx.fillRect(l.x - 9, l.y - 9, 18, 18);
+    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`; ctx.fillRect(l.x - 1.2, l.y - 1.2, 2.4, 2.4);
+  }
+  ctx.restore();
+}
 function drawOutposts(ctx, game, inView, t) {
   const O = CONFIG.outpost;
   for (const o of game.outposts || []) {
@@ -201,31 +360,21 @@ function drawOutposts(ctx, game, inView, t) {
     ctx.fillStyle = '#4a4540'; ctx.fillRect(b.ax - 26, b.ay - 18, 52, 22);
     if (!inView(b.solid, 80)) { drawDiverBodies(ctx, o, inView, t); continue; }
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(s, s);
-    // ropes from the mouth to the basket
-    ctx.strokeStyle = '#6b5a44'; ctx.lineWidth = 1.5;
-    for (const x of [-28, -10, 10, 28]) { ctx.beginPath(); ctx.moveTo(x, 95); ctx.lineTo(x * 0.9, 130); ctx.stroke(); }
+    // conduits from the mouth to the basket instead of ropes, and a tech box on the basket
+    drawBalloonRig(ctx, b.look || 0, t);
     // wicker basket
     ctx.fillStyle = '#7a5a36'; ctx.fillRect(-32, 130, 64, 35);
     ctx.strokeStyle = '#5a4026'; ctx.lineWidth = 1.2;
     for (let y = 136; y < 165; y += 6) { ctx.beginPath(); ctx.moveTo(-32, y); ctx.lineTo(32, y); ctx.stroke(); }
     for (let x = -26; x < 32; x += 8) { ctx.beginPath(); ctx.moveTo(x, 130); ctx.lineTo(x, 165); ctx.stroke(); }
     ctx.fillStyle = '#5a4026'; ctx.fillRect(-34, 128, 68, 5);
-    // the envelope: vertical gores in two colours, shaded like a sphere
+    ctx.fillStyle = '#2c333d'; ctx.fillRect(-20, 140, 40, 18); // the generator strapped to the basket
+    ctx.strokeStyle = '#5a6676'; ctx.lineWidth = 1; ctx.strokeRect(-20, 140, 40, 18);
+    for (let x = -16; x < 18; x += 5) { ctx.beginPath(); ctx.moveTo(x, 143); ctx.lineTo(x, 155); ctx.stroke(); }
+    // the envelope: a window into deep space, wrapped in pipes and machinery (cached sprite)
+    const spr = balloonSprite(b.look || 0), L = CONFIG.outpost.look;
+    ctx.drawImage(spr, -L.box[0], -L.box[1], L.box[2], L.box[3]);
     ctx.restore();
-    ctx.save(); balloonEnvelopePath(ctx, b); ctx.clip();
-    ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(s, s);
-    const gores = 10, cols = O.colors;
-    for (let i = 0; i < gores; i++) {
-      const a0 = -Math.PI / 2 + Math.PI * i / gores, a1 = -Math.PI / 2 + Math.PI * (i + 1) / gores;
-      const x0 = Math.sin(a0) * 124, x1 = Math.sin(a1) * 124;
-      ctx.fillStyle = cols[i % cols.length];
-      ctx.beginPath(); ctx.moveTo(0, -165); ctx.quadraticCurveTo(x0 * 1.25, -40, x0 * 0.23, 100); ctx.lineTo(x1 * 0.23, 100); ctx.quadraticCurveTo(x1 * 1.25, -40, 0, -165); ctx.fill();
-    }
-    const g = ctx.createRadialGradient(-40, -80, 10, 0, -20, 170);
-    g.addColorStop(0, 'rgba(255,255,255,0.28)'); g.addColorStop(0.5, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)');
-    ctx.fillStyle = g; ctx.fillRect(-130, -170, 260, 280);
-    ctx.restore();
-    ctx.save(); ctx.strokeStyle = 'rgba(40,25,20,0.55)'; ctx.lineWidth = 1.5; balloonEnvelopePath(ctx, b); ctx.stroke(); ctx.restore();
     drawDiverBodies(ctx, o, inView, t);
   }
 }
@@ -256,6 +405,7 @@ function drawDiverBodies(ctx, o, inView, t) {
 function drawOutpostEnergy(ctx, game, px) {
   const O = CONFIG.outpost, E = O.energy, t = game.time;
   for (const o of game.outposts || []) {
+    drawBalloonLights(ctx, o.balloon, t, px, o.state === 'spent' ? O.look.spentGlow : O.look.glow);
     if (o.state === 'spent') continue;
     const b = o.balloon, s = b.scale;
     const left = 1 - Math.min(1, (o.harvestT || 0) / O.harvest.time);
