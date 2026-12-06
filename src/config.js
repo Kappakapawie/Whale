@@ -84,10 +84,12 @@ const CONFIG = {
   // `sample` units across the view); streams of bubbles rise from the seabed there (one stream per `streamGap` units
   // with chance `streamChance`, `perStream` bubbles, rising at `rise` units/s) plus loose drifting bubbles (`loose`
   // per 100x100 units). The seabed there grows dense, colourful coral: branching corals and sea fans that sway (`coralTall`).
-  // Pixel-art look (src/pixel.js, V toggles): blocks of `size` screen px; flat areas take a wider average (`smooth`: how
-  // different a block must be from its surroundings to keep its own colour - kills speckle), a much brighter sample
-  // wins (`keepBright`), brightness stepped into `levels` bands (hue kept), blacks lifted to `navy`.
-  pixelArt: { on: true, size: 2, levels: 24, smooth: 0.035, keepBright: 0.14, saturation: 1.05, gamma: 1.05,
+  // Pixel-art look (src/pixel.js, V toggles - the steps are explained at the top of that file). size: screen px per art
+  // pixel. smooth/keepBright: flat-area smoothing and bright-detail keeping. glow/glowFrom/glowRadius: halos round bright
+  // things. light/chroma/hueSteps: OKLCH colour bands. hueShift: shadows toward blue-violet, lights toward warm.
+  // edge/outline/rim: dark outlines and rim highlights on strong edges (in light steps). navy/lift: lifted blacks.
+  pixelArt: { on: true, size: 3, smooth: 0.035, keepBright: 0.14, glow: 0.9, glowFrom: 0.5, glowRadius: 3,
+    lightSteps: 20, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 1, rim: 0.7, saturation: 1.12,
     lift: 0.5, navy: [9, 11, 32] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
