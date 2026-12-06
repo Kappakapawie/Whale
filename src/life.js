@@ -1001,17 +1001,82 @@ function buildToxicZone(world, x0, cw, rng, out) {
   out.toxic.push(zone);
 }
 
+// A radioactive waste drum: yellow steel with cylinder shading, rolling hoops, a lid with a bung, the black
+// radiation trefoil, rust and dents - and, on leaking drums, glowing green ooze running down from the lid.
+// Upright drums show the lid on top; tipped ones lie on their side and show the lid face at one end.
+function drawTrefoil(ctx, R) { // the radiation symbol: centre dot + three 60-degree blades (one pointing down)
+  ctx.fillStyle = '#141208';
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.2, 0, TAU); ctx.fill();
+  for (let k = 0; k < 3; k++) {
+    const a = Math.PI / 2 + k * TAU / 3;
+    ctx.beginPath(); ctx.arc(0, 0, R, a - Math.PI / 6, a + Math.PI / 6); ctx.arc(0, 0, R * 0.3, a + Math.PI / 6, a - Math.PI / 6, true); ctx.closePath(); ctx.fill();
+  }
+}
 function drawBarrel(ctx, d) {
+  const T = CONFIG.toxic, oc = T.color, ooze = `rgb(${oc[0] * 0.7 | 0},${oc[1] * 0.85 | 0},${oc[2] * 0.5 | 0})`;
   ctx.save(); ctx.translate(d.cx, d.cy); ctx.rotate(d.a);
-  const hw = d.w / 2, hh = d.h / 2;
-  ctx.fillStyle = d.rust > 0.5 ? '#7a5a2a' : '#8a7a24'; roundRect(ctx, -hw, -hh, d.w, d.h, 3); ctx.fill();
-  ctx.fillStyle = '#2a2418'; // ribs
-  if (d.tipped) { ctx.fillRect(-hw * 0.35, -hh, 2, d.h); ctx.fillRect(hw * 0.35, -hh, 2, d.h); }
-  else { ctx.fillRect(-hw, -hh * 0.35, d.w, 2); ctx.fillRect(-hw, hh * 0.35, d.w, 2); }
-  ctx.fillStyle = '#e8d040'; ctx.beginPath(); ctx.arc(0, 0, Math.min(hw, hh) * 0.45, 0, TAU); ctx.fill(); // hazard mark
-  ctx.fillStyle = '#1a1a10';
-  for (let k = 0; k < 3; k++) { const a = k * TAU / 3 - Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, Math.min(hw, hh) * 0.4, a - 0.45, a + 0.45); ctx.fill(); }
+  const hw = d.w / 2, hh = d.h / 2, old = d.rust; // old: 0 fresh .. 1 badly rusted
+  const yel = old > 0.6 ? ['#5a3f0a', '#b88a12', '#e0b23a', '#9a6e10', '#463005'] : ['#6e5207', '#e2b210', '#ffe066', '#c3940c', '#4e3a05'];
+  const len = d.tipped ? d.w : d.h, rad = d.tipped ? hh : hw; // along the drum's axis / across it
+  if (d.tipped) ctx.rotate(Math.PI / 2 * (d.seed % 2 < 1 ? 1 : -1)); // lying down: draw it upright in its own frame
+  const end = rad * 0.3; // how round the end caps look (perspective)
+  // body with cylinder shading
+  const g = ctx.createLinearGradient(-rad, 0, rad, 0);
+  g.addColorStop(0, yel[4]); g.addColorStop(0.22, yel[1]); g.addColorStop(0.38, yel[2]); g.addColorStop(0.7, yel[3]); g.addColorStop(1, yel[4]);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-rad, -len / 2); ctx.lineTo(-rad, len / 2); ctx.ellipse(0, len / 2, rad, end, 0, Math.PI, 0, true);
+  ctx.lineTo(rad, -len / 2); ctx.closePath(); ctx.fill();
+  // rolling hoops (raised rings): a dark groove with a light ridge under it
+  for (const f of [-0.3, 0.3]) {
+    const y = f * len;
+    ctx.strokeStyle = 'rgba(40,28,4,0.75)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, y, rad, end, 0, 0, Math.PI); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,170,0.45)'; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.ellipse(0, y + 1.6, rad, end, 0, 0.15, Math.PI - 0.15); ctx.stroke();
+  }
+  // bottom rim
+  ctx.strokeStyle = 'rgba(30,20,2,0.8)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(0, len / 2 - 1.5, rad, end, 0, 0, Math.PI); ctx.stroke();
+  // the radiation trefoil between the hoops, squeezed a little by the curve of the drum
+  ctx.save(); ctx.translate(-rad * 0.08, 0); ctx.scale(0.82, 1); drawTrefoil(ctx, Math.min(rad * 0.82, len * 0.24)); ctx.restore();
+  // rust blotches and streaks
+  for (let k = 0; k < 2 + Math.round(old * 5); k++) {
+    const rx = (hash(d.seed, k) - 0.5) * rad * 1.7, ry = (hash(d.seed, k + 9) - 0.5) * len * 0.9, rr = 1.2 + hash(d.seed, k + 17) * rad * 0.28;
+    ctx.fillStyle = `rgba(${110 + hash(d.seed, k + 3) * 40 | 0},${50 + hash(d.seed, k + 4) * 20 | 0},16,${(0.35 + 0.4 * old).toFixed(2)})`;
+    ctx.beginPath(); ctx.ellipse(rx, ry, rr, rr * 0.7, hash(d.seed, k + 5) * 3, 0, TAU); ctx.fill();
+    if (hash(d.seed, k + 30) < 0.5) { ctx.fillRect(rx - 0.6, ry, 1.2, rr * 2.5); } // a rust run
+  }
+  // a dent
+  if (hash(d.seed, 40) < 0.6) {
+    const dx = (hash(d.seed, 41) - 0.5) * rad, dy = (hash(d.seed, 42) - 0.5) * len * 0.6;
+    ctx.strokeStyle = 'rgba(30,20,0,0.55)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(dx, dy, rad * 0.35, 0.3, 2.2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,240,170,0.35)'; ctx.beginPath(); ctx.arc(dx, dy - 1.2, rad * 0.35, 0.5, 2.0); ctx.stroke();
+  }
+  // the lid: a rim, a slightly sunken top and the bung (a leaking one has lost its cap)
+  ctx.fillStyle = yel[3]; ctx.beginPath(); ctx.ellipse(0, -len / 2, rad, end, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = yel[1]; ctx.beginPath(); ctx.ellipse(0, -len / 2 + 0.4, rad * 0.84, end * 0.78, 0, 0, TAU); ctx.fill();
+  ctx.strokeStyle = 'rgba(40,28,4,0.8)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(0, -len / 2, rad, end, 0, 0, TAU); ctx.stroke();
+  ctx.fillStyle = d.leak ? ooze : '#3a2a06'; ctx.beginPath(); ctx.ellipse(rad * 0.45, -len / 2, rad * 0.16, end * 0.4, 0, 0, TAU); ctx.fill();
+  // leaking: glowing green ooze pooled on the lid
+  if (d.leak) {
+    ctx.fillStyle = ooze; ctx.beginPath(); ctx.ellipse(rad * 0.35, -len / 2 + 0.3, rad * 0.38, end * 0.45, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = 'rgba(220,255,190,0.55)'; ctx.beginPath(); ctx.ellipse(rad * 0.25, -len / 2, rad * 0.12, end * 0.18, 0, 0, TAU); ctx.fill(); // a wet glint
+  }
   ctx.restore();
+  // ... and running down from the lid in thin drips (in world space, so they always run downward)
+  if (d.leak) {
+    const tot = d.a + (d.tipped ? Math.PI / 2 * (d.seed % 2 < 1 ? 1 : -1) : 0);
+    const lx = d.cx + Math.sin(tot) * len / 2, ly = d.cy - Math.cos(tot) * len / 2; // the lid centre
+    ctx.fillStyle = ooze;
+    for (let k = 0; k < 3; k++) {
+      const off = (k - 1) * rad * 0.55 + (hash(d.seed, 80 + k) - 0.5) * 2;
+      const x = lx + Math.cos(tot) * off, y0 = ly + Math.sin(tot) * off;
+      const l = Math.max(3, Math.min(d.y - y0 - 2, len * (0.2 + 0.5 * hash(d.seed, 50 + k)))), wd = 0.9 + hash(d.seed, 60 + k) * 0.9;
+      ctx.beginPath(); ctx.moveTo(x - wd, y0); ctx.lineTo(x - wd * 0.6, y0 + l); ctx.arc(x, y0 + l, wd * 1.1, Math.PI, 0, true); ctx.lineTo(x + wd, y0); ctx.closePath(); ctx.fill();
+    }
+  }
+  // a puddle of ooze on the seabed beside a leaking drum
+  if (d.leak) {
+    ctx.fillStyle = ooze; ctx.globalAlpha = 0.75;
+    ctx.beginPath(); ctx.ellipse(d.cx + (hash(d.seed, 70) - 0.3) * d.w, d.y - 1, d.w * 0.55, 3, 0, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+  }
 }
 
 function updateToxic(game, dt) {
