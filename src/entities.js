@@ -908,7 +908,9 @@ class Ship {
       if (this.x > this.homeX + c.patrolRange) this.dir = -1;
     }
     this.bob += dt;
-    this.y = 4 + Math.sin(this.bob * 1.3) * 3;
+    const wt = typeof game !== 'undefined' && game ? game.time : this.bob; // ride the waves (CONFIG.surface)
+    this.y = 4 + waveY(this.x, wt) * 0.9 + Math.sin(this.bob * 1.3) * 0.8;
+    this.roll = Math.atan(waveSlope(this.x, wt)) * 0.7;
     this.poly = transformShape(SHAPES.ship, this.x, this.y, this.dir > 0 ? 0 : Math.PI);
     this.solid.poly = this.poly; refreshSolid(this.solid);
     if (!game) return;

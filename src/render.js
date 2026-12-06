@@ -53,13 +53,13 @@ function skyColors(t) {
 }
 function drawSky(ctx, game, W, H) {
   const z = game.cam.z, horizon = (0 - game.cam.y) * z; // screen y of the water surface
-  if (horizon <= 0) return;
+  if (horizon + waveMax() * z <= 0) return; // (the sky still shows in the wave troughs)
   const S = CONFIG.sky, t = game.time, hy = Math.min(horizon, H), band = Math.min(horizon, H * 0.6);
   const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
   // a soft pastel gradient: periwinkle above, lilac in the middle, a warm pearly glow at the horizon
   const top = horizon - CONFIG.world.skyHeight * z, g = ctx.createLinearGradient(0, Math.min(top, horizon - band * 1.2), 0, horizon);
   g.addColorStop(0, rgb(S.top)); g.addColorStop(0.55, rgb(S.mid)); g.addColorStop(1, rgb(S.horizon));
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, hy);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.min(H, horizon + waveMax() * z + 2)); // down into the wave troughs
   // the sun: a big soft glow with slow, faint rays
   const sx = W * S.sunX - game.cam.x * z * 0.01 % W, sy = horizon - band * S.sunY;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -135,28 +135,23 @@ function drawGame(game) {
   if (game.cosmic) {
     drawNeonBack(ctx, game, x0, y0, x1, y1, px, t); // the White beyond the Veil (neon.js)
   } else {
-  if (y0 < 0) {
+  if (y0 < waveMax()) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); drawSky(ctx, game, W, H); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
     drawCoastLand(ctx, x0, x1, t, game.world);
   }
-  ctx.fillStyle = game.grad.water; ctx.fillRect(x0, wy, VW, y1 - wy);
+  // the water body: its top is the moving wave surface (waveY), so the sky shows in the troughs
+  const seaPath = () => { ctx.beginPath();
+    if (y0 < waveMax() + 1) { const st = Math.max(6, 5 * px); ctx.moveTo(x0 - st, y1);
+      for (let x = x0 - st; x <= x1 + st; x += st) ctx.lineTo(x, waveY(x, t)); ctx.lineTo(x1 + st, y1); ctx.closePath(); }
+    else ctx.rect(x0, wy, VW, y1 - wy); };
+  seaPath(); ctx.fillStyle = game.grad.water; ctx.fill();
   // time of day in the water: warm sunlight by day, a cool blue cast at night
   const nk = 1 - DAYLIGHT.k;
   ctx.fillStyle = `rgba(${Math.round(lerp(255, 10, nk))},${Math.round(lerp(170, 30, nk))},${Math.round(lerp(90, 90, nk))},${(0.05 + 0.28 * nk).toFixed(3)})`;
-  ctx.fillRect(x0, wy, VW, y1 - wy);
+  seaPath(); ctx.fill();
 
-  // --- God rays near the surface
-  if (y0 < 700 && DAYLIGHT.k > 0.05) {
-    ctx.globalAlpha = DAYLIGHT.k; ctx.fillStyle = game.grad.ray;
-    const k0 = Math.floor(x0 / 320) - 2, k1 = Math.ceil(x1 / 320) + 1;
-    for (let k = k0; k <= k1; k++) {
-      const h = hash(k, 7); if (h < 0.35) continue;
-      const x = k * 320 + Math.sin(t * 0.4 + k) * 40, w = 30 + h * 70;
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + w, 0); ctx.lineTo(x + w + 260, 700); ctx.lineTo(x + 180, 700);
-      ctx.closePath(); ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-  }
+  // --- Sunlight breaking through the waves: shafts of light hanging from the surface
+  drawLightShafts(ctx, game, x0, x1, y0, y1, px, t);
 
   drawWaterShading(ctx, game, x0, x1, y0, y1, px, t);
   }
@@ -265,16 +260,8 @@ function drawGame(game) {
     ctx.restore();
   }
 
-  // Surface line
-  if (y0 < 30 && !game.cosmic) {
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2 * px; ctx.beginPath();
-    const sx0 = Math.floor(x0 / 20) * 20;
-    for (let x = sx0; x <= x1 + 20; x += 20) {
-      const y = Math.sin(x * 0.015 + t * 1.8) * 3;
-      x === sx0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
+  // The sea surface: the wave line, its bright underside and foam on the crests
+  if (y0 < CONFIG.surface.sheen + waveMax() && !game.cosmic) drawSeaSurface(ctx, game, x0, x1, px, t);
 
   // Spout / particles
   for (const p of game.particles) {
@@ -487,24 +474,102 @@ function drawWaterShading(ctx, game, x0, x1, y0, y1, px, t) {
       ctx.fillStyle = g; ctx.fillRect(bx - r, Math.max(0, by - r), 2 * r, 2 * r);
     }
   }
-  // caustics: dappled patches of light that drift and shimmer, strongest right under the surface
-  const CD = 300; // how deep they reach (world units)
-  if (y0 < CD) {
+  // caustics: a moving net of light just under the surface (two layers of a tileable caustic texture sliding
+  // across each other, so the bright lines shimmer and re-form like real ones), fading with depth
+  const C = CONFIG.surface.caustics, top = waveMax() * (1 - CONFIG.surface.steep) * 0.5;
+  if (y0 < C.depth && DAYLIGHT.k > 0.05) {
+    const pat = causticPattern(ctx);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const cs = 46;
-    for (let gx = Math.floor(x0 / cs) - 1; gx <= Math.ceil(x1 / cs); gx++) {
-      for (let gy = 0; gy * cs < CD; gy++) {
-        const h = hash(gx * 13 + 5, gy * 3 + 1);
-        const cx = gx * cs + h * cs + Math.sin(t * 0.7 + h * 12) * 10;
-        const cy = gy * cs + hash(gx, gy + 31) * cs + Math.cos(t * 0.5 + h * 7) * 6;
-        const fl = 0.5 + 0.5 * Math.sin(t * (1.2 + h) + h * 40);
-        const a = fl * 0.09 * (1 - cy / CD) * DAYLIGHT.k; // no sun, no caustics
-        if (a < 0.01) continue;
-        ctx.fillStyle = `rgba(200,240,255,${a.toFixed(3)})`;
-        ctx.beginPath(); ctx.ellipse(cx, cy, 9 + h * 12, 3 + h * 4, h * 3, 0, TAU); ctx.fill();
-      }
+    const xa = x0 - 10, xb = x1 + 10, bh = (C.depth - top) / C.bands;
+    for (let L = 0; L < 2; L++) {
+      const sc = C.scale * (L ? 1.37 : 1), m = new DOMMatrix();
+      if (L) m.translateSelf(-t * 7, t * 3).rotateSelf(23).scaleSelf(sc, sc); else m.translateSelf(t * 9, t * 2).scaleSelf(sc, sc);
+      pat.setTransform(m); ctx.fillStyle = pat;
+      for (let i = 0; i < C.bands; i++) { const ya = top + i * bh; if (ya + bh < y0 || ya > y1) continue;
+        ctx.globalAlpha = C.alpha * DAYLIGHT.k * Math.pow(1 - (i + 0.5) / C.bands, 1.6) * (0.75 + 0.25 * Math.sin(t * 0.9 + L * 2 + i));
+        ctx.fillRect(xa, ya, xb - xa, bh + 0.5); }
     }
     ctx.restore();
+  }
+}
+
+// A tileable caustic texture (built once): bright thin lines along the edges of wrapped Voronoi cells.
+let CAUSTIC_PAT = null;
+function causticPattern(ctx) {
+  if (CAUSTIC_PAT) return CAUSTIC_PAT;
+  const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const c2 = cv.getContext('2d'), img = c2.createImageData(N, N), pts = [];
+  for (let i = 0; i < 22; i++) pts.push([hash(i, 1.3) * N, hash(i, 7.9) * N]);
+  const P = TAU / N; // the sample point is warped by tileable sines, so the cell edges come out as wavy filaments
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    let d1 = 1e9, d2 = 1e9;
+    const wx = x + 9 * Math.sin(y * P * 2 + 1.3) + 5 * Math.sin((x + y) * P * 3), wy = y + 9 * Math.sin(x * P * 2 + 0.4) + 5 * Math.cos((x - y) * P * 3);
+    for (const [px, py] of pts) { let dx = Math.abs(((wx % N) + N) % N - px), dy = Math.abs(((wy % N) + N) % N - py); dx = Math.min(dx, N - dx); dy = Math.min(dy, N - dy);
+      const d = Math.sqrt(dx * dx + dy * dy); if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; }
+    const e = Math.exp(-(d2 - d1) * 0.32) * (0.55 + 0.45 * Math.sin(d1 * 0.21 + x * P + 2 * y * P) ** 2), v = Math.pow(e, 1.6), i4 = (y * N + x) * 4;
+    img.data[i4] = 210; img.data[i4 + 1] = 245; img.data[i4 + 2] = 255; img.data[i4 + 3] = Math.round(255 * v);
+  }
+  c2.putImageData(img, 0, 0);
+  return (CAUSTIC_PAT = ctx.createPattern(cv, 'repeat'));
+}
+
+// Sun shafts: each hangs from the wave surface and widens and fades with depth, leaning away from the sun. They drift
+// slowly and flicker as the waves passing over them focus the light (a crest bends light together, so a shaft under a
+// sharply curved bit of surface shines brighter). Two layers: a far, wide, faint one (parallax) and a near one.
+function drawLightShafts(ctx, game, x0, x1, y0, y1, px, t) {
+  const L = CONFIG.surface.shafts, k = DAYLIGHT.k;
+  if (k < 0.05) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const ly of L.layers) {
+    if (y0 > ly.depth) continue;
+    const g = ctx.createLinearGradient(0, 0, 0, ly.depth);
+    g.addColorStop(0, 'rgba(235,250,255,1)'); g.addColorStop(0.12, 'rgba(215,245,255,0.6)'); g.addColorStop(0.45, 'rgba(180,230,255,0.2)'); g.addColorStop(1, 'rgba(160,220,255,0)');
+    ctx.fillStyle = g;
+    const ox = game.cam.x * ly.parallax, lean = L.lean * ly.depth, sp = ly.spacing;
+    const i0 = Math.floor((Math.min(x0, x0 - lean) - ox) / sp) - 2, i1 = Math.ceil((Math.max(x1, x1 - lean) - ox) / sp) + 2;
+    for (let i = i0; i <= i1; i++) {
+      const h = hash(i, ly.seed); if (h < ly.skip) continue;
+      const bx = i * sp + ox + hash(i, ly.seed + 1) * sp * 0.8 + Math.sin(t * 0.11 + h * 20) * sp * 0.35;
+      const wd = lerp(ly.width[0], ly.width[1], hash(i, ly.seed + 2)) * (0.85 + 0.15 * Math.sin(t * 0.5 + h * 9));
+      const curv = (waveY(bx - 25, t) + waveY(bx + 25, t) - 2 * waveY(bx, t)) / 625; // > 0 under a crest (y is down), < 0 under a trough
+      const foc = clamp(1 + curv * L.focus * 100, 0.35, 2), fl = 0.55 + 0.45 * Math.sin(t * (0.5 + h * 0.8) + h * 31);
+      const a = ly.alpha * k * foc * fl; if (a < 0.004) continue;
+      const top = waveY(bx, t), bw = wd * ly.spread;
+      const quad = (w0, w1) => { ctx.beginPath(); ctx.moveTo(bx - w0 / 2, top); ctx.lineTo(bx + w0 / 2, top);
+        ctx.lineTo(bx + lean + w1 / 2, ly.depth); ctx.lineTo(bx + lean - w1 / 2, ly.depth); ctx.closePath(); ctx.fill(); };
+      ctx.globalAlpha = a * 0.55; quad(wd * 1.8, bw * 1.6); // soft edge
+      ctx.globalAlpha = a; quad(wd * 0.6, bw * 0.7);         // bright core
+    }
+  }
+  ctx.restore();
+}
+
+// The sea surface over the water (drawn after the darkness, like the old surface line): the bright silvery underside
+// of the waves seen from below, a crisp wave line, and white foam where the crests are high and sharp.
+function drawSeaSurface(ctx, game, x0, x1, px, t) {
+  const S = CONFIG.surface, st = Math.max(4, 4 * px), M = waveMax(), pts = [];
+  for (let x = Math.floor(x0 / st) * st - st; x <= x1 + st; x += st) pts.push([x, waveY(x, t)]);
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  // underside sheen: total internal reflection makes the surface glow silvery from below, brightest under the crests
+  const g = ctx.createLinearGradient(0, -M, 0, S.sheen + M);
+  g.addColorStop(0, 'rgba(210,240,255,0.3)'); g.addColorStop(0.3, 'rgba(180,230,252,0.1)'); g.addColorStop(0.65, 'rgba(160,220,248,0.03)'); g.addColorStop(1, 'rgba(150,215,245,0)');
+  ctx.fillStyle = g; ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0], pts[i][1] + S.sheen); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  // the wave line
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.6 * px; ctx.beginPath();
+  pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+  // foam: white streaks along the highest crests, with a few flecks trailing down the wave face
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x, y] = pts[i], c = -y / M; if (c < S.foam) continue;
+    const k = (c - S.foam) / (1 - S.foam);
+    ctx.lineWidth = (1.5 + 2.5 * k) * px; ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1] - 0.6 * px); ctx.lineTo(x, y - 0.6 * px); ctx.stroke();
+    const fx = Math.floor(x / 9);
+    for (let j = 0; j < 3; j++) { const hh = hash(fx, j + 3); if (hh > k) continue;
+      const fy = y + 1.5 + hash(fx, j + 11) * 6 * k, fxx = x + (hash(fx, j + 17) - 0.5) * st;
+      ctx.fillStyle = `rgba(255,255,255,${(0.35 + 0.4 * k).toFixed(3)})`; ctx.beginPath(); ctx.arc(fxx, waveY(fxx, t) + (fy - y), (0.6 + hash(fx, j + 23)) * Math.max(px, 0.4), 0, TAU); ctx.fill(); }
   }
 }
 
@@ -659,9 +724,9 @@ function updateCursor(game) {
 }
 
 function drawShip(ctx, s) {
-  ctx.fillStyle = '#3b2f2f'; tracePoly(ctx, s.poly); ctx.fill();
   const d = s.dir;
-  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt || 0); ctx.translate(-s.x, -s.y); // a sinking ship lists over
+  ctx.save(); ctx.translate(s.x, s.y); ctx.rotate((s.tilt || 0) + (s.roll || 0)); ctx.translate(-s.x, -s.y); // it rides the waves; a sinking ship lists over
+  ctx.fillStyle = '#3b2f2f'; tracePoly(ctx, s.poly); ctx.fill();
   ctx.fillStyle = '#d8d4c8'; ctx.fillRect(s.x - 50 * d - (d < 0 ? 70 : 0), s.y - 48, 70, 34);
   ctx.fillStyle = '#9b2b1f'; ctx.fillRect(s.x - 30 * d - 6, s.y - 70, 12, 22);
   ctx.strokeStyle = '#2a2222'; ctx.lineWidth = 4;

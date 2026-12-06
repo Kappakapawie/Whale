@@ -716,8 +716,16 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - **Stat bars**: 8 px rounded bars with a soft glow, bold labels and a dark backing panel (no numbers), in classic
   readable colours (`BARS` in render.js): red health (yellow-green VENOM while poisoned), blue air, amber food,
   violet size, green zone (gold when ruled).
-- **Water shading** (`drawWaterShading`): dappled caustics under the surface, slow parallax haze, marine snow and a
-  screen vignette - all drawn before the darkness, so the deep stays black.
+- **Water shading** (`drawWaterShading`): a moving caustic net under the surface (two layers of a tileable wavy-Voronoi
+  texture, `causticPattern`, sliding across each other and fading with depth - `surface.caustics`), slow parallax
+  haze, marine snow and a screen vignette - all drawn before the darkness, so the deep stays black.
+- **The sea surface has waves** (`CONFIG.surface`, `waveY`/`waveSlope`/`waveMax` in util.js): a few travelling swells
+  summed with sharp crests and flat troughs (`steep`). The water body's top follows them (the sky shows in the troughs),
+  `drawSeaSurface` draws the wave line, a silvery underside sheen and white foam on the highest crests (`foam`), and
+  whaling ships and warships ride and roll with them. It is only the picture: physics still treats y = 0 as the
+  surface. **Sun shafts** (`drawLightShafts`, `surface.shafts`): light hangs from the wave surface in two layers (a far
+  parallax one and a near one), widening and fading with depth, leaning away from the sun, drifting slowly and
+  flickering as passing crests focus the light.
   P / Esc: pause, which also shows the sound menu (sliders for master, sonar, eating/breathing and damage/harpoons;
   saved in `localStorage`, defaults in `CONFIG.audio`). M: mute.
 - Sounds route through channel gains in `Sfx` (`sonar`, `effects`, `danger`) into a master gain. Damage and harpoon

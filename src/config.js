@@ -71,6 +71,18 @@ const CONFIG = {
   dayNight: { fixed: true, length: 480, start: 0.4, nightLight: 0.35 },
   // The sky above the water: a magical day - pastel gradient, a soft glowing sun, layered real-looking cumulus clouds,
   // a little mist over the horizon and seagulls (render.js drawSky)
+  // The sea surface and the sunlight coming through it (render.js drawSeaSurface/drawLightShafts/caustics, util.js
+  // waveY). waves: [amplitude, wavelength, speed, phase] in world units (0.4 m) - swells summed; steep sharpens crests.
+  // shafts: layers of sun shafts hanging from the wave surface, leaning away from the sun (lean = dx per unit of depth),
+  // swaying and flickering as the waves focus the light (focus). caustics: a moving net of light just under the surface.
+  surface: {
+    waves: [[7.5, 1150, 18, 0], [3.6, 470, -12, 1.7], [1.8, 190, 14, 4.1], [0.7, 70, 9, 2.3]], steep: 0.3,
+    foam: 0.72, sheen: 26,
+    shafts: { lean: -0.22, focus: 2.5, layers: [
+      { spacing: 150, width: [10, 46], spread: 2.4, depth: 1100, alpha: 0.05, parallax: 0.35, skip: 0.25, seed: 3 },
+      { spacing: 95, width: [5, 26], spread: 1.9, depth: 800, alpha: 0.1, parallax: 0, skip: 0.3, seed: 9 }] },
+    caustics: { depth: 340, scale: 0.5, alpha: 0.2, bands: 9 },
+  },
   sky: { top: [150, 175, 225], mid: [214, 200, 236], horizon: [255, 226, 214], sunX: 0.68, sunY: 0.55, sunGlow: 260,
          cloudLayers: 3, mistBands: 2, gulls: 9 },
 

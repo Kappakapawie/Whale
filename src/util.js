@@ -18,6 +18,16 @@ function mulberry32(a) {
 }
 function hash(a, b) { const h = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return h - Math.floor(h); }
 
+// The sea surface (CONFIG.surface): a few travelling swells summed, with sharp crests and flat troughs (a Gerstner-
+// like second harmonic, `steep`). Only the picture and the ships ride it; the physics still treats y = 0 as the surface.
+function waveY(x, t) {
+  const S = CONFIG.surface; let y = 0;
+  for (const [A, L, c, ph] of S.waves) { const th = TAU / L * (x - c * t) + ph; y -= A * (Math.cos(th) + S.steep * Math.cos(2 * th)); }
+  return y;
+}
+function waveSlope(x, t) { return (waveY(x + 2, t) - waveY(x - 2, t)) / 4; }
+function waveMax() { const S = CONFIG.surface; return S.waves.reduce((m, w) => m + w[0], 0) * (1 + S.steep); }
+
 // 1 at the surface, falling off exponentially with depth.
 // Time of day: DAYLIGHT.k = 1 at midday, 0 at night (set every frame by Game.updateDay). Night lets less light into
 // the water, so everything in lightAt (darkness, sight, stealth, glows) gets darker at night.

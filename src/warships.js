@@ -16,7 +16,7 @@ class Warship {
   }
   update(dt, game) {
     const C = CONFIG.warship;
-    this.bob += dt; this.y = 6 + Math.sin(this.bob * 1.1) * 3;
+    this.bob += dt; this.y = 6 + waveY(this.x, game ? game.time : this.bob) * 0.9 + Math.sin(this.bob * 1.1) * 0.8; // rides the waves
     if (game) {
       const w = game.whale;
       this.rethinkT -= dt;
