@@ -1423,3 +1423,11 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// Test launchers: start straight in a test scene. Set window.DEEP_ECHO_TEST before this script (the talk-test page
+// does), or open the game with ?test=talk (or #talk).
+(() => {
+  let q = window.DEEP_ECHO_TEST;
+  try { q = q || new URLSearchParams(location.search).get('test') || location.hash.slice(1); } catch (e) {}
+  if (q === 'talk') talkTest(game);
+})();

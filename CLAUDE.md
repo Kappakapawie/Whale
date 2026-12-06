@@ -730,7 +730,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   trailing light sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
   whistle, WebAudio). Average closeness >= `pass` and the whale says the word and the dolphin answers; otherwise it
   asks you to try again. Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
-  stops orcas and subs).
+  stops orcas and subs). Direct launchers: `?test=talk` (or `#talk`) on the game URL, and the separate
+  "Deep Echo – Talk test" artifact (`artifact/talk-test.html`, sets `window.DEEP_ECHO_TEST = 'talk'`; same files as the game).
 - **Beach ball** (`CONFIG.beachBall`, fauna.js `spawnBeachBall`/`updateBeachBall`/`drawBeachBall`/`beachPeople`): now and
   then a ball floats off a beach. Touching it bumps it into the air in the direction the whale is looking. People stand
   on the sand (drawn in `drawCoastLand`, gone while you are wanted); one catches it if it comes down near them after a
