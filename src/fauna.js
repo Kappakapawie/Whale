@@ -45,6 +45,7 @@ class Fauna extends Creature {
 
   update(dt, game) {
     const d = this.def, w = game.whale, t = game.time;
+    if (this.talker) { talkerUpdate(this, dt, game); return; } // the friendly dolphin in the talk test (talk.js)
     if (d.reef) { reefFishUpdate(this, dt, game); return; } // coral reef fish (life.js)
     if (d.radioactive && this.site) { radFishUpdate(this, dt, game); return; } // radioactive fish around a dump site
     if (d.lure && anglerUpdate(this, dt, game)) return;     // anglerfish: luring / striking (life.js)

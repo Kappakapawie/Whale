@@ -655,6 +655,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 | `src/quests.js` | Quest generation, tracking, rewards, quest panel |
 | `src/life.js` | Grabbing/fighting prey, movement styles + ink, glowing algae, drifting seagrass, coral reefs + reef fish, seagrass meadows, detailed plant sonar outlines, anglerfish lure light |
 | `src/models3d.js` | 3D creature models (`MODELS3D`), per-creature 3D orientation/animation, mesh renderer, LOD |
+| `src/talk.js` | Talking: the pitch-following "say it back" game, the talker dolphin, the whistle voice, the talk test |
 | `src/subs.js` | Submarines (patrol, hunt while wanted or called by balloon divers) and their homing torpedoes |
 | `src/outpost.js` | Balloon outposts: anchored hot-air balloons with cosmic energy, harpoon-shooting divers, the energy harvest |
 | `src/kraken.js` | The Kraken: behaviour, scan cells, partial-reveal hologram |
@@ -723,6 +724,13 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.
+- **Talking** (`src/talk.js`, `CONFIG.talk`, `game.talk`): a pitch-following "say it back" game. A talker (so far only
+  the test dolphin, `f.talker`) says hello when you come close; then the word ("hallo") is spelled out above your head
+  with its sound drawn over it as a wave (pitch contour, wiggling faster where the pitch is higher). A pulse with a
+  trailing light sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
+  whistle, WebAudio). Average closeness >= `pass` and the whale says the word and the dolphin answers; otherwise it
+  asks you to try again. Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
+  stops orcas and subs).
 - **Beach ball** (`CONFIG.beachBall`, fauna.js `spawnBeachBall`/`updateBeachBall`/`drawBeachBall`/`beachPeople`): now and
   then a ball floats off a beach. Touching it bumps it into the air in the direction the whale is looking. People stand
   on the sand (drawn in `drawCoastLand`, gone while you are wanted); one catches it if it comes down near them after a

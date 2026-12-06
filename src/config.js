@@ -781,6 +781,22 @@ const CONFIG = {
   // bubbles under the water. Droplets fall at `gravity` and vanish into the sea with a little foam.
   splash: { minSpeed: 40, refSpeed: 220, maxK: 2.2, drops: 70, spray: 40, foam: 14, foamLife: [2, 3.5], bubbles: 40,
             crownSpeed: [60, 300], crownUp: [180, 560], gravity: 900 },
+  // Talking (talk.js, test: pause menu "Talk to a dolphin"): come within `range` x size of a talker and it says hello;
+  // then you say the word back. It is spelled out above your head (spellTime s, then readyTime s), a pulse sweeps it in
+  // sweepTime s and the MOUSE HEIGHT is your pitch (pitchBand = the screen-height share that spans low..high). Each
+  // moment scores 1 within `tolerance` of the word's pitch contour, falling to 0 over `falloff` more; the average
+  // must reach `pass`. Your whistle plays from freq[0] to freq[1] Hz. Words: contour = [u, pitch] control points,
+  // cycles = how many wave wiggles across the word at low..high pitch (just the look of the sound). Swim more than
+  // leaveMult x range away and the talk breaks off. box: the drawing above your head (screen px).
+  talk: { range: 300, leaveMult: 2.2, helloDelay: 1.4, spellTime: 0.9, readyTime: 1.0, sweepTime: 3.2, resultTime: 2.8,
+          pitchBand: [0.15, 0.85], tolerance: 0.08, falloff: 0.2, pass: 0.7, freq: [420, 2200], voiceGain: 0.06,
+          box: { w: 320, h: 110, above: 80, font: 52, amp: 6, dot: 9, trail: 90 },
+          words: { hallo: { say: 'Hallo!', contour: [[0, 0.35], [0.14, 0.62], [0.28, 0.55], [0.44, 0.8], [0.6, 0.5], [0.76, 0.28], [0.9, 0.42], [1, 0.36]], cycles: [8, 26] } },
+          hello: ['Hello!', 'Hello there!', 'Hi! Hello!'],
+          success: ['You speak dolphin! Hi hi hi!', 'Yes! Hallo, friend!', 'Eee! You said it!'],
+          close: ['Almost! Try again!', 'So close! Again!'],
+          fail: ['Huh? Try again!', '...what? Say it again!'],
+          proud: ['I said hallo!', 'I talked to a dolphin.'] },
   // Beach ball (fauna.js updateBeachBall/drawBeachBall/beachPeople): sometimes (spawnChance per population check) a ball
   // floats in the water off a beach. Touching it bumps it into the air in the direction the whale is LOOKING, at
   // bumpSpeed x size^bumpSizeExp (+ bumpPerSpeed x your speed), always at least minUp of that upward. The people on

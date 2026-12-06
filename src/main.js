@@ -30,6 +30,7 @@ class Game {
     this.prey = []; this.groups = []; this.pods = []; this.orcas = [];
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
     this.beachBall = null; // CONFIG.beachBall
+    this.talk = null; this.calm = false; // talk.js (calm: the talk test, no orcas/subs)
     this.speech = []; this.speechQueue = []; this.greetT = 0; this.thoughtT = 10; // speech system
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
@@ -403,6 +404,7 @@ class Game {
 
   spawnPod(minD) {
     const c = CONFIG.orca;
+    if (this.calm) return;
     const p = this.randomWaterPoint(100, CONFIG.orca.depthMax - 200, null, null, this.whale, Math.max(2500, minD)); // anywhere orcas dive
     if (!p) return;
     const pod = new Pod(p.x, p.y); pod.pick(this);
@@ -827,6 +829,7 @@ class Game {
       else if (r.action === 'continue') this.state = 'playing';
       else if (r.action === 'unstuck') this.unstuck();
       else if (r.action === 'veil') veilTest(this);
+      else if (r.action === 'talk') talkTest(this);
       else if (r.stage) this.loadStage(r.stage);
       return;
     }
@@ -1032,6 +1035,7 @@ class Game {
     const C = CONFIG.subs, w = this.whale, D = this.despawnRadius();
     this.subs = this.subs.filter(s => dist(s.x, s.y, w.x, w.y) < D * 1.2);
     if (this.cosmic) { this.subs = []; return; }
+    if (this.calm) return;
     const own = () => this.subs.filter(s => !(s.helper > 0)); // (subs called by balloon divers don't count)
     const want = this.wanted > 0 ? Math.min(C.maxSubs, Math.ceil(this.wanted * C.perStar)) : (own().length || Math.random() < C.spawnChance ? 1 : 0);
     if (own().length > want) { // calm again: the extra ones leave once out of sight
@@ -1238,6 +1242,7 @@ class Game {
     updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt); updateDeepSun(this, dt); updateGobble(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
     updateBeachBall(this, dt);
+    updateTalk(this, dt);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);
     this.updateWanted(dt);

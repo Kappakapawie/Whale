@@ -335,6 +335,7 @@ function drawGame(game) {
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
   drawSpeech(ctx, game, W, H);
+  drawTalk(ctx, game, W, H); // saying a word back: the wave, the pulse and your pitch dot (talk.js)
   if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
     const pa = 0.12 + 0.08 * Math.sin(game.time * 4), pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
     pg.addColorStop(0, 'rgba(120,200,40,0)'); pg.addColorStop(1, `rgba(120,200,40,${pa.toFixed(3)})`);
@@ -1743,9 +1744,10 @@ function drawSoundMenu(ctx, game) {
   if (tools) {
     const ty = py + 116 + rows.length * rowH;
     ctx.font = 'bold 13px system-ui'; ctx.fillStyle = '#c9b37a'; ctx.fillText('TESTING', px + 20, ty + 4);
-    const hw = (pw - 48) / 2;
+    const hw = (pw - 56) / 3;
     button(px + 20, ty + 16, hw, 30, 'Unstuck', { action: 'unstuck' });
-    button(px + 28 + hw, ty + 16, hw, 30, 'Go to the Veil (open)', { action: 'veil' });
+    button(px + 28 + hw, ty + 16, hw, 30, 'Go to the Veil', { action: 'veil' });
+    button(px + 36 + hw * 2, ty + 16, hw, 30, 'Talk to a dolphin', { action: 'talk' });
     ctx.font = '12px system-ui'; ctx.fillStyle = '#8fa6b8'; ctx.fillText('Start from save:', px + 20, ty + 60);
     const n = CONFIG.debug.stages.length, gap = 8, sw = (pw - 40 - gap * (n - 1)) / n;
     CONFIG.debug.stages.forEach((f, i) => button(px + 20 + i * (sw + gap), ty + 70, sw, 36, `${i + 1}`,
