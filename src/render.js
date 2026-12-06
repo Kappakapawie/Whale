@@ -565,7 +565,8 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
     const ridge = x => { const u = (x - ox) / L.scale; // the layer's own coordinate
       // a seabed, not mountains: broad hills flattened into plateaus (terrace), and now and then a rock outcrop
       let h = 0.5 + hill(u, L.seed); { const f = h * B.terraces, i = Math.floor(f), r = f - i, e = r * r * (3 - 2 * r); h = lerp(h, (i + e * e * (3 - 2 * e)) / B.terraces, B.terrace); } // soft ledges
-      return L.depth + oy - L.height * h - Math.max(0, hill(u * 0.37, L.seed + 9) - B.outcropFrom) * L.peaks; };
+      const y = L.depth + oy - L.height * h - Math.max(0, hill(u * 0.37, L.seed + 9) - B.outcropFrom) * L.peaks;
+      return y > B.minDepth + 120 ? y : B.minDepth + 120 * Math.exp((y - B.minDepth - 120) / 120); }; // eases in above minDepth
     const pts = []; let top = Infinity;
     for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; }
     if (top > y1) continue;

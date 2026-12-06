@@ -104,14 +104,14 @@ const CONFIG = {
   // par: how fast a layer follows the camera (lower = further away); vertical: share of that in y; depth/height: base
   // depth and hill height (world units); peaks: extra tall summits; scale: stretches the hills; color/alpha: faded into
   // the water (the darkness covers them in the deep).
-  backdrop: { on: true, step: 20, vertical: 0.55, crag: 0.07,
+  backdrop: { on: true, step: 20, vertical: 0.12, minDepth: 430, crag: 0.07, // vertical: little - distant seabed stays deep, never rides up to the surface; minDepth: no ridge shallower
     // seabed, not mountains: hills flattened toward `terraces` levels by `terrace`, rock outcrops only above outcropFrom;
     // life: silhouettes of kelp / fans / sponges / boulders on the ridges every ~gap (x layer scale), size x layer scale
     terraces: 5, terrace: 0.55, outcropFrom: 0.42, life: { gap: 120, density: 0.55, size: 14 }, color: '2,12,22', deepen: 1.12, rimColor: '190,235,255', layers: [
-    { par: 0.12, depth: 560, height: 520, peaks: 900, scale: 2.4, seed: 1.3, alpha: 0.32, fade: 900, rim: 0.05 },
-    { par: 0.26, depth: 700, height: 440, peaks: 760, scale: 1.8, seed: 4.1, alpha: 0.52, fade: 850, rim: 0.06 },
-    { par: 0.42, depth: 840, height: 380, peaks: 620, scale: 1.35, seed: 7.9, alpha: 0.68, fade: 800, rim: 0.07 },
-    { par: 0.6, depth: 980, height: 320, peaks: 480, scale: 1, seed: 11.2, alpha: 0.82, fade: 700, rim: 0.08 }] },
+    { par: 0.12, depth: 800, height: 420, peaks: 900, scale: 2.4, seed: 1.3, alpha: 0.32, fade: 900, rim: 0.05 },
+    { par: 0.26, depth: 930, height: 380, peaks: 760, scale: 1.8, seed: 4.1, alpha: 0.52, fade: 850, rim: 0.06 },
+    { par: 0.42, depth: 1060, height: 340, peaks: 620, scale: 1.35, seed: 7.9, alpha: 0.68, fade: 800, rim: 0.07 },
+    { par: 0.6, depth: 1190, height: 300, peaks: 480, scale: 1, seed: 11.2, alpha: 0.82, fade: 700, rim: 0.08 }] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,
