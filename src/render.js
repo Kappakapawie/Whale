@@ -329,6 +329,7 @@ function drawGame(game) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  drawSpeech(ctx, game, W, H);
   if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
     const pa = 0.12 + 0.08 * Math.sin(game.time * 4), pg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.72);
     pg.addColorStop(0, 'rgba(120,200,40,0)'); pg.addColorStop(1, `rgba(120,200,40,${pa.toFixed(3)})`);
@@ -1782,6 +1783,57 @@ function drawLobs(ctx, game, px) {
     const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26 * px);
     g.addColorStop(0, 'rgba(255,240,200,0.9)'); g.addColorStop(1, 'rgba(255,160,80,0)');
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, 26 * px, 0, TAU); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------- speech (Game.speak / Game.think)
+// Comic-style lines next to whoever spoke, floating slowly up. Drawn in screen space (after the darkness, it's
+// something you hear) at a fixed pixel size so it reads at every zoom. Pops in, types out, then fades.
+function wrapSpeech(ctx, text, maxW) {
+  const words = text.split(' '), lines = []; let cur = '';
+  for (const wd of words) {
+    const tryL = cur ? cur + ' ' + wd : wd;
+    if (cur && ctx.measureText(tryL).width > maxW) { lines.push(cur); cur = wd; } else cur = tryL;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function drawSpeech(ctx, game, W, H) {
+  if (!game.speech || !game.speech.length) return;
+  const S = CONFIG.speech, z = game.cam.z, cx = game.cam.x, cy = game.cam.y;
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round';
+  ctx.font = `bold ${S.size}px ${S.font}`;
+  for (const e of game.speech) {
+    const sx = (e.x - cx) * z, sy = (e.y - e.r - cy) * z - 14 - e.t * S.rise - e.stack;
+    if (sx < -S.maxWidth || sx > W + S.maxWidth || sy < -80 || sy > H + 80) continue;
+    const a = Math.min(1, e.t / S.fadeIn, (e.life - e.t) / S.fadeOut);
+    if (a <= 0) continue;
+    // typewriter reveal, wrapped on the full text so lines don't jump while typing
+    const lines = wrapSpeech(ctx, e.text, S.maxWidth);
+    let left = Math.floor(e.t * S.typeSpeed);
+    // pop-in: a quick overshoot, like a comic panel lettering stamp
+    const k = Math.min(1, e.t / 0.22), pop = 1 + Math.sin(k * Math.PI) * 0.18 - (1 - k) * 0.4;
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.setTransform(pop, 0, 0, pop, sx, sy); ctx.rotate(e.tilt);
+    const y0 = -(lines.length - 1) * S.lineHeight;
+    lines.forEach((ln, i) => {
+      if (left <= 0) return;
+      const shown = ln.slice(0, left); left -= ln.length + 1;
+      // measure the full line so typed text grows from a stable left edge
+      const fullW = ctx.measureText(ln).width, x = -fullW / 2 + ctx.measureText(shown).width / 2, y = y0 + i * S.lineHeight;
+      ctx.lineWidth = 5; ctx.strokeStyle = e.outline; ctx.strokeText(shown, x, y);
+      ctx.fillStyle = e.color; ctx.fillText(shown, x, y);
+    });
+    // inner voice gets small "thought" bubbles trailing down toward the whale; creatures get a speech tick
+    const by = 10;
+    ctx.fillStyle = e.color; ctx.strokeStyle = e.outline; ctx.lineWidth = 2;
+    if (e.inner) {
+      for (const [ox, oy, r] of [[-4, by, 3.2], [-9, by + 8, 2]]) { ctx.beginPath(); ctx.arc(ox, oy, r, 0, TAU); ctx.stroke(); ctx.fill(); }
+    } else {
+      ctx.beginPath(); ctx.moveTo(-5, by - 2); ctx.lineTo(5, by - 2); ctx.lineTo(-3, by + 8); ctx.closePath(); ctx.stroke(); ctx.fill();
+    }
   }
   ctx.restore();
 }

@@ -40,6 +40,7 @@ function echoBlend(game) { return game.neon ? 'multiply' : 'lighter'; }
 function veilOpen(game) { return game.veilForced || game.finalsBeaten.has(CONFIG.neon.unlockBy); }
 
 function veilUnlocked(game) {
+  game.think('It is over... but something flickers far below me.');
   game.say('The Star Serpent is gone. Far below, at the bottom of the abyss, the Veil flickers open...', 8, '#ff7ad9');
   game.popup(game.whale.x, game.whale.y - 140 * game.whale.bodyScale(), 'THE VEIL IS OPEN', '#ff7ad9');
 }
