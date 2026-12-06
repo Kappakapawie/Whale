@@ -756,8 +756,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   where the creature was when it spoke and stays there (a sound, not a live marker). Blue whales, humpbacks and
   dolphin pods say hello once when you come within `greet.range` x size (pod mates chime in, the whale may reply).
   The top-centre box (`Game.say`) is kept for game info: points, WANTED, warnings, test tools.
-- **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` right after the vignette; V
-  toggles it): the finished world picture (darkness, echoes and glows included) goes through a WebGL shader built from
+- **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` just before `drawModels`; V
+  toggles it): the world picture (darkness and glows included; the LINE renders - self-outline, holograms, sonar echo
+  lines - are drawn after it at full resolution so they stay sharp) goes through a WebGL shader built from
   the usual pixel-art tricks (the steps are listed at the top of pixel.js): blocks of `size` (2) screen px (block average;
   flat areas take a wider average - `smooth` - so no speckle; a much brighter sample wins - `keepBright`); a GLOW that
   only spills from something brighter onto darker neighbours (`glow`/`glowFrom`/`glowRadius`, never washes out the sky);

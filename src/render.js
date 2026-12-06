@@ -248,20 +248,6 @@ function drawGame(game) {
   }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); drawDeepLightning(ctx, game, W, H); ctx.restore(); // ominous, dim, far away
 
-  // Faint self-outline so the player can find themself in the dark
-  const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
-  if (selfA > 0.02 && !blink) {
-    ctx.strokeStyle = `rgba(150,180,210,${selfA})`;
-    drawWhaleModel(ctx, w, 'outline', px);
-  }
-  if (w.pingLitT > 0 && !blink) { // the Goblin Shark's ping just found you: you light up in its colour
-    const c = CONFIG.tracker.pingColor, k = Math.min(1, w.pingLitT / CONFIG.tracker.litTime);
-    ctx.save(); ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; ctx.shadowBlur = 14;
-    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
-    drawWhaleModel(ctx, w, 'outline', px); drawWhaleModel(ctx, w, 'outline', px * 0.6);
-    ctx.restore();
-  }
-
   // The sea surface: the wave line, its bright underside and foam on the crests
   if (y0 < CONFIG.surface.sheen + waveMax() && !game.cosmic) drawSeaSurface(ctx, game, x0, x1, px, t);
 
@@ -317,6 +303,23 @@ function drawGame(game) {
   drawEnemyPings(ctx, game, px); // the Goblin Shark pinging you back
   drawAlgae(ctx, game, px); // glowing plankton in the deep, flashing where you push through it
   drawGlows(ctx, game, x0, x1, y0, y1, px);
+  // Pixel-art look (pixel.js) over everything drawn so far. The LINE renders below - the self-outline, holograms and
+  // sonar echo lines - are drawn after it at full resolution, so thin lines stay sharp and easy to see.
+  ctx.save(); pixelPass(ctx, game, W, H); ctx.restore();
+  // Faint self-outline so the player can find themself in the dark
+  const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
+  if (selfA > 0.02 && !blink) {
+    ctx.strokeStyle = `rgba(150,180,210,${selfA})`;
+    drawWhaleModel(ctx, w, 'outline', px);
+  }
+  if (w.pingLitT > 0 && !blink) { // the Goblin Shark's ping just found you: you light up in its colour
+    const c = CONFIG.tracker.pingColor, k = Math.min(1, w.pingLitT / CONFIG.tracker.litTime);
+    ctx.save(); ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; ctx.shadowBlur = 14;
+    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
+    drawWhaleModel(ctx, w, 'outline', px); drawWhaleModel(ctx, w, 'outline', px * 0.6);
+    ctx.restore();
+  }
+
   drawModels(ctx, game, px);
   drawSonar(ctx, game, px);
 
@@ -334,7 +337,6 @@ function drawGame(game) {
   const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
   vg.addColorStop(0, 'rgba(0,4,10,0)'); vg.addColorStop(1, 'rgba(0,4,10,0.45)');
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
-  pixelPass(ctx, game, W, H); // the pixel-art look (pixel.js); speech, talk lane and HUD stay crisp on top
   drawSpeech(ctx, game, W, H);
   drawTalk(ctx, game, W, H); // saying a word back: the wave, the pulse and your pitch dot (talk.js)
   if (game.whale.poisonT > 0) { // poisoned: a sickly green pulse at the edges
