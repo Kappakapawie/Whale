@@ -108,7 +108,8 @@ const CONFIG = {
     // seabed, not mountains: hills flattened toward `terraces` levels by `terrace`, rock outcrops only above outcropFrom;
     // life: silhouettes of kelp / fans / sponges / boulders on the ridges every ~gap (x layer scale), size x layer scale
     terraces: 5, terrace: 0.55, outcropFrom: 0.42, life: { gap: 120, density: 0.55, size: 14 },
-    color: '2,12,22', deepen: 1.12, rimColor: '190,235,255',
+    color: '2,12,22', deepen: 1.12, glow: { color: '150,210,240', alpha: 0.09, width: 14, passes: 4 }, // glow: a faint halo above each ridge (width in screen px) that lifts it off the layer behind
+     rimColor: '190,235,255',
     // you can't see far under water: SIX layers close behind the terrain (par 0.45-0.9 of your speed - slower ones look
     // glued to the screen), stacked a little lower each, the farthest palest
     layers: [

@@ -801,8 +801,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   at 0.55 the ranges rode up to the surface with you, which looked wrong), never shallower than `minDepth` (~170 m) - OPAQUE silhouettes
   (no see-through overlaps - the user disliked them): each layer is the water's own colour at its depth (`waterRGB`)
   darkened toward `color` by `alpha` (rising with nearness), and farther layers sit higher (`depth`) so each peeks over
-  the next, craggy tops (`crag`) and a faint lit
-  ridge line (`rim`). Works with or without the pixel look. It reads as SEABED, not mountains: hills eased into soft
+  the next, craggy tops (`crag`), a faint lit
+  ridge line (`rim`) and a tiny soft halo above each ridge (`glow`, drawn before the layer's fill so only its upper half shows) that lifts it off the layer behind. Works with or without the pixel look. It reads as SEABED, not mountains: hills eased into soft
   ledges (`terraces`/`terrace`), rare rock outcrops (`outcropFrom`), and silhouettes of kelp, sea fans, sponges and
   SMALL boulders/plants on the ridges (`life`, `drawBackdropLife`; size 14) - all in the layer's ONE colour (the user wants few colours). Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
   drawn before the darkness (gone in the deep) - it leaks nothing.

@@ -570,6 +570,12 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
     const pts = []; let top = Infinity;
     for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; }
     if (top > y1) continue;
+    if (B.glow && B.glow.alpha > 0) { // a faint halo above the ridge (the layer's fill covers its lower half), so each
+      // layer is lifted off the one behind it - drawn as a few soft strokes, widest and faintest first
+      const G = B.glow; ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgb(${G.color})`;
+      ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
+      for (let q = G.passes; q >= 1; q--) { ctx.globalAlpha = G.alpha / G.passes; ctx.lineWidth = G.width * 2 * q / G.passes * px; ctx.stroke(); }
+      ctx.restore(); }
     ctx.beginPath(); ctx.moveTo(x0 - step, y1 + 10);
     for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
     ctx.lineTo(x1 + step, y1 + 10); ctx.closePath();
