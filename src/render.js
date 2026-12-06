@@ -1321,26 +1321,6 @@ function drawUpgradeMenu(ctx, game) {
     }
   }
 
-  { // LUNGS glow inside the chest: brighter per level (gold bought, a blue rim from quest levels), breathing slowly;
-    // while Lungs is a choice or hovered they pulse as a preview of the next level
-    const L = E.lungs, lu = U.find(u => u.id === L.id);
-    if (lu) {
-      const bl = w.levels[lu.id] || 0, ql = w.bonusLevels[lu.id] || 0, n = Math.min(lu.max, bl + ql);
-      const mp = ring(E.angle[lu.id] ?? 0, E.inner), hov = Math.hypot(mx - mp[0], my - mp[1]) < 30 * k, prev = (pick.has(lu.id) || hov) && n < lu.max;
-      const br = 1 + L.breatheAmp * Math.sin(t * L.breathe), cxl = wx + L.at[0] * z, cyl = wy + (L.at[1] + off((94 - L.at[0]) / 174)) * z;
-      const glow = n / lu.max + (prev ? (0.5 + 0.5 * Math.sin(t * 3.9)) / lu.max : 0);
-      ctx.save(); ctx.globalAlpha = choosing && !pick.has(lu.id) ? E.dim + 0.2 : 1;
-      const lobe = (dx, rot) => { ctx.beginPath(); ctx.ellipse(cxl + dx * z, cyl, L.size[0] * z * br, L.size[1] * z * br, rot, 0, TAU); };
-      for (const [dx, rot] of [[0, -0.08]]) { // the lung seen from the side: one long lobe
-        if (glow > 0) { const g = ctx.createRadialGradient(cxl + dx * z, cyl, 0, cxl + dx * z, cyl, L.size[0] * z * br);
-          g.addColorStop(0, `rgba(255,214,120,${(0.8 * glow).toFixed(3)})`); g.addColorStop(0.6, `rgba(255,209,102,${(0.35 * glow).toFixed(3)})`); g.addColorStop(1, 'rgba(255,209,102,0)');
-          lobe(dx, rot); ctx.fillStyle = g; ctx.fill(); }
-        lobe(dx, rot); ctx.lineWidth = 1.2; ctx.setLineDash(n ? [] : [3, 4]);
-        ctx.strokeStyle = n ? (ql ? '#9fe8ff' : HUD.food) : 'rgba(150,180,210,0.35)'; ctx.globalAlpha *= n ? 0.5 + 0.12 * n : 1; ctx.stroke();
-        ctx.globalAlpha = choosing && !pick.has(lu.id) ? E.dim + 0.2 : 1; ctx.setLineDash([]); }
-      ctx.restore();
-    }
-  }
   // skill state + drawing helpers
   const st = u => w.totalLevel(u.id) > 0 ? 'own' : w.canBuy(u) ? 'open' : 'lock';
   const col = (u, s) => u.mystery ? (s === 'lock' ? '#5c4f78' : '#d8b8ff') : s === 'own' ? HUD.food : s === 'open' ? HUD.cyan : '#3d5a70';
