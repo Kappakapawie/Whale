@@ -1361,6 +1361,27 @@ function drawUpgradeMenu(ctx, game) {
     ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; };
   const label = (u, x, y, align, size, bold, color) => { ctx.globalAlpha = alphaOf(u); hudFont(ctx, size, false, bold); ctx.textAlign = align; ctx.fillStyle = color; ctx.fillText(u.name, x, y); };
 
+  // the whale's silhouette in screen space (body + flukes, as drawWhaleModel draws them) for the leader lines
+  const bodyPoly = [], flukePoly = [];
+  for (let i = 0; i <= 26; i++) { const u = i / 26, [tp] = whaleProfile(u); bodyPoly.push([wx + (94 - 174 * u) * z, wy + (off(u) + tp) * z]); }
+  for (let i = 26; i >= 0; i--) { const u = i / 26, [, bt] = whaleProfile(u); bodyPoly.push([wx + (94 - 174 * u) * z, wy + (off(u) + bt) * z]); }
+  { const tailY = off(1), slope = (off(1) - off(0.94)) / (0.06 * 174), fl = Math.atan(slope * 2.2) + 0.25 * Math.sin(ph - 3.6) * amp;
+    const spread = 4 + 5 * Math.abs(Math.cos(ph - 3.6)), c = Math.cos(-fl), sn = Math.sin(-fl);
+    const F = ([x, y]) => [wx + (-78 + x * c - y * sn) * z, wy + (tailY + x * sn + y * c) * z];
+    const q = (p0, cp, p1) => { for (let j = 1; j <= 6; j++) { const tt = j / 6, a1 = (1 - tt) * (1 - tt), b1 = 2 * (1 - tt) * tt, d1 = tt * tt;
+      flukePoly.push(F([a1 * p0[0] + b1 * cp[0] + d1 * p1[0], a1 * p0[1] + b1 * cp[1] + d1 * p1[1]])); } };
+    flukePoly.push(F([4, -4])); q([4, -4], [-12, -6 - spread], [-26, -10 - spread]); q([-26, -10 - spread], [-20, 0], [-26, 10 + spread * 0.6]); q([-26, 10 + spread * 0.6], [-12, 5 + spread * 0.5], [4, 4]); }
+  const skinOut = (() => { const bu = U.find(u => u.id === E.skin.id); return bu ? E.skin.gap * Math.min(bu.max, w.totalLevel(bu.id)) : 0; })();
+  const toSkin = (from, to) => { // first point where the line from -> to meets the outline, pulled back past the skin layers
+    let best = null, bt = 2;
+    for (const poly of [bodyPoly, flukePoly]) for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q2 = poly[(i + 1) % poly.length], rx = to[0] - from[0], ry = to[1] - from[1], sx = q2[0] - p[0], sy = q2[1] - p[1];
+      const den = rx * sy - ry * sx; if (Math.abs(den) < 1e-9) continue;
+      const tt = ((p[0] - from[0]) * sy - (p[1] - from[1]) * sx) / den, uu = ((p[0] - from[0]) * ry - (p[1] - from[1]) * rx) / den;
+      if (tt >= 0 && tt <= 1 && uu >= 0 && uu <= 1 && tt < bt) { bt = tt; best = poly === bodyPoly; } }
+    if (best === null) return to;
+    const L = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1, back = (best ? skinOut : 0) + 2;
+    return [from[0] + (to[0] - from[0]) * Math.max(0, bt - back / L), from[1] + (to[1] - from[1]) * Math.max(0, bt - back / L)]; };
   // main skills on the inner ring, nested skills on the outer ring
   const mains = U.filter(u => u.id !== CONFIG.upgradeRoot && (u.requires === CONFIG.upgradeRoot || u.category || !u.requires));
   const ks = Math.max(10, 10 * k), ms = Math.max(11, 12.5 * k);
@@ -1374,9 +1395,8 @@ function drawUpgradeMenu(ctx, game) {
         label(kd, p[0] + (r2 ? kr + 5 : -kr - 5), p[1] + 4, r2 ? 'left' : 'right', ks, false, c); }
       else label(kd, p[0], p[1] + (Math.sin(d * Math.PI / 180) > 0 ? kr + 13 : -kr - 6), 'center', ks, false, c);
       ctx.globalAlpha = 1; });
-    // leader line from the body part to the skill
-    link(a, mp, m, [2, 3]);
-    ctx.globalAlpha = alphaOf(m); ctx.fillStyle = col(m, s); ctx.beginPath(); ctx.arc(a[0], a[1], s === 'own' ? 3.4 : 2.4, 0, TAU); ctx.fill(); ctx.globalAlpha = 1;
+    // leader line from the skill toward its body part, ending at the whale's skin (outside any Blubber layers)
+    link(toSkin(mp, a), mp, m, [2, 3]);
   }
   for (const m of mains) {
     const deg = E.angle[m.id] ?? 0, mp = ring(deg, E.inner), r = Math.max(11, 15 * k), up = Math.sin(deg * Math.PI / 180) < -0.3, s = st(m), R = outR(m, r);

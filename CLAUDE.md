@@ -420,7 +420,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   **The Evolve screen is "whale at the centre"** (`drawUpgradeMenu`, `CONFIG.evolveUI`): your whale's real faint
   outline (`drawWhaleModel` 'outline', swimming in place) in the middle of sonar rings; BREACH STRIKE sits in the middle
   of the whale and its gold pulse rings stay INSIDE the body (clipped to the outline); the 7 main skills + Sentient sit
-  on an inner ring (`angle`), each joined by a dotted leader line to its body part (`anchor`), nested skills on the
+  on an inner ring (`angle`), each with a dotted leader line aimed at its body part (`anchor`) that ends at the whale's skin (outside any Blubber layers, no dot; `toSkin`), nested skills on the
   outer ring. Levels show as tight RINGS around a skill's circle, one per level (`levelRing`: gold bought, blue from
   quests) - a maxed skill has 4 rings; no level squares. BLUBBER is the skin: each of its levels also adds an outline layer
   around the whale's body (`skin`, an offset of the body outline, gold/blue), and while it is a choice or hovered the next
