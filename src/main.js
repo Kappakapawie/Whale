@@ -29,6 +29,7 @@ class Game {
     if (stage > 1) this.applyStage(stage);
     this.prey = []; this.groups = []; this.pods = []; this.orcas = [];
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
+    this.speech = []; this.speechQueue = []; this.greetT = 0; this.thoughtT = 10; // speech system
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
     this.paint = []; // paint-sense lines (cosmic realm)
@@ -85,8 +86,8 @@ class Game {
     if (z.id !== w.zone) {
       const first = w.adapt[z.id] === undefined;
       if (first) w.adapt[z.id] = 0;
-      if (w.zone && first) this.say(`You enter ${z.name}. Everything here outclasses you - eat to adapt.`, 6, '#ffd166');
-      else if (w.zone && w.apex.has(z.id)) this.say(`You return to ${z.name}, which you rule.`, 3, '#bfe3ff');
+      if (w.zone && first) { this.think(`So this is ${z.name}... everything here outclasses me.`); this.think('I have to eat and survive here to adapt.', 2.5); }
+      else if (w.zone && w.apex.has(z.id)) this.think(`Back in ${z.name}. This is my water now.`);
       w.zone = z.id;
     }
     const pen = w.apex.has(z.id) ? 0 : z.penalty * (1 - (w.adapt[z.id] || 0));
@@ -105,9 +106,10 @@ class Game {
     w.adapt[z.id] = Math.min(1, (w.adapt[z.id] || 0) + k / z.meals);
     if (w.adapt[z.id] >= 1) {
       w.apex.add(z.id); w.points += Z.apexPoints; w.zonePenalty = 0; w.recomputeStats();
-      const prey = { shallows: 'The orcas fear you now - and they are food.', deep: 'The Frilled Hunters are your prey now.',
-                     abyss: 'The Abyssal Sharks are your prey now, and the Kraken lets you be.', cosmos: 'The stars are yours.' }[z.id] || '';
-      this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point. ${prey}`, 7, '#ffd166');
+      const prey = { shallows: 'The orcas fear me now... and they look tasty.', deep: 'The Frilled Hunters will be my prey now.',
+                     abyss: 'The Abyssal Sharks are my prey now. Even the Kraken lets me be.', cosmos: 'The stars are mine.' }[z.id] || '';
+      this.think(`I rule ${z.name} now.`); if (prey) this.think(prey, 2);
+      this.say(`You rule ${z.name}! +${Z.apexPoints} upgrade point`, 4, '#ffd166');
       this.sfx.chomp();
     }
   }
@@ -133,7 +135,7 @@ class Game {
     if (!onTrench || aboveFloor > A.triggerDist * A.leaveMult * w.size) {
       for (const f of this.fauna) if (f.orbit) f.orbit = null;
       this.ascend = null; this.ascendFx = 0;
-      this.say(A.brokenText, 4, '#d8c8ff');
+      this.think(A.brokenText);
       return;
     }
     g.t += dt;
@@ -147,7 +149,7 @@ class Game {
       this.fauna.push(f);
     }
     // messages mark the phases of the ritual
-    while (g.said < A.messages.length && g.t >= A.messages[g.said][0]) this.say(A.messages[g.said++][1], 6, '#d8c8ff');
+    while (g.said < A.messages.length && g.t >= A.messages[g.said][0]) this.think(A.messages[g.said++][1]);
     const half = A.flashTime * 0.5, fT = g.t - (A.gatherTime - half);
     if (fT > 0) this.ascendFx = Math.min(1, fT / half); // the flash builds up at the very end
     if (g.t >= A.gatherTime) this.enterCosmic();
@@ -169,10 +171,71 @@ class Game {
     this.world.ensureAround(w.x, this.despawnRadius());
     this.managePopulation(true);
     this.updateCamera(1, true);
-    this.say('You have ascended. The deep opens into the stars.', 6, '#d8c8ff');
+    this.think('I have ascended. The deep opens into the stars...');
   }
 
   say(text, secs = 4, color = '#e8f4ff') { this.message = { text, t: secs, color }; }
+
+  // ------------------------------------------------------------ speech (CONFIG.speech, drawSpeech in render.js)
+  // The whale's inner voice: a comic-style line that pops up at the whale and floats up with it.
+  think(text, delay = 0) { this.speak(this.whale, text, { inner: true, delay }); }
+  // A line spoken by any creature (or the whale with inner: true). Creature lines stay where the creature
+  // was when it spoke (it's a sound you heard, not a live marker); inner lines follow the whale.
+  speak(who, text, { inner = false, delay = 0 } = {}) {
+    if (delay > 0) { this.speechQueue.push({ who, text, inner, delay }); return; }
+    const S = CONFIG.speech, look = inner ? S.inner : S.creature;
+    const r = inner ? 34 * this.whale.bodyScale() : (who.bodyRadius ? who.bodyRadius() : (who.radius || 20));
+    // a rough height estimate (wrapping happens in drawSpeech) to push older lines of this speaker up
+    const lines = Math.max(1, Math.ceil(text.length * S.size * 0.5 / S.maxWidth));
+    const mine = this.speech.filter(e => e.owner === who);
+    for (const e of mine) e.stack += lines * S.lineHeight + S.gap;
+    if (mine.length >= S.maxPerSpeaker) mine[0].t = Math.max(mine[0].t, S.life - S.fadeOut); // oldest fades out
+    this.speech.push({ owner: who, inner, follow: inner, x: who.x, y: who.y, r, text, t: 0, life: S.life,
+      tilt: rand(-S.tilt, S.tilt), color: look.color, outline: look.outline, stack: 0, pop: 0 });
+  }
+  updateSpeech(dt) {
+    const S = CONFIG.speech;
+    for (const q of this.speechQueue) q.delay -= dt;
+    for (const q of this.speechQueue.filter(q => q.delay <= 0)) if (q.inner || !q.who.dead) this.speak(q.who, q.text, { inner: q.inner });
+    this.speechQueue = this.speechQueue.filter(q => q.delay > 0);
+    for (const e of this.speech) {
+      e.t += dt;
+      if (e.follow) { e.x = e.owner.x; e.y = e.owner.y; }
+      if (e.owner.dead && !e.inner) e.t = Math.max(e.t, e.life - 0.3); // a dead speaker's words vanish quickly
+    }
+    this.speech = this.speech.filter(e => e.t < e.life);
+    this.updateGreetings(dt);
+    this.updateThoughts(dt);
+  }
+  // Friendly giants (blue whales, humpbacks, dolphin pods) say hello once when you come close.
+  updateGreetings(dt) {
+    const G = CONFIG.speech.greet, w = this.whale;
+    this.greetT -= dt;
+    if (this.greetT > 0 || !w.alive || this.cosmic) return;
+    for (const f of this.fauna) {
+      const lines = G.lines[f.def.id], pod = f.leader || f;
+      if (!lines || pod.greeted || f.dead) continue;
+      if (dist(f.x, f.y, w.x, w.y) > G.range * w.size + f.bodyRadius()) continue;
+      pod.greeted = true; this.greetT = G.cooldown;
+      this.speak(f, pick(lines));
+      // other members of the pod chime in
+      const chorus = G.chorus[f.def.id];
+      if (chorus) this.fauna.filter(o => o !== f && (o.leader || o) === pod).slice(0, 2)
+        .forEach((o, i) => this.speak(o, pick(chorus), { delay: 0.5 + i * 0.6 }));
+      if (Math.random() < G.replyChance) this.think(pick(G.replies), G.replyDelay);
+      return;
+    }
+  }
+  // The whale's own thoughts when things get bad (rare, never more than one per cooldown).
+  updateThoughts(dt) {
+    const T = CONFIG.speech.thoughts, w = this.whale, s = w.stats;
+    this.thoughtT -= dt;
+    if (this.thoughtT > 0 || !w.alive) return;
+    let line = null;
+    if (!this.cosmic && w.oxygen / s.maxOxygen < 0.2) line = pick(T.lowAir);
+    else if (w.energy / s.maxEnergy < 0.15) line = pick(T.hungry);
+    if (line) { this.think(line); this.thoughtT = T.cooldown; }
+  }
 
   // Keeps a steady number of each species/pods/ships around the whale. Anything that drifts past
   // despawnRadius is removed; replacements spawn out of sight (unless `initial`).
@@ -254,7 +317,7 @@ class Game {
       this.ships.push(new Ship(baseX + side * rand(Math.max(2500, minD), this.activeRadius()), rand(-SC.fanOut, SC.fanOut)));
       if (!this.humansAnnounced) {
         this.humansAnnounced = true;
-        this.say('You have grown big enough to attract whalers. Beware the surface.', 6, '#ffb070');
+        this.think('I am big enough to draw the whalers now.'); this.think('The surface is not safe anymore.', 2.5);
       }
     }
   }
@@ -398,8 +461,8 @@ class Game {
     const stage = this.humanHeat >= 1 ? 3 : this.humanHeat >= 0.66 ? 2 : this.humanHeat >= 0.33 ? 1 : 0;
     if (stage > this.heatStage) {
       this.heatStage = stage;
-      this.say(['', 'The whalers are learning where you come up for air.',
-                'More whaling ships are hunting you now.', 'The whalers know your habits. Every breath is a risk.'][stage], 5, '#ffb070');
+      this.think(['', 'The whalers are learning where I come up for air.',
+                  'More ships up there now... hunting me.', 'They know my habits. Every breath is a risk.'][stage]);
     }
     // spotted near the surface by a ship
     if (w.y < SC.spotDepth * w.size && this.ships.some(s => Math.abs(s.x - w.x) < SC.spotRange)) {
@@ -624,7 +687,7 @@ class Game {
   scanKraken(revealT, lifeMult, nearness) {
     const k = this.kraken, w = this.whale, K = CONFIG.kraken;
     this.sfx.echo(revealT - this.time, 1, 'predator'); this.sfx.echo(revealT - this.time + 0.12, 0.8, 'predator');
-    if (!this.krakenFound) { this.krakenFound = true; this.say('Something ENORMOUS echoes back from the abyss...', 5, '#ffd166'); }
+    if (!this.krakenFound) { this.krakenFound = true; this.think('Something ENORMOUS echoed back from the abyss...'); }
     const f = this.krakenFraction();
     if (!this.krakenDone && f >= K.completeAt) {
       this.krakenDone = true; w.points += K.rewardPoints; w.score += 150;
@@ -826,6 +889,7 @@ class Game {
       }
       for (const nx of unlocked) {
         const pts = CONFIG.points.perDietStep + (w.isSquid(nx) ? CONFIG.points.squidBonus : 0);
+        this.think(pick([`I could take a ${nx.name} now...`, `${nx.name}... I'm big enough to hunt those.`]));
         this.say(`Your diet grows: you can now hunt ${nx.name}! +${pts} upgrade point${pts > 1 ? 's' : ''}${w.isSquid(nx) ? ' (squid bonus!)' : ''}`, 5, '#ffd166');
       }
       if (sp.final) {
@@ -842,7 +906,7 @@ class Game {
       this.spawnGore(s.x, s.y, s.radius, 'edible'); this.gainAdapt('snack');
       const SW = CONFIG.swimmers;
       w.energy = Math.min(w.stats.maxEnergy, w.energy + SW.energy); w.score += SW.score; w.eaten++;
-      this.popup(s.x, s.y - 30, 'A HUMAN...', '#ffd166');
+      this.think(pick(['A human... I ate a human.', 'They will come for me now.', 'Humans taste... strange.']));
       this.raiseWanted();
     }
     this.swimmers = this.swimmers.filter(s => !s.dead);
@@ -865,7 +929,7 @@ class Game {
         w.energy = Math.min(w.stats.maxEnergy, w.energy + OM.energy); w.mass += OM.mass; w.score += OM.ep; w.eaten++;
         const G = CONFIG.growth, ns = 1 + (G.maxSize - 1) * Math.sqrt(Math.min(1, w.mass / G.massForMax));
         if (ns !== w.size) { w.size = ns; w.recomputeStats(); w.updatePoly(); }
-        this.popup(o.x, o.y - 40, 'An orca!', '#ffd166');
+        this.think(pick(['An orca! Who is the hunter now?', 'The orca is MY prey now.']));
       }
       if (this.orcas.some(o => o.dead)) {
         for (const pod of this.pods) pod.members = pod.members.filter(o => !o.dead);
@@ -1117,6 +1181,7 @@ class Game {
     for (const p of this.popups) { p.y -= 30 * w.size * dt; p.life -= dt; }
     this.popups = this.popups.filter(p => p.life > 0);
     if (this.message) { this.message.t -= dt; if (this.message.t <= 0) this.message = null; }
+    this.updateSpeech(dt);
     if (this.fight) { this.fight.t -= dt; if (this.fight.t <= 0 || this.fight.prey.dead) this.fight = null; }
 
     this.flash = Math.max(0, this.flash - dt * CONFIG.damageFx.decay);

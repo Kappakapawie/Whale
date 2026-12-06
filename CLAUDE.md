@@ -324,6 +324,13 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.
+- **Speech** (`CONFIG.speech`, `Game.think`/`speak`/`updateSpeech`, `drawSpeech` in render.js): comic-style lines
+  (Comic Neue, outlined, pop-in + typewriter) that float slowly up. **Inner voice** (`think`, cream with thought
+  bubbles) spawns at the whale and follows it: story moments (zones, whalers, kraken, ascension, new diet) plus rare
+  low-air/hunger thoughts (`thoughts.cooldown`). **Creature speech** (`speak`, pale blue with a speech tick) spawns
+  where the creature was when it spoke and stays there (a sound, not a live marker). Blue whales, humpbacks and
+  dolphin pods say hello once when you come within `greet.range` x size (pod mates chime in, the whale may reply).
+  The top-centre box (`Game.say`) is kept for game info: points, WANTED, warnings, test tools.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Day/night cycle** (`CONFIG.dayNight`, `Game.updateDay`, `DAYLIGHT.k` in util.js, `drawSky`): one day lasts
   `length` s (8 min). The sky runs through night, dawn, day and dusk (`SKY_KEYS`) with a sun and a crescent moon on

@@ -314,11 +314,11 @@ const CONFIG = {
   // Then the ocean becomes outer space for good (one-way). See Game.updateAscension.
   ascension: { triggerDist: 260, leaveMult: 2, gatherTime: 26, flashTime: 4, ringCount: 10, ringRadius: 300,
                ringSpeed: 0.08, ringTighten: 0.55, arriveEvery: 1.3, startFar: 3, arriveSpeed: 120,
-               messages: [[0, 'The deepest point. Something stirs in the dark...'],
-                          [7, 'They are coming. Ancient shapes circle you.'],
-                          [15, 'The circle tightens. The deep is listening.'],
-                          [21, 'Something above everything opens...']],
-               brokenText: 'The gathering fades back into the dark.' },
+               messages: [[0, 'The deepest point of the sea... something stirs in the dark.'],
+                          [7, 'They are coming. Ancient shapes, circling me.'],
+                          [15, 'The circle tightens. The whole deep is listening.'],
+                          [21, 'Something above everything is opening...']],
+               brokenText: 'No... they are fading back into the dark.' },
 
   // The cosmic realm ("intergalactic soup"): the same game in a space reskin. No air (godly), hunger stays, no
   // ships/orcas/kraken/humans. The floor is far-away cosmic rock; `ceiling` gently pushes you back down (y).
@@ -456,6 +456,40 @@ const CONFIG = {
 
   // Taking damage: a faint red tint at the screen edges (alpha at full flash; `inner` = clear centre radius share).
   damageFx: { alpha: 0.32, inner: 0.42, decay: 1.6 },
+
+  // Speech (Game.think / Game.speak, drawSpeech in render.js): comic-style lines that pop up next to whoever is
+  // talking and slowly float up. Inner voice = the whale's own thoughts, spawned at the whale and following it.
+  // Creature speech is spawned where the creature was when it spoke (a sound, not a live marker) and stays there.
+  // Sizes/offsets are screen pixels, so text reads the same at every zoom.
+  speech: {
+    font: '"Comic Neue", "Comic Sans MS", "Chalkboard SE", cursive',
+    size: 19, lineHeight: 22, maxWidth: 300,  // px
+    life: 5, fadeIn: 0.25, fadeOut: 1.2,      // s
+    rise: 12,                                 // px/s the text floats up
+    typeSpeed: 45,                            // characters per second (typewriter reveal)
+    tilt: 0.05,                               // max random tilt (radians) for the hand-lettered look
+    gap: 6,                                   // px between stacked lines of the same speaker
+    maxPerSpeaker: 3,
+    inner: { color: '#fff3d0', outline: '#1a1208' },
+    creature: { color: '#bfefff', outline: '#06141e' },
+    // Inner thoughts the whale has on its own (one at a time, with a cooldown so they stay rare).
+    thoughts: {
+      cooldown: 25,
+      lowAir: ['I need air...', 'My lungs are burning. Up!', 'Breathe. I have to breathe.'],
+      hungry: ['So hungry...', 'I need to eat something.', 'My stomach is empty.'],
+    },
+    // Friendly giants say hello when you come close (once per animal or pod, `range` x whale size from it).
+    greet: {
+      range: 520, cooldown: 8, replyChance: 0.6, replyDelay: 1.6,
+      lines: {
+        bluewhale: ['Hellooooo, little one...', 'Mmmmm... hello there.', 'Greetings, small cousin.'],
+        humpback: ['Hello! Hear my song?', 'Oh, hello there!', 'Hoo-hooo! Hello!'],
+        dolphin: ['Hi! Hi! Hi!', 'Hello, big guy!', 'Eee-eee! Hello!', 'Wanna race? ...no? Bye!'],
+      },
+      chorus: { dolphin: ['Hi!', 'Hey!', 'Eee!', 'Hello!'] }, // other pod members chime in
+      replies: ['Hello, friend.', 'Hello to you too.', '...hello.', 'Good hunting.'],
+    },
+  },
 
   // A kill leaves blobs of blood (blobs = how many; each a few overlapping wobbling lobes) that spread at `spread`,
   // slow down (drag) and sink, swelling and fading over blobLife s. minRadius (x whale size): even a sardine
