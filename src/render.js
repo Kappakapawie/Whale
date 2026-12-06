@@ -467,6 +467,19 @@ function drawGore(ctx, game, px) {
 // Drawn before the darkness overlay, so it only shows where there is light.
 // Caustics: shimmering light bands just under the surface. Haze: big soft light/dark patches drifting slowly
 // at half camera speed (parallax), so open water has depth and texture instead of a flat gradient.
+// A fill whose alpha fades smoothly with depth: thin strips (~3 screen px) whose edges sit exactly on device pixels,
+// so they never overlap or leave seams (overlapping strips under 'lighter' drew bright horizontal lines).
+// alphaAt(f) gets f = 0 at top .. 1 at bottom and must be smooth in f.
+function fadeBands(ctx, xa, xb, top, bottom, y0, y1, alphaAt) {
+  const T = ctx.getTransform(), sy = T.d, oy = T.f; if (!(sy > 0)) return;
+  const toS = y => y * sy + oy, toW = Y => (Y - oy) / sy;
+  const Ya = Math.round(toS(Math.max(top, y0 - 2))), Yb = Math.round(toS(Math.min(bottom, y1 + 2)));
+  for (let Y = Ya; Y < Yb; Y += 3) {
+    const Y2 = Math.min(Y + 3, Yb), wa = toW(Y), wb = toW(Y2);
+    const a = alphaAt(clamp(((wa + wb) / 2 - top) / (bottom - top), 0, 1)); if (a <= 0.001) continue;
+    ctx.globalAlpha = a; ctx.fillRect(xa, wa, xb - xa, wb - wa);
+  }
+}
 function drawWaterShading(ctx, game, x0, x1, y0, y1, px, t) {
   // haze (parallax: drawn in a frame that moves at half the camera speed)
   const HZ = 1100, par = 0.5, ox = game.cam.x * par, oy = game.cam.y * par;
@@ -489,14 +502,13 @@ function drawWaterShading(ctx, game, x0, x1, y0, y1, px, t) {
   if (y0 < C.depth && DAYLIGHT.k > 0.05) {
     const pat = causticPattern(ctx);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const xa = x0 - 10, xb = x1 + 10, bh = (C.depth - top) / C.bands;
+    const xa = x0 - 10, xb = x1 + 10;
     for (let L = 0; L < 2; L++) {
       const sc = C.scale * (L ? 1.37 : 1), m = new DOMMatrix();
       if (L) m.translateSelf(-t * 7, t * 3).rotateSelf(23).scaleSelf(sc, sc); else m.translateSelf(t * 9, t * 2).scaleSelf(sc, sc);
       pat.setTransform(m); ctx.fillStyle = pat;
-      for (let i = 0; i < C.bands; i++) { const ya = top + i * bh; if (ya + bh < y0 || ya > y1) continue;
-        ctx.globalAlpha = C.alpha * DAYLIGHT.k * Math.pow(1 - (i + 0.5) / C.bands, 1.6) * (0.75 + 0.25 * Math.sin(t * 0.9 + L * 2 + i));
-        ctx.fillRect(xa, ya, xb - xa, bh + 0.5); }
+      fadeBands(ctx, xa, xb, top, C.depth, y0, y1, f => C.alpha * DAYLIGHT.k * Math.pow(1 - f, 1.6) *
+        (0.75 + 0.25 * Math.sin(t * 0.9 + L * 2 + f * C.bands)));
     }
     ctx.restore();
   }
@@ -521,8 +533,7 @@ function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
   const m = ctx.createLinearGradient(x0, 0, x1, 0);
   ks.forEach((k, i) => m.addColorStop(i / n, `rgba(150,235,150,${(0.16 * k).toFixed(3)})`));
   ctx.fillStyle = m; ctx.globalCompositeOperation = 'lighter';
-  for (let i = 0, bh = S.deepFade / 8; i < 8; i++) { const ya = i * bh; if (ya + bh < y0 || ya > y1) continue;
-    ctx.globalAlpha = 1 - i / 8; ctx.fillRect(x0, ya, x1 - x0, bh + 0.5); }
+  fadeBands(ctx, x0, x1, 0, S.deepFade, y0, y1, f => 1 - f);
   ctx.restore();
 }
 // Bubbles in the shallows: streams rising from the seabed (vents, coral, sand) and loose bubbles drifting up.
