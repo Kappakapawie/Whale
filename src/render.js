@@ -2,14 +2,26 @@
 // The camera zooms out as the whale grows: world drawing uses scale cam.z; line widths divide by z
 // so lines stay the same thickness on screen.
 
+const WATER_STOPS = () => [[0, '#3aa0d4'], [250, '#1f73a8'], [800, '#0d3f66'], [1800, '#06203a'], [CONFIG.world.depth, '#020b16']];
+// The water's colour at depth y (and over a seabed at x: the green shallow tint), as [r, g, b] - so scenery can be
+// painted opaque in exactly the water's tone
+function waterRGB(y, game, x) {
+  const st = WATER_STOPS(), hx = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+  let c = hx(st[st.length - 1][1]);
+  for (let i = 0; i < st.length - 1; i++) if (y <= st[i + 1][0]) { const f = clamp((y - st[i][0]) / (st[i + 1][0] - st[i][0]), 0, 1), a = hx(st[i][1]), b = hx(st[i + 1][1]);
+    c = a.map((v, j) => v + (b[j] - v) * f); break; }
+  c = c.map((v, j) => v + ([255, 170, 90][j] - v) * 0.05); // the warm daylight cast
+  if (game && game.world.floorAt && x !== undefined) { const S = CONFIG.shallows, k = shallowK(game.world, x), a = S.alpha * k * k * (3 - 2 * k);
+    c = c.map((v, j) => v + (S.color[j] - v) * a); }
+  return c;
+}
 function buildGradients(ctx) {
   const D = CONFIG.world.depth, sky = CONFIG.world.skyHeight, g = {};
   g.sky = ctx.createLinearGradient(0, -sky, 0, 0);
   g.sky.addColorStop(0, '#6fa9d6'); g.sky.addColorStop(1, '#d9eef8');
 
   g.water = ctx.createLinearGradient(0, 0, 0, D);
-  [[0, '#3aa0d4'], [250, '#1f73a8'], [800, '#0d3f66'], [1800, '#06203a'], [D, '#020b16']]
-    .forEach(([y, c]) => g.water.addColorStop(y / D, c));
+  WATER_STOPS().forEach(([y, c]) => g.water.addColorStop(y / D, c));
 
   g.terrain = ctx.createLinearGradient(0, 0, 0, D);
   [[0, '#b3a26c'], [700, '#6e6649'], [1600, '#3b3d36'], [D, '#22262a']]
@@ -560,10 +572,13 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
     ctx.beginPath(); ctx.moveTo(x0 - step, y1 + 10);
     for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
     ctx.lineTo(x1 + step, y1 + 10); ctx.closePath();
-    // a silhouette darker than the water behind it - the nearer the layer, the darker (water haze = distance)
+    // OPAQUE: the water's own colour at that depth, darkened the nearer the layer is (water haze = distance), so a
+    // front layer fully hides the ones behind it - no see-through overlaps
+    const dark = B.color.split(',').map(Number), tone = (y, a) => waterRGB(y, game, ccx).map((v, j) => Math.round(v + (dark[j] - v) * Math.min(1, a)));
+    const cTop = tone(top, L.alpha), cBot = tone(top + L.fade, L.alpha * B.deepen);
     const g = ctx.createLinearGradient(0, top, 0, top + L.fade);
-    g.addColorStop(0, `rgba(${B.color},${L.alpha})`); g.addColorStop(1, `rgba(${B.color},${Math.min(1, L.alpha * B.deepen).toFixed(3)})`);
-    ctx.fillStyle = g; ctx.fill();
+    g.addColorStop(0, `rgb(${cTop})`); g.addColorStop(1, `rgb(${cBot})`);
+    ctx.fillStyle = g; ctx.fill(); L._rgb = cTop;
     drawBackdropLife(ctx, game, B, L, ridge, ox, x0, x1, px); // distant kelp, coral fans and boulders, same colour
     if (L.rim > 0) { // the ridge line catches a little light from above
       ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
@@ -578,14 +593,14 @@ function drawBackdropLife(ctx, game, B, L, ridge, ox, x0, x1, px) {
   const D = B.life, gap = D.gap * L.scale, sz = D.size * L.scale, t = game.time;
   if (sz < 3 * px) return;
   const hash = k => { const v = Math.sin(k * 12.9898 + L.seed * 78.233) * 43758.5453; return v - Math.floor(v); };
-  ctx.fillStyle = ctx.strokeStyle = `rgba(${B.color},${L.alpha})`; ctx.lineCap = 'round';
+  ctx.fillStyle = ctx.strokeStyle = `rgb(${L._rgb})`; ctx.lineCap = 'round'; // the layer's own solid colour
   for (let k = Math.floor((x0 - ox) / gap) - 1; k <= Math.ceil((x1 - ox) / gap) + 1; k++) {
     const h = hash(k); if (h > D.density) continue;
     const h2 = hash(k + 0.5), x = ox + (k + h2 * 0.8) * gap, y = ridge(x) + sz * 0.15, s = sz * (0.55 + hash(k + 0.25) * 0.9);
     const kind = h2 < 0.4 ? 'kelp' : h2 < 0.62 ? 'fan' : h2 < 0.8 ? 'sponge' : 'rock';
     if (kind === 'kelp') { // a few tall swaying stalks
       ctx.lineWidth = Math.max(px, s * 0.07);
-      for (let j = 0; j < 3; j++) { const hh = s * (1.6 + hash(k + j) * 1.6), bx = x + (j - 1) * s * 0.22;
+      for (let j = 0; j < 3; j++) { const hh = s * (1.1 + hash(k + j) * 1.0), bx = x + (j - 1) * s * 0.22;
         ctx.beginPath(); ctx.moveTo(bx, y);
         for (let q = 1; q <= 6; q++) ctx.lineTo(bx + Math.sin(t * 0.7 + k + j + q * 0.6) * s * 0.06 * q, y - hh * q / 6);
         ctx.stroke(); }
