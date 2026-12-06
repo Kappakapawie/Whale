@@ -551,7 +551,21 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   to `deepDepth`). They ECHO on sonar (solid kind `flora`, pale blue) and block the rays behind them. (They used to
   swallow sonar - kind `absorb`, still supported in sonar.js but unused.) Stonefish slip into the nearest strand when you
   come close and are out of reach (`hidden`) until you have been gone `calmTime` s, then settle back on the seabed.
-- **Drifting seagrass** (`CONFIG.drift`): torn-off clumps float in the upper water and tumble out of your way.
+- **Drifting leaves** (`CONFIG.drift`): torn-off kelp leaves (1-3 long flat blades, `leaves`/`leafLen`/`leafWidth`) float
+  in the upper water, rippling and tumbling out of your way.
+- **Kelp is flat leaves** (`drawLeaf` in life.js, `kelp.leafWidth`/`wave`/`bob`/`floatTurn`/`colors`): every strand is one
+  long flat blade (thin stem, broad middle, pointed tip, ruffled edge, a midrib) that TWISTS as it waves - narrowing and
+  darkening where it turns edge-on. Seabed ones rise and wave like flags (a wave runs to the tip); floating ones lie at a
+  slowly turning angle, bobbing and rippling as they drift.
+- **The seabed's skin** (`CONFIG.seabed`, `drawSeabedSkin`/`seabedPattern` in render.js): a sediment texture inside all
+  terrain, a sand/growth rim along the surface that wraps round rocks and pillars, and encrusting life on every edge that
+  faces up - coral crust, staghorn nubs, tube clusters, tall swaying branching corals and sea fans in the shallows
+  (above `shallow`, denser: `shallowStep`), sponges mid-depth, silt and shells deeper. Rock edges buried under the
+  seabed get none.
+- **Shallow water is green and alive** (`CONFIG.shallows`, `shallowK`/`drawShallowTint`/`drawShallowBubbles` in render.js):
+  over a seabed shallower than `full` (fading out by `none`) the water turns a rich green (a horizontal gradient sampled
+  from the floor across the view, plus a sunlit glow near the surface) and bubbles rise everywhere - streams from the
+  seabed and loose drifting bubbles (procedural, no state).
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
   fish (clownfish, tangs, butterflyfish, damselfish, wrasse - `reef: true` fauna, `manageReefFish`/`reefFishUpdate`)

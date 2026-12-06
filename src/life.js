@@ -698,9 +698,9 @@ function updateDrift(game, dt) {
     const y = rand(Math.max(8, V.y0), Math.min(C.maxDepth, V.y1));
     if (y >= game.world.floorAt(V.x0) - 30) break;
     const blades = [];
-    for (let k = randInt(3, 7); k > 0; k--) blades.push({ len: rand(18, 46), a: rand(-0.9, 0.9), bend: rand(-0.6, 0.6), w: rand(1.6, 3) });
-    list.push({ x: rand(V.x0, V.x1), y, vx: 0, vy: 0, rot: rand(0, TAU), spin: rand(-0.3, 0.3), age: 0, blades, ph: rand(0, TAU),
-                col: Math.random() < 0.4 ? '#7b8a3a' : '#5e8a42' });
+    for (let k = randInt(C.leaves[0], C.leaves[1]); k > 0; k--) blades.push({ len: rand(C.leafLen[0], C.leafLen[1]), a: rand(-0.5, 0.5), w: rand(C.leafWidth[0], C.leafWidth[1]), ph: rand(0, TAU) });
+    list.push({ x: rand(V.x0, V.x1), y, vx: 0, vy: 0, rot: rand(0, TAU), spin: rand(-0.15, 0.15), age: 0, blades, ph: rand(0, TAU),
+                col: CONFIG.kelp.colors[randInt(0, CONFIG.kelp.colors.length - 1)] });
   }
   const sp = Math.hypot(w.vx, w.vy), ax = whaleAxis(w), R = 0.7 * 190 * w.bodyScale(), drag = Math.exp(-1.2 * dt);
   const cur = C.current * Math.sin(game.time * 0.03);
@@ -712,19 +712,18 @@ function updateDrift(game, dt) {
   }
 }
 
-function drawDrift(ctx, game, px) {
+function drawDrift(ctx, game, px) { // torn-off kelp leaves: long flat blades that ripple as they tumble
   const list = game.drift;
   if (!list || !list.length) return;
-  const t = game.time;
-  ctx.save(); ctx.lineCap = 'round';
+  const t = game.time, N = 10;
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const d of list) {
-    ctx.globalAlpha = Math.min(1, d.age) * 0.9;
-    ctx.strokeStyle = d.col;
+    ctx.globalAlpha = Math.min(1, d.age) * 0.92;
     for (const b of d.blades) {
-      const a = d.rot + b.a, wv = Math.sin(t * 1.4 + d.ph + b.a * 3) * 0.25;
-      const ex = d.x + Math.cos(a) * b.len, ey = d.y + Math.sin(a) * b.len;
-      const cx = d.x + Math.cos(a + b.bend + wv) * b.len * 0.55, cy = d.y + Math.sin(a + b.bend + wv) * b.len * 0.55;
-      ctx.lineWidth = b.w; ctx.beginPath(); ctx.moveTo(d.x, d.y); ctx.quadraticCurveTo(cx, cy, ex, ey); ctx.stroke();
+      const a = d.rot + b.a, ux = Math.cos(a), uy = Math.sin(a), P = [];
+      for (let i = 0; i <= N; i++) { const f = i / N, o = Math.sin(t * 1.3 - f * 5 + d.ph + b.ph) * b.len * 0.09 * (0.3 + f);
+        P.push([d.x + ux * f * b.len - uy * o, d.y + uy * f * b.len + ux * o]); }
+      drawLeaf(ctx, P, b.w, d.col, t, d.ph + b.ph, f => Math.pow(Math.sin(Math.PI * (0.05 + f * 0.9)), 0.6));
     }
   }
   ctx.restore();
@@ -1729,40 +1728,55 @@ function updateKelp(game, dt) {
   }
   game.kelpSeeded = true;
   for (const k of list) {
-    k.x += K.drift * Math.sin(t * 0.05 + k.ph) * dt * (k.anchored ? 0 : 1);
-    const pts = k.spine;
-    for (let i = 0; i <= K.segments; i++) {
-      const f = i / K.segments, sway = Math.sin(t * K.swaySpeed + k.ph + f * 2.2) * K.sway * f * (k.anchored ? 1 : 0.6);
-      pts[i][0] = k.x + sway + Math.sin(f * 3 + k.ph) * 12;
-      pts[i][1] = k.anchored ? k.y - f * k.len : k.y + f * k.len;
+    if (!k.anchored) k.x += K.drift * Math.sin(t * 0.05 + k.ph) * dt;
+    const pts = k.spine, n = K.segments;
+    // a long flat leaf: anchored ones rise from the seabed and wave like a flag in the swell (the wave runs to the
+    // tip); floating ones lie at a slowly changing angle, bobbing and rippling as they drift
+    const ang = k.anchored ? -Math.PI / 2 : Math.PI / 2 + 0.8 * Math.sin(t * K.floatTurn + k.ph) + 0.4 * Math.sin(t * K.floatTurn * 2.3 + k.ph * 2);
+    const bx = k.x, by = k.y + (k.anchored ? 0 : Math.sin(t * 0.25 + k.ph) * K.bob);
+    const ux = Math.cos(ang), uy = Math.sin(ang), nx = -uy, ny = ux;
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, sway = Math.sin(t * K.swaySpeed + k.ph + f * 2.2) * K.sway * f * (k.anchored ? 1 : 0.4);
+      const wave = Math.sin(t * K.waveSpeed - f * K.waveK + k.ph) * K.wave * (k.anchored ? f : 0.3 + f * 0.7);
+      const off = sway + wave + (k.anchored ? Math.sin(f * 3 + k.ph) * 12 : 0);
+      pts[i][0] = bx + ux * f * k.len + nx * off; pts[i][1] = by + uy * f * k.len + ny * off;
     }
-    k.solid.poly = stripPoly(pts, K.width * 1.3, K.width * 0.7); refreshSolid(k.solid);
+    k.solid.poly = stripPoly(pts, K.leafWidth * 0.6, K.leafWidth * 0.25); refreshSolid(k.solid);
   }
 }
 function makeKelp(x, y, len, anchored) {
   const K = CONFIG.kelp, spine = [];
   for (let i = 0; i <= K.segments; i++) spine.push([x, y]);
-  const k = { x, y, len, anchored, ph: rand(0, TAU), spine, leaves: [] };
-  for (let i = 1; i < K.segments; i++) k.leaves.push({ i, side: Math.random() < 0.5 ? -1 : 1, len: rand(20, 42), a: rand(0.4, 1.0) });
+  const k = { x, y, len, anchored, ph: rand(0, TAU), spine, wid: K.leafWidth * rand(0.75, 1.25), col: K.colors[randInt(0, K.colors.length - 1)] };
   k.solid = makeSolid('flora', [], null); // echoes pale blue like other plants
   return k;
 }
 function kelpSolids(game) { return (game.kelp || []).map(k => k.solid); }
+// A flat leaf along a spine: a ribbon that is narrow at the stem and the tip and twists as it waves - where it turns
+// edge-on it narrows and darkens, so it reads as a flat blade turning in the water. `wf(f)` = width profile (0..1).
+function drawLeaf(ctx, P, width, col, t, ph, wf) {
+  const n = P.length - 1, L = [], R = [], sh = [];
+  for (let i = 0; i <= n; i++) {
+    const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], f = i / n;
+    let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
+    const tw = Math.cos(t * 0.6 + ph + f * 2.4), w = width * wf(f) * (0.3 + 0.7 * Math.abs(tw)) / 2;
+    const ruf = 1 + 0.12 * Math.sin(f * 40 + ph); // a ruffled edge
+    L.push([P[i][0] + nx * w * ruf, P[i][1] + ny * w * ruf]); R.push([P[i][0] - nx * w, P[i][1] - ny * w]); sh.push(0.55 + 0.45 * Math.abs(tw));
+  }
+  const [r, g, b] = col;
+  for (let i = 0; i < n; i++) { // shaded quads (lit face bright, edge-on dark)
+    const k = (sh[i] + sh[i + 1]) / 2, c = `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
+    ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 0.6;
+    ctx.beginPath(); ctx.moveTo(L[i][0], L[i][1]); ctx.lineTo(L[i + 1][0], L[i + 1][1]); ctx.lineTo(R[i + 1][0], R[i + 1][1]); ctx.lineTo(R[i][0], R[i][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(${Math.min(255, r + 70)},${Math.min(255, g + 60)},${Math.min(255, b + 30)},0.55)`; ctx.lineWidth = Math.max(0.8, width * 0.06); // midrib
+  ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+}
+const KELP_SHAPE = f => Math.min(1, f * 6) * Math.pow(Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.92)), 0.5); // thin stem, broad blade, pointed tip
 function drawKelp(ctx, game, px) {
   const t = game.time;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const k of game.kelp || []) {
-    const P = k.spine;
-    ctx.strokeStyle = '#4e5a24'; ctx.lineWidth = CONFIG.kelp.width;
-    ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-    ctx.strokeStyle = '#6b7a2e';
-    for (const l of k.leaves) { // broad blades flapping off the stipe
-      const [x, y] = P[l.i], a = (k.anchored ? -Math.PI / 2 : Math.PI / 2) + l.side * l.a + Math.sin(t * 1.3 + k.ph + l.i) * 0.25;
-      ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + Math.cos(a) * l.len * 0.6 + l.side * 6, y + Math.sin(a) * l.len * 0.6, x + Math.cos(a) * l.len, y + Math.sin(a) * l.len); ctx.stroke();
-    }
-    if (!k.anchored) { ctx.fillStyle = '#7a6a2e'; ctx.beginPath(); ctx.arc(P[0][0], P[0][1], 7, 0, TAU); ctx.fill(); } // float bulb
-  }
+  for (const k of game.kelp || []) drawLeaf(ctx, k.spine, k.wid, k.col, t, k.ph, k.anchored ? KELP_SHAPE : f => Math.pow(Math.sin(Math.PI * (0.04 + f * 0.92)), 0.6));
   ctx.restore();
 }
 // Stonefish hide in kelp: when you come close they slip into the nearest strand (out of your jaws' reach, and the

@@ -149,6 +149,7 @@ function drawGame(game) {
   const nk = 1 - DAYLIGHT.k;
   ctx.fillStyle = `rgba(${Math.round(lerp(255, 10, nk))},${Math.round(lerp(170, 30, nk))},${Math.round(lerp(90, 90, nk))},${(0.05 + 0.28 * nk).toFixed(3)})`;
   seaPath(); ctx.fill();
+  drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1);
 
   // --- Sunlight breaking through the waves: shafts of light hanging from the surface
   drawLightShafts(ctx, game, x0, x1, y0, y1, px, t);
@@ -162,6 +163,7 @@ function drawGame(game) {
     if (!inView(s)) continue;
     tracePoly(ctx, s.poly); ctx.fill();
   }
+  if (!game.neon && !game.cosmic) { drawSeabedSkin(ctx, game, inView, x0, x1, y0, y1, px); drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t); }
 
   if (game.neon) drawNeonHalos(ctx, game, inView, px); // neon edges on the white floor + a glow around every neon creature
   // --- Creatures, humans
@@ -491,6 +493,159 @@ function drawWaterShading(ctx, game, x0, x1, y0, y1, px, t) {
     }
     ctx.restore();
   }
+}
+
+// Shallow water: how shallow the seabed under x is (1 = fully shallow, 0 = open water)
+function shallowK(world, x) {
+  const S = CONFIG.shallows; return clamp((S.none - world.floorAt(x)) / (S.none - S.full), 0, 1);
+}
+// Over shallow seabeds the water turns a rich green (a horizontal gradient sampled from the floor across the view)
+function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
+  const S = CONFIG.shallows, w = game.world;
+  if (y0 > S.none || !w.floorAt) return;
+  const n = Math.min(120, Math.ceil((x1 - x0) / S.sample) + 1), ks = []; let any = false;
+  for (let i = 0; i <= n; i++) { const k = shallowK(w, x0 + (x1 - x0) * i / n); ks.push(k); if (k > 0) any = true; }
+  if (!any) return;
+  const g = ctx.createLinearGradient(x0, 0, x1, 0), [r, gg, b] = S.color;
+  ks.forEach((k, i) => g.addColorStop(i / n, `rgba(${r},${gg},${b},${(S.alpha * k * k * (3 - 2 * k)).toFixed(3)})`));
+  seaPath(); ctx.fillStyle = g; ctx.fill();
+  // a light, sunlit green glow on top near the surface, fading out by deepFade
+  ctx.save(); seaPath(); ctx.clip();
+  const m = ctx.createLinearGradient(x0, 0, x1, 0);
+  ks.forEach((k, i) => m.addColorStop(i / n, `rgba(150,235,150,${(0.16 * k).toFixed(3)})`));
+  ctx.fillStyle = m; ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0, bh = S.deepFade / 8; i < 8; i++) { const ya = i * bh; if (ya + bh < y0 || ya > y1) continue;
+    ctx.globalAlpha = 1 - i / 8; ctx.fillRect(x0, ya, x1 - x0, bh + 0.5); }
+  ctx.restore();
+}
+// Bubbles in the shallows: streams rising from the seabed (vents, coral, sand) and loose bubbles drifting up.
+// Procedural (positions come from hashes and time), so they cost no state.
+function drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t) {
+  const S = CONFIG.shallows, w = game.world;
+  if (y0 > S.none || y1 < 0) return;
+  const bub = (x, y, r, a) => {
+    r = Math.max(r, 0.9 * px);
+    ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = a * 0.9; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+    ctx.fillStyle = 'rgba(210,250,255,0.18)';
+  };
+  ctx.save(); ctx.fillStyle = 'rgba(210,250,255,0.18)'; ctx.strokeStyle = 'rgba(235,255,255,0.75)'; ctx.lineWidth = Math.max(0.5, 0.8 * px);
+  // streams
+  for (let gx = Math.floor(x0 / S.streamGap) - 1; gx <= Math.ceil(x1 / S.streamGap) + 1; gx++) {
+    if (hash(gx, 5.1) > S.streamChance) continue;
+    const x = (gx + hash(gx, 8.3)) * S.streamGap, k = shallowK(w, x); if (k <= 0.05) continue;
+    const fl = w.floorAt(x), period = fl / (S.rise * (0.7 + 0.6 * hash(gx, 2.9)));
+    for (let j = 0; j < S.perStream; j++) {
+      const ph = ((t / period + j / S.perStream + hash(gx, j)) % 1 + 1) % 1, y = fl - 4 - ph * (fl - 4);
+      if (y < y0 - 10 || y > y1 + 10) continue;
+      const r = (0.8 + 2.4 * ph) * (0.7 + 0.6 * hash(j, gx));
+      bub(x + Math.sin(t * 2.3 + j * 1.7 + gx) * (1.5 + 4 * ph), y, r, k * (ph > 0.93 ? (1 - ph) / 0.07 : 1));
+    }
+  }
+  // loose bubbles, drifting up through the water
+  const C = 100;
+  for (let gx = Math.floor(x0 / C); gx <= Math.ceil(x1 / C); gx++) {
+    const k = shallowK(w, gx * C + C / 2); if (k <= 0.05) continue;
+    const fl = w.floorAt(gx * C + C / 2);
+    for (let gy = Math.max(0, Math.floor(y0 / C)); gy <= Math.min(Math.ceil(y1 / C), Math.ceil(fl / C)); gy++) {
+      const cnt = Math.floor(S.loose * k * 3 * hash(gx, gy + 0.5) + 0.5);
+      for (let j = 0; j < cnt; j++) {
+        const sp = S.rise * (0.4 + 0.5 * hash(gx + j, gy)), ph = ((hash(gy, gx + j * 3) - t * sp / C) % 1 + 1) % 1;
+        const y = gy * C + ph * C, x = gx * C + hash(gx * 3 + j, gy) * C + Math.sin(t * 1.4 + j + gy) * 5;
+        if (y > fl - 3 || y < 2) continue;
+        bub(x, y, 0.6 + 1.6 * hash(j, gx + gy), 0.75 * k);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// The seabed's skin: a sediment texture inside the terrain, a rim of sand/growth along its surface that wraps round
+// rocks and pillars, and encrusting life (coral, sponges, pebbles - by depth) along every edge that faces up.
+let SEABED_PAT = null;
+function seabedPattern(ctx) {
+  if (SEABED_PAT) return SEABED_PAT;
+  const N = 160, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d');
+  for (let i = 0; i < 26; i++) { const y = hash(i, 2.2) * N, a = 0.05 + 0.06 * hash(i, 4.4); // faint wavy strata
+    c.strokeStyle = hash(i, 6.6) < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,240,210,${a * 0.8})`; c.lineWidth = 1 + 3 * hash(i, 8.8);
+    c.beginPath(); for (let x = -4; x <= N + 4; x += 8) { const yy = y + Math.sin(x / N * TAU * 2 + i) * 3; x < 0 ? c.moveTo(x, yy) : c.lineTo(x, yy); } c.stroke(); }
+  for (let i = 0; i < 900; i++) { const x = hash(i, 1.1) * N, y = hash(i, 3.3) * N, r = 0.4 + 1.8 * hash(i, 5.5) ** 3; // grains + pebbles
+    c.fillStyle = hash(i, 7.7) < 0.55 ? `rgba(0,0,0,${0.12 + 0.2 * hash(i, 9.9)})` : `rgba(255,238,205,${0.08 + 0.16 * hash(i, 9.1)})`;
+    for (const ox of [0, N, -N]) for (const oy of [0, N, -N]) { c.beginPath(); c.arc(x + ox, y + oy, r, 0, TAU); c.fill(); } }
+  return (SEABED_PAT = ctx.createPattern(cv, 'repeat'));
+}
+function drawSeabedSkin(ctx, game, inView, x0, x1, y0, y1, px) {
+  const B = CONFIG.seabed, pat = seabedPattern(ctx), stride = Math.max(1, Math.round(2.5 * px)), t = game.time;
+  if (!game.grad.rim) { const D = CONFIG.world.depth, g1 = ctx.createLinearGradient(0, 0, 0, D), g2 = ctx.createLinearGradient(0, 0, 0, D);
+    [[0, '#e6d6a0'], [500, '#a89a6e'], [1600, '#5c5a4c'], [D, '#34383a']].forEach(([y, c]) => g1.addColorStop(y / D, c));
+    [[0, 'rgba(255,248,215,0.55)'], [700, 'rgba(220,210,170,0.3)'], [2000, 'rgba(150,150,140,0.15)'], [D, 'rgba(120,125,130,0.1)']].forEach(([y, c]) => g2.addColorStop(y / D, c));
+    game.grad.rim = g1; game.grad.rimHi = g2; }
+  ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const s of game.world.solids) {
+    if (s.kind !== 'terrain' || !inView(s, 30)) continue;
+    const P = s.poly, L = P.length, ne = s.isFloor ? L - 3 : L; // a floor chunk: only its top line is seabed
+    // sediment texture inside
+    tracePoly(ctx, P); ctx.globalAlpha = B.texAlpha; ctx.fillStyle = pat; ctx.fill(); ctx.globalAlpha = 1;
+    if (s.ori === undefined) { let a = 0; for (let i = 0; i < L; i++) { const p = P[i], q = P[(i + 1) % L]; a += p[0] * q[1] - q[0] * p[1]; } s.ori = a > 0 ? 1 : -1; }
+    // the rim: a layer of sand and growth that follows the surface (round the whole rock / pillar)
+    // (a rock's edges that lie buried under the seabed get no rim and no growth)
+    const W = game.world, buried = (a, b) => !s.isFloor && W.floorAt && (a[1] + b[1]) / 2 > W.floorAt((a[0] + b[0]) / 2) + 3;
+    const rimPath = () => { ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]);
+      for (let i = 1; i <= ne; i++) { const p = P[i - 1], q = P[i % L]; buried(p, q) ? ctx.moveTo(q[0], q[1]) : ctx.lineTo(q[0], q[1]); } };
+    rimPath(); ctx.strokeStyle = game.grad.rim; ctx.lineWidth = B.rim; ctx.stroke();
+    ctx.save(); ctx.translate(0, -B.rim * 0.25); rimPath(); ctx.strokeStyle = game.grad.rimHi; ctx.lineWidth = B.rim * 0.3; ctx.stroke(); ctx.restore();
+    // encrusting life along the edges that face up
+    for (let i = 0; i < ne; i++) {
+      const a = P[i], b = P[(i + 1) % L];
+      if (Math.max(a[0], b[0]) < x0 - 20 || Math.min(a[0], b[0]) > x1 + 20 || Math.max(a[1], b[1]) < y0 - 20 || Math.min(a[1], b[1]) > y1 + 20) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 1) continue;
+      if (buried(a, b)) continue;
+      const nx = dy / len * s.ori, ny = -dx / len * s.ori, up = -ny; // outward normal; up = how much it faces up
+      if (up < -0.15) continue;
+      const edgeShallow = (a[1] + b[1]) / 2 < B.shallow, step = edgeShallow ? B.shallowStep : B.step;
+      const dens = edgeShallow ? 1 : B.density * clamp(0.25 + up, 0.25, 1);
+      for (let k = 0; k * step < len; k++) {
+        if (k % stride) continue;
+        const h1 = hash(i * 37.1 + k, s.bx * 0.013 + s.by * 0.007); if (h1 > dens) continue;
+        const h2 = hash(k * 1.7 + i, s.bx * 0.021), h3 = hash(i + k * 3.1, s.by * 0.017), f = (k * step + h2 * step * 0.6) / len;
+        const x = a[0] + dx * f, y = a[1] + dy * f, deep = y > B.mid, shallow = y < B.shallow;
+        const pal = shallow ? B.coral : deep ? B.silt : B.sponge, col = pal[Math.floor(h3 * pal.length) % pal.length];
+        const r = (shallow ? 2.5 + 6.5 * h2 : deep ? 1 + 3 * h2 : 2 + 5 * h2) * Math.max(1, stride * 0.7);
+        const cx = x + nx * r * 0.35, cy = y + ny * r * 0.35;
+        if (shallow && up > 0.55 && h1 < 0.16) { // a tall branching coral or a sea fan, swaying gently
+          const T = CONFIG.shallows.coralTall, hgt = (T[0] + (T[1] - T[0]) * hash(k, i * 1.3)) * Math.max(1, stride * 0.7);
+          const sw = Math.sin(t * 0.9 + x * 0.05) * 0.08;
+          if (h2 < 0.5) { // branching: recursive forks
+            ctx.strokeStyle = col;
+            const br = (bx, by, an, l, wd, d) => { const ex = bx + Math.cos(an) * l, ey = by + Math.sin(an) * l;
+              ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke();
+              if (d < 3) { br(ex, ey, an - 0.45 + sw, l * 0.72, wd * 0.7, d + 1); br(ex, ey, an + 0.4 + sw, l * 0.68, wd * 0.7, d + 1); }
+              else { ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.beginPath(); ctx.arc(ex, ey, wd * 0.6, 0, TAU); ctx.fill(); } };
+            br(x, y, -Math.PI / 2 + sw + (h3 - 0.5) * 0.3, hgt * 0.42, hgt * 0.13, 0);
+          } else { // a sea fan: a flat lacy fan on a short stalk
+            const fx = x, fy = y - hgt * 0.15, R = hgt * 0.8, a0 = -Math.PI / 2 + sw;
+            ctx.strokeStyle = col; ctx.lineWidth = Math.max(px, hgt * 0.03); ctx.globalAlpha = 0.85;
+            for (let j = -5; j <= 5; j++) { const an = a0 + j * 0.13; ctx.beginPath(); ctx.moveTo(fx, fy); ctx.quadraticCurveTo(fx + Math.cos(an) * R * 0.6, fy + Math.sin(an) * R * 0.6 + 2, fx + Math.cos(an) * R, fy + Math.sin(an) * R); ctx.stroke(); }
+            for (let q = 1; q <= 3; q++) { ctx.beginPath(); ctx.arc(fx, fy, R * q / 3.3, a0 - 0.68, a0 + 0.68); ctx.stroke(); }
+            ctx.globalAlpha = 1; ctx.lineWidth = hgt * 0.06; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(fx, fy); ctx.stroke();
+          }
+        } else if (shallow && h2 < 0.22) { // staghorn nub: a few thick branches reaching up and out
+          ctx.strokeStyle = col; ctx.lineWidth = r * 0.45;
+          for (let j = 0; j < 3; j++) { const an = Math.atan2(ny, nx) + (j - 1) * 0.55 + (hash(k, j) - 0.5) * 0.4, l = r * (1.4 + hash(i, j + k));
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(an) * l, y + Math.sin(an) * l); ctx.stroke(); }
+        } else if (shallow && h2 < 0.36) { // tube cluster
+          ctx.strokeStyle = col; ctx.lineWidth = r * 0.35;
+          for (let j = 0; j < 4; j++) { const ox = (j - 1.5) * r * 0.45, l = r * (0.9 + hash(k + j, i) * 1.2);
+            ctx.beginPath(); ctx.moveTo(x + ox, y + 1); ctx.lineTo(x + ox + nx * l, y + 1 + ny * l); ctx.stroke(); }
+        } else { // a crust blob: shadow, body, highlight
+          ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.arc(cx - nx * r * 0.25, cy - ny * r * 0.25 + r * 0.15, r, 0, TAU); ctx.fill();
+          ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(cx, cy, r, r * (deep ? 0.7 : 0.85), Math.atan2(dy, dx), 0, TAU); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.beginPath(); ctx.arc(cx + nx * r * 0.35 - r * 0.2, cy + ny * r * 0.35, r * 0.35, 0, TAU); ctx.fill();
+        }
+      }
+    }
+  }
+  ctx.restore();
 }
 
 // A tileable caustic texture (built once): bright thin lines along the edges of wrapped Voronoi cells.

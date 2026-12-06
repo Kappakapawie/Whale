@@ -75,6 +75,21 @@ const CONFIG = {
   // waveY). waves: [amplitude, wavelength, speed, phase] in world units (0.4 m) - swells summed; steep sharpens crests.
   // shafts: layers of sun shafts hanging from the wave surface, leaning away from the sun (lean = dx per unit of depth),
   // swaying and flickering as the waves focus the light (focus). caustics: a moving net of light just under the surface.
+  // The seabed's skin (render.js drawSeabedSkin): a sediment texture inside all terrain (texAlpha), a rim of sand /
+  // growth along the surface that wraps round rocks and pillars (rim width), and encrusting life along every edge
+  // that faces up (spacing `step`, `density`): coral crust, staghorn nubs and tube clusters in the shallows (above
+  // `shallow`), sponges and crust mid-depth (above `mid`), silt and pale shells deeper.
+  // Shallow water (render.js drawShallowTint/drawShallowBubbles + the shallow corals in drawSeabedSkin): over a seabed
+  // shallower than `full` units the water turns a rich green (`color` at `alpha`, fading out by `none`, sampled every
+  // `sample` units across the view); streams of bubbles rise from the seabed there (one stream per `streamGap` units
+  // with chance `streamChance`, `perStream` bubbles, rising at `rise` units/s) plus loose drifting bubbles (`loose`
+  // per 100x100 units). The seabed there grows dense, colourful coral: branching corals and sea fans that sway (`coralTall`).
+  shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
+    streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
+  seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,
+    coral: ['#ff7a8a', '#ff9f5a', '#c86bd8', '#ffd166', '#4fd1b5', '#f2a0c8', '#e86a4a', '#9a7cf0'],
+    sponge: ['#b8863a', '#8a8a4a', '#a0583a', '#c8b48a', '#6f7a5a', '#9a6a8a'],
+    silt: ['#5a5e60', '#6c6a62', '#4c5258', '#7a7468', '#d8d0c0'] },
   surface: {
     waves: [[7.5, 1150, 18, 0], [3.6, 470, -12, 1.7], [1.8, 190, 14, 4.1], [0.7, 70, 9, 2.3]], steep: 0.3,
     foam: 0.72, sheen: 26,
@@ -860,10 +875,11 @@ const CONFIG = {
   // floatDepth (the stonefish band) - only deepShare of them drift deeper, down to deepDepth. perScreenWidth: strands
   // per 1600 units of width. Stonefish within hideReach of one slip into it when you come within hideNotice (+ per size)
   // and stay hidden (uncatchable) until you have been gone calmTime s.
-  kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [2, 4], groupSpread: 90, anchoredLen: [220, 620],
-          floatLen: [180, 420], floatDepth: [60, 700], segments: 10, width: 9, sway: 40, swaySpeed: 0.7, drift: 6,
+  kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [3, 6], groupSpread: 90, anchoredLen: [220, 620],
+          floatLen: [180, 420], floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
+          wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[128, 140, 52], [104, 128, 46], [146, 124, 48], [88, 116, 52]],
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
-  drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160 },
+  drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160, leaves: [1, 3], leafLen: [50, 120], leafWidth: [8, 15] },
 
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
   // screen at startM, rising to perScreen[1] at fullM and below. They drift and are pushed out of your way when you swim
