@@ -1007,7 +1007,7 @@ const CONFIG = {
            // radioactive fish swim around each site (fish per site, within `roam` of it). Eating one poisons you;
            // after glowAfter of them you glow: a small light around you (glowRadius x body scale, growing a little
            // with every further fish up to glowMax x); the glow fades glowTime s (10 min) after the last one
-           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 52, glowTime: 600, glowPerFish: 0.35, glowMax: 6, glowColor: [60, 255, 40] }, // the glow sits at the whale's nose
+           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 95, glowTime: 600, glowPerFish: 0.35, glowMax: 6, glowColor: [60, 255, 40] }, // the glow sits at the whale's nose
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

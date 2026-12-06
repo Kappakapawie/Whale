@@ -542,7 +542,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   continuous brush swipe (`drawToxic`: a body that swells and tapers, bristle streaks, spatter droplets).
   **Radioactive fish** (fauna `radioactive`, `manageRadFish`/`radFishUpdate`) glow green and loop around each site;
   edible but poisonous. From the FIRST one you GLOW NEON GREEN (`drawRadGlow`: an aura + glowing outline after the
-  darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` 52 x body scale
+  darkness, and a real light - `collectLights`); the radius grows with every radioactive fish (`glowRadius` 95 x body scale
   x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`). The glow lasts `glowTime`
   (600 s = 10 min) after the last one (`whale.radGlowT`, `radGlowing`), then it is gone.
 - **Kelp strands** (`CONFIG.kelp`, `updateKelp`/`drawKelp`/`kelpSolids`/`stonefishHide` in life.js): long kelp in the
