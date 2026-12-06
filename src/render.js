@@ -727,17 +727,17 @@ function drawSeabedSkin(ctx, game, inView, x0, x1, y0, y1, px) {
       const nx = dy / len * s.ori, ny = -dx / len * s.ori, up = -ny; // outward normal; up = how much it faces up
       if (up < -0.15) continue;
       const edgeShallow = (a[1] + b[1]) / 2 < B.shallow, step = edgeShallow ? B.shallowStep : B.step;
-      const dens = edgeShallow ? 1 : B.density * clamp(0.25 + up, 0.25, 1);
+      const dens = edgeShallow ? B.shallowDensity : B.density * clamp(0.25 + up, 0.25, 1);
       for (let k = 0; k * step < len; k++) {
         if (k % stride) continue;
         const h1 = hash(i * 37.1 + k, s.bx * 0.013 + s.by * 0.007); if (h1 > dens) continue;
         const h2 = hash(k * 1.7 + i, s.bx * 0.021), h3 = hash(i + k * 3.1, s.by * 0.017), f = (k * step + h2 * step * 0.6) / len;
         const x = a[0] + dx * f, y = a[1] + dy * f, deep = y > B.mid, shallow = y < B.shallow;
         const pal = shallow ? B.coral : deep ? B.silt : B.sponge, col = pal[Math.floor(h3 * pal.length) % pal.length];
-        const r = (shallow ? 2.5 + 6.5 * h2 : deep ? 1 + 3 * h2 : 2 + 5 * h2) * Math.max(1, stride * 0.7);
+        const r = (shallow ? 2.5 + 6.5 * h2 : deep ? 1 + 3 * h2 : 2 + 5 * h2) * B.crustScale; // world size: never grows with the zoom
         const cx = x + nx * r * 0.35, cy = y + ny * r * 0.35;
-        if (shallow && up > 0.55 && h1 < 0.16) { // a tall branching coral or a sea fan, swaying gently
-          const T = CONFIG.shallows.coralTall, hgt = (T[0] + (T[1] - T[0]) * hash(k, i * 1.3)) * Math.max(1, stride * 0.7);
+        if (shallow && up > 0.55 && h1 < B.tallChance) { // a tall branching coral or a sea fan, swaying gently
+          const T = CONFIG.shallows.coralTall, hgt = (T[0] + (T[1] - T[0]) * hash(k, i * 1.3)); // (zooming out only thins them - stride - never enlarges them)
           const sw = Math.sin(t * 0.9 + x * 0.05) * 0.08;
           if (h2 < 0.5) { // branching: recursive forks
             ctx.strokeStyle = col;

@@ -114,7 +114,8 @@ const CONFIG = {
     { par: 0.6, depth: 1190, height: 300, peaks: 480, scale: 1, seed: 11.2, alpha: 0.82, fade: 700, rim: 0.08 }] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
-  seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,
+  seabed: { texAlpha: 0.5, rim: 9, step: 10, density: 0.55, shallow: 700, shallowStep: 9, mid: 2200,
+    shallowDensity: 0.5, tallChance: 0.07, crustScale: 0.8, // fewer, smaller crust/coral pieces (they were out of hand)
     // colour overlay along the floor (render.js drawSeabedGlow): bands [from, to (offsets from the floor, - = up into the
     // water), colour, alpha], blended 'soft-light'; full strength down to fullTo, then fading over fadeOver to minK
     overlay: { on: true, mode: 'soft-light', alpha: 1, step: 24, height: 140, depth: 320, fullTo: 900, fadeOver: 2400, minK: 0.35,
@@ -945,7 +946,7 @@ const CONFIG = {
   // Coral reefs (life.js): on shallow floors (< maxFloor units) a chunk gets a reef with `chance`: a wide bed of bright
   // corals (pieces) with reef fish (fish per reef, from the reef: true fauna) that dart about and hide in the coral
   // when you come within hide + hidePerSize x size.
-  reefs: { chance: 0.5, maxFloor: 640, width: [500, 900], pieces: [16, 26], fish: [14, 22], hide: 160, hidePerSize: 120 },
+  reefs: { chance: 0.4, maxFloor: 640, width: [500, 900], pieces: [9, 15], fish: [14, 22], hide: 160, hidePerSize: 120 },
 
   // Drifting seagrass (life.js): torn-off clumps floating in the upper water (to maxDepth units), perScreen of them on
   // screen near the surface; they drift with a slow current and tumble out of your way.

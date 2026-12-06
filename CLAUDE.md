@@ -565,6 +565,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   faces up - coral crust, staghorn nubs, tube clusters, tall swaying branching corals and sea fans in the shallows
   (above `shallow`, denser: `shallowStep`), sponges mid-depth, silt and shells deeper. Rock edges buried under the
   seabed get none.
+  Calmer now (the user found them out of hand): `shallowDensity`, `tallChance`, `crustScale`, wider `step`/`shallowStep`,
+  fewer reef pieces (`reefs.pieces` 9-15). **Their size is in WORLD units**: zooming out (a bigger whale) only THINS
+  them (`stride`) - it used to also enlarge them, so corals grew with the whale (bug, fixed).
 - **Shallow water is green and alive** (`CONFIG.shallows`, `shallowK`/`drawShallowTint`/`drawShallowBubbles` in render.js):
   over a seabed shallower than `full` (fading out by `none`) the water turns a rich green (a horizontal gradient sampled
   from the floor across the view, plus a sunlit glow near the surface) and bubbles rise everywhere - streams from the
