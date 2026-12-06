@@ -684,7 +684,7 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   top right with all active quests under it; a depth thread down the right edge (glowing marker = you, warm tick =
   dive limit); bottom left only "HUNTING <species> · n/10 to <next>" (F opens the full food chain); upgrade points
   bottom right only when you have some. Keep the screen this quiet: show numbers only where they matter.
-- **Whale model** (`drawWhaleModel`, `CONFIG.whaleLook`): shaded sperm whale drawn along a bending spine; the tail
+- **Whale model** (`drawWhaleModel`, `CONFIG.whaleLook`): a WHITE (`whaleLook.skin`) shaded sperm whale drawn along a bending spine; the tail
   beats faster/wider with speed and the body curves into turns (`swimPhase`/`swimAmp`/`bend` set in `Whale.update`).
   It's only the picture - collision and sonar still use `w.poly`. **Age shows**: the narrow lower jaw hangs open
   more with size (`whaleLook.jawHang`, gaping while you hold prey - `whale.jawOpen`) with more and bigger teeth

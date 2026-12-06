@@ -1060,7 +1060,10 @@ const CONFIG = {
   // Age shows on the body: the narrow lower jaw hangs open more (jawHang, radians), more and bigger teeth, more
   // scars (squid sucker rings and scratches) on the head (scars[0]..scars[1]).
   whaleLook: { beatIdle: 1.4, beatPerSpeed: 4.5, ampIdle: 0.25, ampPerSpeed: 1.0, tailSwing: 13, bend: 20,
-               beatSizeExp: -0.7, pulse: [0.1, 0.4], beatSoundAt: 1.6, jawHang: [0.03, 0.16], teeth: [6, 16], scars: [2, 22] },
+               beatSizeExp: -0.7, pulse: [0.1, 0.4], beatSoundAt: 1.6, jawHang: [0.03, 0.16], teeth: [6, 16], scars: [2, 22],
+               // skin: a WHITE whale. body = gradient stops [at, alive, dead] from the back (top) to the belly
+               skin: { body: [[0, '#b9c3cc', '#5a5e63'], [0.45, '#dde3e8', '#6c7075'], [0.8, '#eef2f5', '#7a7e83'], [1, '#fafcfd', '#84888d']],
+                 fin: '#c4cdd5', finDead: '#55595e', jaw: '#cfd7de', wrinkle: 'rgba(90,105,120,0.28)', scar: '120,132,145' } },
 
   // Testing only. noDeath: dying heals you and puts you back at the surface above where you died
   // (respawnInvuln s of invulnerability). Set noDeath to false for the real game.

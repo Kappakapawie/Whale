@@ -815,12 +815,12 @@ function drawWhaleModel(ctx, w, mode, px) {
 
   const alive = w.alive;
   const g = ctx.createLinearGradient(0, -30, 0, 27);
-  g.addColorStop(0, alive ? '#3f4852' : '#2a2d31'); g.addColorStop(0.45, alive ? '#68727e' : '#3a3e44');
-  g.addColorStop(0.8, alive ? '#8d97a2' : '#4a4e54'); g.addColorStop(1, alive ? '#a9b2bb' : '#55595e');
+  const SK = A.skin; // a white whale (CONFIG.whaleLook.skin): shaded back -> bright belly
+  SK.body.forEach(([at, c, dead]) => g.addColorStop(at, alive ? c : dead));
   ctx.fillStyle = g;
   flukes(); ctx.fill();
   body(); ctx.fill();
-  fin(); ctx.fillStyle = alive ? '#56606b' : '#34383d'; ctx.fill();
+  fin(); ctx.fillStyle = alive ? SK.fin : SK.finDead; ctx.fill();
 
   // lit ridge along the back (light comes from above)
   ctx.strokeStyle = 'rgba(220,235,250,0.22)'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
@@ -833,7 +833,7 @@ function drawWhaleModel(ctx, w, mode, px) {
   for (let i = 2; i <= N - 2; i++) { const p = bot[i]; i === 2 ? ctx.moveTo(p[0], p[1] - 1.5) : ctx.lineTo(p[0], p[1] - 1.5); }
   ctx.stroke();
   // wrinkled skin behind the head
-  ctx.strokeStyle = 'rgba(25,32,40,0.22)'; ctx.lineWidth = 1;
+  ctx.strokeStyle = SK.wrinkle; ctx.lineWidth = 1;
   for (let k = 0; k < 6; k++) {
     const i = 12 + k * 1.4 | 0, p = top[i], q = bot[i];
     ctx.beginPath(); ctx.moveTo(p[0], p[1] + 6); ctx.quadraticCurveTo(p[0] - 3, (p[1] + q[1]) / 2, p[0] + 1, q[1] - 6); ctx.stroke();
@@ -846,7 +846,7 @@ function drawWhaleModel(ctx, w, mode, px) {
   for (let k = 0; k < nScar; k++) {
     const sx = 40 + hash(k, 3.1) * 50, i = Math.max(1, Math.min(10, Math.round((94 - sx) / (174 / N))));
     const sy = top[i][1] + 4 + hash(k, 7.7) * (bot[i][1] - top[i][1] - 12) * 0.75;
-    ctx.strokeStyle = `rgba(215,222,228,${(0.22 + 0.2 * hash(k, 1.9)).toFixed(3)})`; ctx.lineWidth = 0.7;
+    ctx.strokeStyle = `rgba(${SK.scar},${(0.22 + 0.2 * hash(k, 1.9)).toFixed(3)})`; ctx.lineWidth = 0.7;
     if (hash(k, 5.3) < 0.55) { ctx.beginPath(); ctx.arc(sx, sy, 0.9 + hash(k, 2.2) * 1.6, 0, TAU); ctx.stroke(); } // sucker ring
     else { const a = (hash(k, 4.4) - 0.5) * 1.2, l = 5 + hash(k, 6.6) * 11; // scratch
       ctx.beginPath(); ctx.moveTo(sx, sy); ctx.quadraticCurveTo(sx - l * 0.5 * Math.cos(a), sy - l * 0.5 * Math.sin(a) + 1.5, sx - l * Math.cos(a), sy - l * Math.sin(a)); ctx.stroke(); }
@@ -864,7 +864,7 @@ function drawWhaleModel(ctx, w, mode, px) {
   ctx.fillStyle = '#f2ede2'; // teeth on top of the jaw, pointing up into the gap
   for (let k = 0; k < nT; k++) { const tx = 6 + (k + 0.5) * (jl - 10) / nT;
     ctx.beginPath(); ctx.moveTo(tx - 1, -1.2); ctx.lineTo(tx, -1.2 - tH * (0.8 + 0.4 * hash(k, 9))); ctx.lineTo(tx + 1, -1.2); ctx.fill(); }
-  ctx.fillStyle = alive ? '#5d6670' : '#3a3e44'; // the jaw itself: a long, narrow rod
+  ctx.fillStyle = alive ? SK.jaw : SK.finDead; // the jaw itself: a long, narrow rod
   ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(jl, -1.4); ctx.quadraticCurveTo(jl + 3, 0.5, jl - 1, 2.4); ctx.lineTo(4, 3.4); ctx.quadraticCurveTo(-2, 1, 0, -2); ctx.fill();
   ctx.fillStyle = 'rgba(220,230,238,0.35)'; ctx.fillRect(6, 1.2, jl - 10, 1); // pale underside
   ctx.restore();
