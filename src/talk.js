@@ -74,8 +74,8 @@ function updateTalk(game, dt) {
         else { tk.phase = 'spell'; tk.t = 0; tk.tries++; } // try again
       }
       break;
-    case 'done': // swim away and come back to talk again
-      if (d > R * T.leaveMult) { tk.phase = 'idle'; tk.t = 0; tk.tries = 0; }
+    case 'done': // swim out of talk range (a little past it) and come back to talk again
+      if (d > R * T.rearmMult) { tk.phase = 'idle'; tk.t = 0; tk.tries = 0; }
       break;
   }
 }
