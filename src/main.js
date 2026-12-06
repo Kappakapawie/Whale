@@ -692,11 +692,12 @@ class Game {
     window.addEventListener('keydown', e => {
       this.sfx.ensure(); this.lastInputT = this.time; // (for AFK checks - the Gobble)
       if (keyMap[e.code]) { this.input[keyMap[e.code]] = true; e.preventDefault(); }
-      if (e.code === 'Space') { this.input.beamHeld = true; e.preventDefault(); }
+      if (e.code === 'Space') { if (this.state !== 'upgrades') this.input.beamHeld = true; e.preventDefault(); }
       if (e.code === 'KeyE') this.input.burstHeld = true;
       if (e.code === 'KeyM') this.sfx.toggleMute();
-      if (this.state === 'upgrades' && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) { // pick one of the three choices
-        const r = this.menuRects[+e.code.slice(5) - 1];
+      if (this.state === 'upgrades' && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Space'].includes(e.code)) { // pick one of the three choices
+        // (Space takes the default choice: the dot you hover, else choice 1)
+        const r = this.menuRects[e.code === 'Space' ? (this.evoDefault || 0) : +e.code.slice(5) - 1];
         if (r && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
       }
       if (e.code === 'KeyF') this.showChain = !this.showChain; // full food chain panel

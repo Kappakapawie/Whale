@@ -1272,7 +1272,7 @@ function drawUpgradeMenu(ctx, game) {
     ? `${pts}  ·  ${choices.length === 1 && choices[0].id === CONFIG.upgradeRoot ? 'your first evolution: Breach Strike' : 'choose one of the three below'}`
     : w.points > 0 ? `${pts}  ·  nothing you can afford right now` : 'No upgrade points - grow your diet and finish quests to earn them', 28, 66);
   ctx.textAlign = 'right'; hudFont(ctx, 12); ctx.fillStyle = '#6f8aa0';
-  ctx.fillText('hover a skill to read it  ·  1 / 2 / 3 or click a choice  ·  U / Esc to close', W - 28, 44);
+  ctx.fillText('hover a skill to read it  ·  Space, 1 / 2 / 3 or click a choice  ·  U / Esc to close', W - 28, 44);
 
   // layout: the tree fits a 820 x 470 box above the choice row
   const bottom = 128, k = Math.max(0.45, Math.min(W / 840, (H - 84 - bottom) / 470));
@@ -1416,6 +1416,10 @@ function drawUpgradeMenu(ctx, game) {
   const dy = H - 74, gap = Math.min(220, (W - 80) / 3), dx0 = W / 2 - (choices.length - 1) * gap / 2;
   ctx.strokeStyle = 'rgba(127,227,240,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(40, H - bottom + 8); ctx.lineTo(W - 40, H - bottom + 8); ctx.stroke();
   if (!choices.length) { hudFont(ctx, 14); ctx.textAlign = 'center'; ctx.fillStyle = '#8fd18f'; ctx.fillText('Every level you can buy is bought - the last levels of each skill only come from quest rewards.', W / 2, dy); }
+  // the default choice (Space): the dot under the mouse, else the first one
+  let defIdx = 0;
+  choices.forEach((u, i) => { const x = dx0 + i * gap; if (Math.hypot(mx - x, my - dy) < 32 || (mx > x - gap / 2 + 10 && mx < x + gap / 2 - 10 && my > dy - 32 && my < H - 8)) defIdx = i; });
+  game.evoDefault = defIdx;
   choices.forEach((u, i) => {
     const x = dx0 + i * gap, r = 24, hov = Math.hypot(mx - x, my - dy) < r + 8 || (mx > x - gap / 2 + 10 && mx < x + gap / 2 - 10 && my > dy - r - 8 && my < H - 8);
     const can = w.canAfford(u) && atSurface, c = u.mystery ? '#d8b8ff' : HUD.food, cost = w.costOf(u);
@@ -1429,6 +1433,9 @@ function drawUpgradeMenu(ctx, game) {
     hudFont(ctx, 18, true, true); ctx.textAlign = 'center'; ctx.fillStyle = HUD.ink; ctx.fillText(String(i + 1), x, dy + 6);
     hudFont(ctx, 14, false, true); ctx.fillStyle = HUD.ink; ctx.fillText(u.name, x, dy + r + 22);
     hudFont(ctx, 12, true); ctx.fillStyle = w.canAfford(u) ? c : '#c07a6a'; ctx.fillText(u.mystery ? `${cost} ◆` : `${cost} pt${cost === 1 ? '' : 's'}`, x, dy + r + 40);
+    if (i === defIdx && can) { hudFont(ctx, 10, true, true); const tw = ctx.measureText('SPACE').width + 12; // Space buys this one
+      ctx.fillStyle = 'rgba(255,209,102,0.16)'; roundRect(ctx, x - tw / 2, dy - r - 26, tw, 15, 4); ctx.fill();
+      ctx.fillStyle = c; ctx.fillText('SPACE', x, dy - r - 15); }
     ctx.globalAlpha = 1;
     game.menuRects.push({ x: x - gap / 2 + 10, y: dy - r - 8, w: gap - 20, h: H - 8 - (dy - r - 8), upgrade: u });
   });

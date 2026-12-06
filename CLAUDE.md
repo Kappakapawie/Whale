@@ -426,7 +426,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   around the whale's body (`skin`, an offset of the body outline, gold/blue), and while it is a choice or hovered the next
   layer shows as a dashed pulsing preview. The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
   every skill that is not one of them is dimmed to `dim` (0.14) and the chosen ones pulse with a 1/2/3 badge. Hovering
-  a dot draws a line to its node and rings it; clicking a dot, its node, or 1/2/3 buys it. A level going up sends a gold
+  a dot draws a line to its node and rings it; clicking a dot, its node, or 1/2/3 buys it. SPACE buys the DEFAULT choice (a small SPACE tag above it): the dot
+  under the mouse, else choice 1 (`game.evoDefault`); Space doesn't fire sonar while the menu is open. A level going up sends a gold
   ping from its node (`game.evoPings`). Underwater (read only) nothing is dimmed.
 - **Sprint has no cooldown, it costs food**: hold Shift to sprint while FOOD is above `sprintMinEnergy` (the white
   mark on the bar). It burns `sprintEnergyDrain` 11.25/s (it was 22.5 - too punishing early) - ~6 s from a full bar at
