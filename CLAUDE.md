@@ -404,12 +404,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   `feedbackEvery` (2nd) bite. A perfect power bite (Crushing Bite) plays a jaw animation (`grab.crunch`,
   `whale.crunchT`, `drawWhaleModel`): the lower jaw gapes wide, then slams shut a little past closed.
 - **Skill tree + three choices.** BREACH STRIKE is the ROOT of the whole tree (`CONFIG.upgradeRoot`, drawn as a bar
-  above the grid): the 8 main skills are nested under it (`requires: 'breach'`), so none of them can have more levels
+  above the grid): the 7 main skills are nested under it (`requires: 'breach'`), so none of them can have more levels
   than Breach Strike. A new whale STARTS with 1 level of it (`rootStart`, a bought level - it can breach at once) and
-  until it has `rootForceTo` (2) levels it is the ONLY Evolve choice: the first point (+ the bonus) buys rank 2 (cost 2). The 8 MAIN skills have skills nested under them (`requires`): Lungs
-  (Efficient Lungs, Deep Breath), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Recovery, Thick Skin), Big
+  until it has `rootForceTo` (2) levels it is the ONLY Evolve choice: the first point (+ the bonus) buys rank 2 (cost 2). The 7 MAIN skills have skills nested under them (`requires`): Lungs
+  (Efficient Lungs, Deep Breath, Pressure Tolerance), Agility (Fluke Power, Sprint Muscles, Sprint Efficiency, Momentum), Blubber (Recovery, Thick Skin, Surface Agility), Big
   Stomach (Slow Metabolism), Jaws (Crushing Bite), Rapid Clicks (Sonar Reach, Wide Beam, Quiet Clicks, Echo Memory), Echo Focus
-  (Echo Intention, Quick Learner, Echo Hunter), Pressure Tolerance (Surface Agility), plus the Sentient
+  (Echo Intention, Quick Learner, Echo Hunter), plus the Sentient
   category (mystery upgrades, paid in ◆: Second Chance). A nested skill can never have more
   levels than its main skill (`Whale.upgradeCap`/`canBuy`). A whole category you have NO levels in is forced into
   the three Evolve choices first. (`requiresFull` - "needs X maxed first" - still works for any upgrade, but none
@@ -419,7 +419,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   choices from what you can level now (`evolveChoices`, rerolled after every pick; keys 1/2/3 or click).
   **The Evolve screen is "whale at the centre"** (`drawUpgradeMenu`, `CONFIG.evolveUI`): your whale's real faint
   outline (`drawWhaleModel` 'outline', swimming in place) in the middle of sonar rings; BREACH STRIKE sits in the middle
-  of the whale and its gold pulse rings stay INSIDE the body (clipped to the outline); the 8 main skills + Sentient sit
+  of the whale and its gold pulse rings stay INSIDE the body (clipped to the outline); the 7 main skills + Sentient sit
   on an inner ring (`angle`), each joined by a dotted leader line to its body part (`anchor`), nested skills on the
   outer ring. Levels show as tight RINGS around a skill's circle, one per level (`levelRing`: gold bought, blue from
   quests) - a maxed skill has 4 rings; no level squares. BLUBBER is the skin: each of its levels also adds an outline layer

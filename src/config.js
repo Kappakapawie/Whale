@@ -153,18 +153,19 @@ const CONFIG = {
     skin: { id: 'blubber', gap: 3.5, width: 1.5 }, // Blubber = the skin: one outline layer around the whale per level
     lungs: { id: 'lungs', at: [31, -9], size: [15, 9], breathe: 1.3, breatheAmp: 0.06 }, // Lungs glow in the chest, per level
     levelRing: { gap: 3, width: 1.4 }, // one tight ring around a skill per level it has: gold bought, blue from quests
-    angle: { rapid: 0, jaws: 30, sentient: 62, stomach: 98, pressure: 140, agility: 180, blubber: -136, lungs: -94, focus: -50 },
+    angle: { rapid: 0, jaws: 32, sentient: 72, stomach: 120, agility: 180, blubber: -136, lungs: -92, focus: -46 },
     anchor: { breach: [-8, -3], rapid: [91, -2], focus: [63, -14], jaws: [60, 17], lungs: [31, -9], stomach: [-14, 16],
-              blubber: [-38, -14], pressure: [-60, 3], agility: [-95, 0], sentient: [30, 3] },
+              blubber: [-38, -14], agility: [-95, 0], sentient: [30, 3] },
   },
   upgrades: [
     // Few but strong levels (max 4: 2 bought + 2 from quests): points are scarce, so every level should be felt.
-    // BREACH STRIKE is the ROOT of the whole tree (upgradeRoot): the 8 main skills are nested under it, so none of them
+    // BREACH STRIKE is the ROOT of the whole tree (upgradeRoot): the 7 main skills are nested under it, so none of them
     // can have more levels than Breach Strike.
     { id: 'breach',     name: 'Breach Strike',   desc: 'Leap out and smash whaling ships; a leap refills air +50% faster', stat: 'breachPower', add: 1, max: 4, cost: 6 },
     { id: 'lungs',      name: 'Lungs',           desc: '+40% max air',          stat: 'maxOxygen', mult: 1.4, max: 4, cost: 5, requires: 'breach' },
     { id: 'efflungs',   name: 'Efficient Lungs', desc: '-24% air use',          stat: ['oxygenDrain', 'sprintOxygenDrain'], mult: 0.76, max: 4, cost: 6, requires: 'lungs' },
     { id: 'breath',     name: 'Deep Breath',     desc: '+60% air refill speed', stat: 'oxygenRefill', mult: 1.6, max: 4, cost: 4, requires: 'lungs' },
+    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+30% max dive depth', stat: 'maxDepth', mult: 1.3, max: 4, cost: 6, requires: 'lungs' },
     { id: 'agility',    name: 'Agility',         desc: '+40% turn speed',       stat: 'turnRate', mult: 1.4, max: 4, cost: 4, requires: 'breach' },
     { id: 'fluke',      name: 'Fluke Power',     desc: '+20% swim speed',       stat: ['maxSpeed', 'accel'], mult: 1.2, max: 4, cost: 8, requires: 'agility' },
     { id: 'sprint',     name: 'Sprint Muscles',  desc: '+11% sprint speed',     stat: 'sprintMultiplier', add: 0.36, max: 4, cost: 6, requires: 'agility' }, // (nerfed by 1/4: was 0.48)
@@ -175,6 +176,7 @@ const CONFIG = {
     { id: 'blubber',    name: 'Blubber',         desc: '+40% max health',       stat: 'maxHealth', mult: 1.4, max: 4, cost: 6, requires: 'breach' },
     { id: 'healing',    name: 'Recovery',        desc: '+40% health regen',     stat: 'regenRate', mult: 1.4, max: 4, cost: 5, requires: 'blubber' },
     { id: 'skin',       name: 'Thick Skin',      desc: '-20% damage taken',     stat: 'damageTaken', mult: 0.8, max: 4, cost: 8, requires: 'blubber' },
+    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'blubber' },
     { id: 'stomach',    name: 'Big Stomach',     desc: '+40% max energy',       stat: 'maxEnergy', mult: 1.4, max: 4, cost: 5, requires: 'breach' },
     { id: 'metabolism', name: 'Slow Metabolism', desc: '-24% energy use',       stat: ['energyDrain', 'sprintEnergyDrain'], mult: 0.76, max: 4, cost: 6, requires: 'stomach' },
     { id: 'jaws',       name: 'Jaws',            desc: '+20% bite damage',      stat: 'bite', mult: 1.2, max: 4, cost: 10, requires: 'breach' },
@@ -189,8 +191,6 @@ const CONFIG = {
     { id: 'hunter',     name: 'Echo Hunter',     desc: '+10% speed while you chase prey you know fully (100% scanned) with your mouse on its echo', stat: 'hunterBoost', add: 0.1, max: 4, cost: 6, requires: 'focus' },
     { id: 'memory',     name: 'Echo Memory',     desc: '+40% echo duration, +3 s Echo Lock time', stat: 'echoLifeMult', mult: 1.4, max: 4, cost: 4, requires: 'rapid',
       also: [{ stat: 'lockTime', add: 3 }] },
-    { id: 'pressure',   name: 'Pressure Tolerance', desc: '+30% max dive depth', stat: 'maxDepth', mult: 1.3, max: 4, cost: 6, requires: 'breach' },
-    { id: 'surface',    name: 'Surface Agility', desc: '+30% speed while at the surface', stat: 'surfaceSpeedMult', mult: 1.3, max: 4, cost: 5, requires: 'pressure' },
     // SENTIENT: the category of MYSTERY upgrades - bought with mystery points (◆, whale.mystery: balloon harvests, Gobble's
     // reef), never from quests, not part of the save presets. `category`: a heading in the tree, not a skill itself (its
     // nested skills aren't capped by it). mysteryCost: ◆ per rank.

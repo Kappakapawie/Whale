@@ -1239,7 +1239,7 @@ function drawFoodChain(ctx, game) {
 // Evolve menu: spend scarce upgrade points (1 point = 1 level). Quest rewards show as bonus levels.
 // Evolve: three random choices from the skills you can level now (game.evolveChoices, rerolled after each pick; skill
 // categories you have nothing in yet are forced in first), and
-// the skill tree below them - 8 main skills, each with its nested skills (which can't pass the main skill's level).
+// the skill tree below them - 7 main skills, each with its nested skills (which can't pass the main skill's level).
 function evolveChoices(game) {
   const w = game.whale;
   const R = CONFIG.upgrades.find(u => u.id === CONFIG.upgradeRoot);
@@ -1390,7 +1390,7 @@ function drawUpgradeMenu(ctx, game) {
       link(mp, p, kd); node(kd, p, Math.max(6, 7 * k));
       const kr = outR(kd, Math.max(6, 7 * k)), cs = Math.cos(d * Math.PI / 180), right = cs > 0.2, left = cs < -0.2, sk = st(kd);
       const c = sk === 'lock' ? '#5a768a' : kd.mystery ? '#d8b8ff' : '#a9c8dc';
-      if (kids.length > 1 || right || left) { hudFont(ctx, ks); const tw = ctx.measureText(kd.name).width; let r2 = cs >= 0; if (r2 && p[0] + kr + 5 + tw > W - 6) r2 = false; else if (!r2 && p[0] - kr - 5 - tw < 6) r2 = true;
+      if ((kids.length > 1 && Math.abs(cs) > 0.12) || right || left) { hudFont(ctx, ks); const tw = ctx.measureText(kd.name).width; let r2 = cs >= 0; if (r2 && p[0] + kr + 5 + tw > W - 6) r2 = false; else if (!r2 && p[0] - kr - 5 - tw < 6) r2 = true;
         label(kd, p[0] + (r2 ? kr + 5 : -kr - 5), p[1] + 4, r2 ? 'left' : 'right', ks, false, c); }
       else label(kd, p[0], p[1] + (Math.sin(d * Math.PI / 180) > 0 ? kr + 13 : -kr - 6), 'center', ks, false, c);
       ctx.globalAlpha = 1; });
