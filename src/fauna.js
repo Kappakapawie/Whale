@@ -195,7 +195,7 @@ class Swimmer extends Creature {
 // Coasts are the beach segments of the world (World.coastNear / beachesIn).
 
 // Land on the horizon above a coast: beach, dunes, palms and parasols.
-function drawCoastLand(ctx, x0, x1, t, world) {
+function drawCoastLand(ctx, x0, x1, t, world, game) {
   for (const b of world.beachesIn(x0 - 400, x1 + 400)) {
     const L = b.cx - b.half + 150, R = b.cx + b.half - 150;
     if (R < x0 || L > x1) continue;
@@ -218,7 +218,116 @@ function drawCoastLand(ctx, x0, x1, t, world) {
         ctx.beginPath(); ctx.moveTo(x - 30, -48); ctx.quadraticCurveTo(x, -72, x + 30, -48); ctx.closePath(); ctx.fill();
       }
     }
+    if (game) for (const p of beachPeople(game, b)) drawBeachPerson(ctx, game, p, t);
   }
+}
+
+// ---------------------------------------------------------------- beach ball (CONFIG.beachBall)
+// The people standing on a beach's sand (fixed per beach; gone while you are wanted).
+function beachPeople(game, b) {
+  if (game.wanted >= CONFIG.swimmers.hideAtWanted) return [];
+  const B = CONFIG.beachBall, L = b.cx - b.half + 250, R = b.cx + b.half - 250;
+  const n = B.people[0] + Math.floor(hash(b.cx, 11) * (B.people[1] - B.people[0] + 1)), out = [];
+  for (let i = 0; i < n; i++) {
+    const x = L + (R - L) * (i + 0.5 + (hash(b.cx, 20 + i) - 0.5) * 0.6) / n;
+    out.push({ x, y: -40, radius: 24, id: `${Math.round(b.cx)}:${i}`, col: ['#e8743c', '#3c8fe8', '#e8d23c', '#d14f9a', '#4fbf7a'][Math.floor(hash(b.cx, 40 + i) * 5)],
+               skin: ['#f1c9a0', '#c98e62', '#8a5a3a', '#e8b48a'][Math.floor(hash(b.cx, 60 + i) * 4)] });
+  }
+  return out;
+}
+function drawBeachPerson(ctx, game, p, t) {
+  const ball = game.beachBall, holds = ball && ball.heldBy === p.id;
+  const watching = ball && !ball.heldBy && ball.y < -20 && ball.vy > 0 && Math.abs(ball.x - p.x) < 300;
+  const x = p.x, foot = -16, k = hash(p.x, 3);
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = p.skin; ctx.lineWidth = 4; // legs
+  ctx.beginPath(); ctx.moveTo(x - 4, foot); ctx.lineTo(x - 3, foot - 16); ctx.moveTo(x + 4, foot); ctx.lineTo(x + 3, foot - 16); ctx.stroke();
+  ctx.fillStyle = p.col; ctx.fillRect(x - 6, foot - 34, 12, 19); // body (swimsuit)
+  // arms: up while catching / holding the ball, otherwise a slow idle wave now and then
+  const wave = Math.max(0, Math.sin(t * 0.7 + k * 20)) > 0.9 ? Math.sin(t * 9) * 0.5 : 0;
+  const up = holds || watching;
+  ctx.strokeStyle = p.skin; ctx.lineWidth = 3.5; ctx.beginPath();
+  if (up) { ctx.moveTo(x - 6, foot - 31); ctx.lineTo(x - 9, foot - 50); ctx.moveTo(x + 6, foot - 31); ctx.lineTo(x + 9, foot - 50); }
+  else { ctx.moveTo(x - 6, foot - 31); ctx.lineTo(x - 10, foot - 18); ctx.moveTo(x + 6, foot - 31); ctx.lineTo(x + 12 + wave * 6, foot - 44 + (wave ? 0 : 26)); }
+  ctx.stroke();
+  ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(x, foot - 41, 6, 0, TAU); ctx.fill(); // head
+  ctx.restore();
+}
+// A ball floats off a beach now and then. Bump it into the air (in the direction you look) to the people on the sand.
+function updateBeachBall(game, dt) {
+  const B = CONFIG.beachBall, w = game.whale, ball = game.beachBall;
+  if (game.cosmic) { game.beachBall = null; return; }
+  if (!ball) return;
+  if (Math.abs(ball.x - w.x) > game.despawnRadius() || !game.world.beachesIn(ball.x - 3000, ball.x + 3000).length) { game.beachBall = null; return; }
+  ball.bumpT -= dt;
+  if (ball.heldBy) { // a beachgoer holds it up, then throws it back into the sea
+    ball.holdT -= dt;
+    if (ball.holdT <= 0) {
+      const dir = w.x > ball.x ? 1 : -1, sp = rand(B.throwBack[0], B.throwBack[1]);
+      ball.heldBy = null; ball.vx = dir * sp * 0.7; ball.vy = -sp * 0.7; ball.peak = 0; ball.thrown = true;
+    }
+    return;
+  }
+  const surf = waveY(ball.x, game.time);
+  if (ball.y < surf - 1) { // in the air
+    ball.vy += B.gravity * dt; ball.vx *= Math.exp(-B.airDrag * dt);
+    ball.peak = Math.min(ball.peak, ball.y);
+    // a beachgoer catches it when it comes down close to them
+    if (!ball.thrown && ball.vy > 0 && ball.y > -110 && ball.y < -15 && -ball.peak >= B.catchMinHeight) {
+      for (const b of game.world.beachesIn(ball.x - 400, ball.x + 400)) for (const p of beachPeople(game, b)) {
+        if (Math.abs(ball.x - p.x) > B.catchReach) continue;
+        ball.heldBy = p.id; ball.x = p.x; ball.y = p.y - 34; ball.vx = 0; ball.vy = 0; ball.holdT = B.holdTime;
+        game.speak(p, pick(B.cheers));
+        if (!ball.paid) {
+          ball.paid = true; w.mystery = (w.mystery || 0) + B.mystery;
+          game.say(`The beachgoers caught your pass! +${B.mystery} mystery point ◆`, 4, '#d8b8ff');
+          game.think(pick(B.thanks), 1.5);
+        }
+        return;
+      }
+    }
+  } else { // floating: buoyancy holds it at the wavy surface, the water slows it
+    if (ball.vy > 250) for (let i = 0; i < 6; i++) game.particles.push({ x: ball.x, y: surf, vx: rand(-80, 80), vy: rand(-220, -90), life: 0.6, max: 0.6, size: rand(1.5, 3) });
+    if (ball.vy > 0) ball.thrown = false; // back in the water: playable again
+    const target = surf - B.radius * 0.35 + Math.sin(game.time * 2 + ball.ph) * B.bob;
+    ball.vy += ((target - ball.y) * B.buoyancy - ball.vy * B.waterDrag) * dt; // a springy float
+    ball.vx *= Math.exp(-B.waterDrag * dt);
+    ball.peak = 0;
+  }
+  // the whale bumps it in the direction it is looking
+  if (w.alive && ball.bumpT <= 0) {
+    const [ax, ay, bx, by] = whaleAxis(w), [cx, cy] = closestOnSeg(ball.x, ball.y, ax, ay, bx, by);
+    if (dist(ball.x, ball.y, cx, cy) < B.radius + 28 * w.bodyScale()) {
+      const sp = B.bumpSpeed * Math.pow(w.size, B.bumpSizeExp) + B.bumpPerSpeed * Math.hypot(w.vx, w.vy);
+      ball.vx = Math.cos(w.angle) * sp; ball.vy = Math.min(Math.sin(w.angle) * sp, -sp * B.minUp);
+      ball.bumpT = B.bumpCooldown; ball.thrown = false; ball.y = Math.min(ball.y, surf - 2);
+      game.sfx.tone(520, 380, 0.12, 0.05, 'sine'); // a soft rubbery boing
+    }
+  }
+  ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+  ball.spin += ball.vx * dt / B.radius;
+}
+function spawnBeachBall(game, cx, half, minD) {
+  const B = CONFIG.beachBall, w = game.whale;
+  if (game.beachBall || Math.random() > B.spawnChance) return;
+  const x = cx + rand(-0.6, 0.6) * half;
+  if (Math.abs(x - w.x) < minD) return;
+  game.beachBall = { x, y: 0, vx: 0, vy: 0, spin: 0, ph: rand(0, TAU), bumpT: 0, peak: 0, heldBy: null, paid: false };
+}
+function drawBeachBall(ctx, game) {
+  const B = CONFIG.beachBall, b = game.beachBall;
+  if (!b) return;
+  const r = B.radius, n = B.colors.length;
+  ctx.save(); ctx.translate(b.x, b.y);
+  for (let i = 0; i < n; i++) { // coloured panels, spinning as it rolls and flies
+    ctx.fillStyle = B.colors[i]; ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, b.spin + i * TAU / n, b.spin + (i + 1) * TAU / n); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, TAU); ctx.fill();
+  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r); // round shading
+  g.addColorStop(0, 'rgba(255,255,255,0.45)'); g.addColorStop(0.6, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,0.3)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+  ctx.restore();
 }
 
 // ---------------------------------------------------------------- seabed decorations

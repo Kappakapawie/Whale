@@ -137,7 +137,7 @@ function drawGame(game) {
   } else {
   if (y0 < waveMax()) {
     ctx.setTransform(1, 0, 0, 1, 0, 0); drawSky(ctx, game, W, H); ctx.setTransform(z, 0, 0, z, -cx * z, -cy * z);
-    drawCoastLand(ctx, x0, x1, t, game.world);
+    drawCoastLand(ctx, x0, x1, t, game.world, game);
   }
   // the water body: its top is the moving wave surface (waveY), so the sky shows in the troughs
   const seaPath = () => { ctx.beginPath();
@@ -265,9 +265,14 @@ function drawGame(game) {
   // The sea surface: the wave line, its bright underside and foam on the crests
   if (y0 < CONFIG.surface.sheen + waveMax() && !game.cosmic) drawSeaSurface(ctx, game, x0, x1, px, t);
 
+  drawBeachBall(ctx, game); // a beach ball off the coast (CONFIG.beachBall)
   // Spout / particles
   for (const p of game.particles) {
-    ctx.fillStyle = p.spark ? `rgba(230,180,255,${(p.life / p.max).toFixed(3)})` : `rgba(235,245,255,${(p.life / p.max) * 0.7})`;
+    if (p.foam) { // flat white foam on the surface, fading as it spreads
+      ctx.fillStyle = `rgba(240,248,255,${(0.55 * p.life / p.max).toFixed(3)})`;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, p.size, p.size * 0.22, 0, 0, TAU); ctx.fill(); continue;
+    }
+    ctx.fillStyle = p.spark ? `rgba(230,180,255,${(p.life / p.max).toFixed(3)})` : `rgba(235,245,255,${Math.min(1, p.life / p.max * (p.drop ? 1.3 : 1)) * (p.drop ? 0.85 : 0.7)})`;
     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill();
   }
 

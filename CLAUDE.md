@@ -723,6 +723,12 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   breaching, hitting a whaling ship damages it (ships have `ship.hp`; a hull bar shows damage); at 0 hp it lists over
   and sinks, leaving wreckage, and raises your WANTED level. Level 3 sinks a ship in about three leaps. Without the
   upgrade you only bump off ships.
+- **Beach ball** (`CONFIG.beachBall`, fauna.js `spawnBeachBall`/`updateBeachBall`/`drawBeachBall`/`beachPeople`): now and
+  then a ball floats off a beach. Touching it bumps it into the air in the direction the whale is looking. People stand
+  on the sand (drawn in `drawCoastLand`, gone while you are wanted); one catches it if it comes down near them after a
+  real lob, cheers (speech) and the first catch of each ball gives +1 mystery point. They throw it back after a while.
+- **Splashes** (`CONFIG.splash`, `Game.surfaceSplash`): every fast surface crossing (leaping out, landing back) throws a
+  crown of droplets plus spray, leaves foam spreading on the waves and, on landing, bubbles under the water.
 - **The water the whale pushes** (`CONFIG.flow`, life.js `whaleFlowAt`/`pushKelp`): near its body the water is
   carried along and pushed out sideways. These are invisible movement vectors (never drawn) used only to move the
   kelp: strands are dragged by the water and spring back slowly and a little past rest, so they float; shallow seabed

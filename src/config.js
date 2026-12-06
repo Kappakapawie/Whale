@@ -775,6 +775,24 @@ const CONFIG = {
 
   // Coasts are the 'beach' segments (CONFIG.segments): shallow plateaus with a beach on the horizon.
   // Human swimmers at coasts. Edible - but every one you eat raises your WANTED level.
+  // Splashes (Game.surfaceSplash): whenever the whale crosses the surface faster than minSpeed (leaving the water
+  // or landing back in it) it throws up a crown of droplets (drops x size, scaled by speed / refSpeed up to maxK),
+  // fine spray, white foam that spreads and fades on the surface (foam, foamLife s) and, when it lands, a cloud of
+  // bubbles under the water. Droplets fall at `gravity` and vanish into the sea with a little foam.
+  splash: { minSpeed: 40, refSpeed: 220, maxK: 2.2, drops: 70, spray: 40, foam: 14, foamLife: [2, 3.5], bubbles: 40,
+            crownSpeed: [60, 300], crownUp: [180, 560], gravity: 900 },
+  // Beach ball (fauna.js updateBeachBall/drawBeachBall/beachPeople): sometimes (spawnChance per population check) a ball
+  // floats in the water off a beach. Touching it bumps it into the air in the direction the whale is LOOKING, at
+  // bumpSpeed x size^bumpSizeExp (+ bumpPerSpeed x your speed), always at least minUp of that upward. The people on
+  // the sand (people per beach) catch it when it comes down within catchReach of one of them after rising at least
+  // catchMinHeight: they hold it up and cheer, and the first catch of each ball gives `mystery` mystery points.
+  // After holdTime s they throw it back into the sea (throwBack speed). Nobody plays while you are wanted.
+  beachBall: { spawnChance: 0.35, radius: 13, bob: 2, gravity: 900, airDrag: 0.12, waterDrag: 2.5, buoyancy: 40,
+               bumpSpeed: 470, bumpSizeExp: 0.3, bumpPerSpeed: 1.2, minUp: 0.6, bumpCooldown: 0.4,
+               people: [3, 5], catchReach: 70, catchMinHeight: 80, holdTime: 3.5, throwBack: [260, 380], mystery: 1,
+               colors: ['#e8473c', '#f6f2e8', '#2f7de1', '#f6f2e8', '#f5c531', '#f6f2e8'],
+               cheers: ['Nice pass, whale!', 'Woohoo! Again!', 'Did you SEE that?!', 'The whale wants to play!', 'Best. Beach day. Ever.'],
+               thanks: ['That was fun.', 'They liked that.', 'Humans can be nice too.'] },
   swimmers: { count: 5, depthMin: 6, depthMax: 20, speed: 12, fleeSpeed: 30, energy: 12, score: 5, length: 68, hideAtWanted: 2 },
   // GTA-style wanted level: each eaten swimmer adds a star (max 5). Each star brings shipsPerStar extra whaling
   // ships, raises their aggression (heat), and from trackAlwaysAt stars they track you even underwater.

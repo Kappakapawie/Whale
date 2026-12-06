@@ -29,6 +29,7 @@ class Game {
     if (stage > 1) this.applyStage(stage);
     this.prey = []; this.groups = []; this.pods = []; this.orcas = [];
     this.ships = []; this.harpoons = []; this.particles = []; this.popups = [];
+    this.beachBall = null; // CONFIG.beachBall
     this.speech = []; this.speechQueue = []; this.greetT = 0; this.thoughtT = 10; // speech system
     this.gore = { blobs: [], chunks: [] };
     this.subs = []; this.torpedoes = []; // submarines (subs.js)
@@ -520,6 +521,7 @@ class Game {
         if (dist(x, y, w.x, w.y) < minD) continue;
         this.swimmers.push(new Swimmer(x, y, cx, half));
       }
+      spawnBeachBall(this, cx, half, minD); // sometimes a ball floats off the beach
     }
   }
 
@@ -1073,6 +1075,8 @@ class Game {
     const w = this.whale, s = w.stats, B = CONFIG.breach, lv = s.breachPower;
     this.breachCool = Math.max(0, (this.breachCool || 0) - dt);
     if (this.cosmic || !w.alive) return;
+    // any surface crossing splashes: leaping out (prevY > 0 >= y) and landing back in (prevY <= 0 < y)
+    if ((prevY > 0) !== (w.y > 0) && Math.abs(w.vy) > CONFIG.splash.minSpeed) this.surfaceSplash(w.x, w.size, w.vx, w.vy, w.y > 0);
     if (lv > 0 && prevY > 0 && w.y <= 0 && w.vy < -B.minExitSpeed && this.breachCool <= 0) {
       const hM = B.heightM[Math.min(B.heightM.length, Math.round(lv)) - 1], h = hM / CONFIG.bodyMetersPerUnit * w.bodyScale() / CONFIG.growth.bodyEnd;
       w.vy = Math.min(w.vy, -Math.sqrt(2 * CONFIG.whale.airGravity * h)); // a leap of a set height (not stacked on your speed)
@@ -1107,6 +1111,33 @@ class Game {
       this.particles.push({ x: x + rand(-60, 60) * z, y: 0, vx: rand(-120, 120) * z, vy: rand(-380, -120) * Math.sqrt(z),
         life: rand(0.5, 1.1), max: 1.1, size: rand(2, 4) * z });
     }
+  }
+
+  // A big splash where the whale breaks the surface (CONFIG.splash): a crown of droplets thrown out to both sides,
+  // fine spray, foam spreading on the water and, when it lands (`entering`), bubbles dragged down with it.
+  surfaceSplash(x, size, vx, vy, entering) {
+    const S = CONFIG.splash, z = Math.pow(size, 0.8), k = clamp(Math.abs(vy) / S.refSpeed, 0.4, S.maxK), bz = this.whale.bodyScale();
+    const span = 70 * bz; // about the width of the body breaking the water
+    for (let i = 0, n = Math.round(S.drops * k * Math.sqrt(size)); i < n; i++) { // the crown: two sheets flung outward
+      const side = Math.random() < 0.5 ? -1 : 1, out = rand(S.crownSpeed[0], S.crownSpeed[1]) * k;
+      this.particles.push({ x: x + rand(-span, span), y: rand(-4, 2), vx: side * out * Math.sqrt(z) + vx * 0.3,
+        vy: -rand(S.crownUp[0], S.crownUp[1]) * Math.sqrt(k * z) + (entering ? 0 : vy * 0.25), drop: true,
+        life: rand(0.8, 1.8), max: 1.8, size: rand(1.5, 4.2) * bz });
+    }
+    for (let i = 0, n = Math.round(S.spray * k); i < n; i++) { // fine mist, fast and short-lived
+      const a = -Math.PI / 2 + rand(-1.2, 1.2), sp = rand(150, 420) * k * Math.sqrt(z);
+      this.particles.push({ x: x + rand(-span, span) * 0.6, y: -2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, drop: true,
+        life: rand(0.3, 0.7), max: 0.7, size: rand(0.8, 1.6) * bz });
+    }
+    for (let i = 0, n = Math.round(S.foam * Math.min(k, 1.5)); i < n; i++) { // foam patches spreading on the surface
+      this.particles.push({ x: x + rand(-span, span) * 1.2, y: 0, vx: rand(-60, 60) * bz, vy: 0, foam: true,
+        life: rand(S.foamLife[0], S.foamLife[1]), max: S.foamLife[1], size: rand(10, 26) * bz });
+    }
+    if (entering) for (let i = 0, n = Math.round(S.bubbles * k); i < n; i++) { // air dragged under
+      this.particles.push({ x: x + rand(-span, span), y: rand(5, 140) * bz, vx: rand(-30, 30), vy: rand(-40, 10), bubble: true,
+        life: rand(0.8, 2), max: 2, size: rand(1.2, 3.5) * bz });
+    }
+    this.sfx.noise(0.5 + 0.2 * k, 0.18, 900, 0.6, Math.min(0.12, 0.05 * k), 0, 'lowpass'); // a whoosh of water
   }
 
   // ------------------------------------------------------------ gore
@@ -1206,6 +1237,7 @@ class Game {
     if (this.fauna.some(f => f.dead)) this.fauna = this.fauna.filter(f => !f.dead); // eaten by an anglerfish
     updateAlgae(this, dt); updateDrift(this, dt); updateToxic(this, dt); updateMines(this, dt); updatePilots(this, dt); updateDeepSun(this, dt); updateGobble(this, dt);
     for (const s of this.swimmers) s.update(dt, this);
+    updateBeachBall(this, dt);
     for (const c of this.carcasses) c.update(dt, this);
     this.carcasses = this.carcasses.filter(c => !c.dead);
     this.updateWanted(dt);
@@ -1233,7 +1265,16 @@ class Game {
       const [tl] = transformShape([[-80, rand(-6, 6)]], w.x, w.y, w.angle, w.bodyScale());
       this.particles.push({ x: tl[0], y: tl[1], vx: -w.vx * 0.1 + rand(-10, 10), vy: rand(-25, -10), life: rand(0.8, 1.6), max: 1.6, size: rand(1, 2.6) * w.bodyScale(), bubble: true });
     }
-    for (const p of this.particles) { if (p.bubble) { p.vy -= 10 * dt; p.vx *= Math.exp(-2 * dt); } else p.vy += 300 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    for (const p of this.particles) {
+      if (p.foam) { p.vx *= Math.exp(-1.2 * dt); p.size += 6 * dt; p.y = waveY(p.x, this.time); } // foam rides the waves
+      else if (p.bubble) { p.vy -= 10 * dt; p.vx *= Math.exp(-2 * dt); }
+      else if (p.drop) { // splash droplets fall fast and vanish into the sea (with a little foam)
+        p.vy += CONFIG.splash.gravity * dt;
+        if (p.vy > 0 && p.y > waveY(p.x, this.time)) { p.life = 0; if (Math.random() < 0.15) this.particles.push({ x: p.x, y: 0, vx: 0, vy: 0, foam: true, life: 1.2, max: 1.2, size: p.size * 2.5 }); }
+      } else p.vy += 300 * dt;
+      if (!p.foam) { p.x += p.vx * dt; p.y += p.vy * dt; } else p.x += p.vx * dt;
+      p.life -= dt;
+    }
     this.particles = this.particles.filter(p => p.life > 0);
     for (const p of this.popups) { p.y -= 30 * w.size * dt; p.life -= dt; }
     this.popups = this.popups.filter(p => p.life > 0);
