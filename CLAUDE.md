@@ -759,8 +759,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` right after the vignette; V
   toggles it): the finished world picture (darkness, echoes and glows included) is uploaded to a WebGL texture and redrawn
   in blocks of `size` screen px: each block is its average colour, but a much brighter sample wins (`keepBright`, so thin
-  sonar lines, glows and specks stay bright pixels), then posterized in HSV (`valueLevels`, `satLevels`, `hueSteps`) with a
-  light 4x4 Bayer dither (`dither`) and the blacks lifted to deep navy (`navy`, `lift`) - the dark-blue, glowing pixel
+  sonar lines, glows and specks stay bright pixels), then posterized in HSV (`valueLevels` 24, `satLevels` 12, `hueSteps` 48 - deep colour, so gradients stay smooth) with a
+  optional 4x4 Bayer dither (`dither`, 0 = off: the user found it messy - clean bands instead) and the blacks lifted to deep navy (`navy`, `lift`) - the dark-blue, glowing pixel
   look. Rendered at block resolution and scaled up without smoothing. Speech, the talk lane and the HUD are drawn after
   it and stay crisp. Without WebGL (or if the shader fails) it silently does nothing.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
