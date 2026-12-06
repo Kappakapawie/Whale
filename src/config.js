@@ -931,7 +931,7 @@ const CONFIG = {
   // per 1600 units of width. Stonefish within hideReach of one slip into it when you come within hideNotice (+ per size)
   // and stay hidden (uncatchable) until you have been gone calmTime s.
   kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [3, 6], groupSpread: 90, anchoredLen: [220, 620],
-          floatLen: [180, 420], floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
+          floatLen: [70, 160], floatWidth: 14, floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
           wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[128, 140, 52], [104, 128, 46], [146, 124, 48], [88, 116, 52]],
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
   // The water the whale pushes (life.js whaleFlowAt, pushKelp): invisible movement vectors, used only to move the kelp.
@@ -940,7 +940,7 @@ const CONFIG = {
   // (`kelpDrag` per s) and spring back (`kelpSpring`), slowly and a little past rest, so they look like they float;
   // shallow seabed kelp leans with it (`decorLean` s, at most `decorMax` units).
   flow: { radius: 300, carry: 1, spread: 0.6, kelpDrag: 2.4, kelpSpring: 0.55, kelpMax: 0.5, decorLean: 1.4, decorMax: 90 },
-  drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160, leaves: [1, 3], leafLen: [50, 120], leafWidth: [8, 15] },
+  drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160, leaves: [1, 3], leafLen: [22, 50], leafWidth: [4, 7] },
 
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
   // screen at startM, rising to perScreen[1] at fullM and below. They drift and are pushed out of your way when you swim

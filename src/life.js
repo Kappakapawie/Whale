@@ -1807,13 +1807,13 @@ function updateKelp(game, dt) {
       pts[i][0] = bx + ux * f * k.len + nx * off; pts[i][1] = by + uy * f * k.len + ny * off;
     }
     pushKelp(game, k, dt); // the water the whale pushes bends it (CONFIG.flow)
-    k.solid.poly = stripPoly(pts, K.leafWidth * 0.6, K.leafWidth * 0.25); refreshSolid(k.solid);
+    k.solid.poly = stripPoly(pts, k.wid * 0.6, k.wid * 0.25); refreshSolid(k.solid);
   }
 }
 function makeKelp(x, y, len, anchored) {
   const K = CONFIG.kelp, spine = [];
   for (let i = 0; i <= K.segments; i++) spine.push([x, y]);
-  const k = { x, y, len, anchored, ph: rand(0, TAU), spine, wid: K.leafWidth * rand(0.75, 1.25), col: K.colors[randInt(0, K.colors.length - 1)] };
+  const k = { x, y, len, anchored, ph: rand(0, TAU), spine, wid: (anchored ? K.leafWidth : K.floatWidth) * rand(0.75, 1.25), col: K.colors[randInt(0, K.colors.length - 1)] };
   k.solid = makeSolid('flora', [], null); // echoes pale blue like other plants
   return k;
 }
@@ -1939,5 +1939,5 @@ function pushKelp(game, k, dt) {
   }
   if (!moving) return;
   for (let i = 0; i <= n; i++) { k.spine[i][0] += k.off[i][0]; k.spine[i][1] += k.off[i][1]; }
-  k.solid.poly = stripPoly(k.spine, CONFIG.kelp.leafWidth * 0.6, CONFIG.kelp.leafWidth * 0.25); refreshSolid(k.solid);
+  k.solid.poly = stripPoly(k.spine, k.wid * 0.6, k.wid * 0.25); refreshSolid(k.solid);
 }

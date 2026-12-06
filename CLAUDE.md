@@ -546,12 +546,12 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   x (1 + `glowPerFish` per extra fish), up to `glowMax` x - `radGlowK`, `whale.radEaten`). The glow lasts `glowTime`
   (600 s = 10 min) after the last one (`whale.radGlowT`, `radGlowing`), then it is gone.
 - **Kelp strands** (`CONFIG.kelp`, `updateKelp`/`drawKelp`/`kelpSolids`/`stonefishHide` in life.js): long kelp in the
-  upper ocean - small forests growing up from shallow seabeds (floors under `anchorFloor`), single strands with a float
-  bulb drifting in open water - mostly at the stonefish's depths (`floatDepth` 60-700 units; only `deepShare` drift down
+  upper ocean - small forests growing up from shallow seabeds (floors under `anchorFloor`), single SMALL strands (`floatLen` 70-160, `floatWidth` 14 -
+  they were far too big) with a float bulb drifting in open water - mostly at the stonefish's depths (`floatDepth` 60-700 units; only `deepShare` drift down
   to `deepDepth`). They ECHO on sonar (solid kind `flora`, pale blue) and block the rays behind them. (They used to
   swallow sonar - kind `absorb`, still supported in sonar.js but unused.) Stonefish slip into the nearest strand when you
   come close and are out of reach (`hidden`) until you have been gone `calmTime` s, then settle back on the seabed.
-- **Drifting leaves** (`CONFIG.drift`): torn-off kelp leaves (1-3 long flat blades, `leaves`/`leafLen`/`leafWidth`) float
+- **Drifting leaves** (`CONFIG.drift`): small torn-off kelp leaves (1-3 flat blades, 22-50 long - they were too big, `leaves`/`leafLen`/`leafWidth`) float
   in the upper water, rippling and tumbling out of your way.
 - **Kelp is flat leaves** (`drawLeaf` in life.js, `kelp.leafWidth`/`wave`/`bob`/`floatTurn`/`colors`): every strand is one
   long flat blade (thin stem, broad middle, pointed tip, ruffled edge, a midrib) that TWISTS as it waves - narrowing and
@@ -770,6 +770,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   **No bands round things:** `smooth`, `glow`, `outline`/`rim` and `lineGlow` are set to 0 - the user found that they
   put a blurry band of colour around things (wide averaging smeared thin coral/kelp, halos, edge bands). Keep them off
   unless asked; each art pixel should show only what is in it.
+  **Speed:** features set to 0 cost nothing (their texture reads are skipped in the shader), blocks take 2x2 samples,
+  the line pass reads one texel per pixel and returns early on empty ones, no preserveDrawingBuffer - together ~4x
+  cheaper than the first version (measured in software GL: ~310 -> ~72 ms of shader time per frame).
   **Layers on top of the pixel art:** the light on the water (sun shafts + caustic net, `drawSurfaceLight`) is drawn after
   the pixel pass, faded by `lightAt(depth)` the way the darkness used to fade it (when the look is off it is drawn in its
   old place). The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer

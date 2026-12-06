@@ -45,7 +45,7 @@ const PIXEL_UNIFORMS = ['smoothK', 'keepBright', 'glow', 'glowFrom', 'glowRadius
 
 function pixelInit() {
   const cv = document.createElement('canvas');
-  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: false, antialias: false });
   if (!gl) { PIXEL.failed = true; return null; }
   const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
   const fs = `
@@ -66,20 +66,26 @@ ${PIXEL_GLSL_LAB}
       vec2 base = vec2(blk.x * P, res.y - (ores.y - blk.y) * P), mid = base + 0.5 * P;
       // 1. the block's colour
       vec3 sum = vec3(0.0), hi = vec3(0.0); float hl = -1.0;
-      for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
-        vec3 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 3.0); sum += c;
+      for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) { // 2x2 samples (at size 2: exactly the block's pixels)
+        vec3 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 2.0); sum += c;
         float l = lum(c); if (l > hl) { hl = l; hi = c; }
       }
-      vec3 col = sum / 9.0;
-      vec3 nR = at(mid + vec2(P, 0.0)), nL = at(mid - vec2(P, 0.0)), nU = at(mid + vec2(0.0, P)), nD = at(mid - vec2(0.0, P));
-      float W = 1.5 * P;
-      vec3 wide = (at(mid + vec2(W, W)) + at(mid + vec2(-W, W)) + at(mid + vec2(W, -W)) + at(mid + vec2(-W, -W))
-        + nR + nL + nU + nD + 2.0 * col) / 10.0;
-      if (smoothK > 0.0) col = mix(wide, col, smoothstep(smoothK, 2.5 * smoothK, length(col - wide))); // 0 = off (it smeared thin things)
+      vec3 col = sum / 4.0;
+      // neighbours: only fetched when a feature that needs them is on (smoothing, outlines/rims) - saves texture reads
+      vec3 nR = col, nL = col, nU = col, nD = col;
+      if (smoothK > 0.0 || outline > 0.0 || rim > 0.0) {
+        nR = at(mid + vec2(P, 0.0)); nL = at(mid - vec2(P, 0.0)); nU = at(mid + vec2(0.0, P)); nD = at(mid - vec2(0.0, P));
+      }
+      if (smoothK > 0.0) { // 0 = off (it smeared thin things)
+        float W = 1.5 * P;
+        vec3 wide = (at(mid + vec2(W, W)) + at(mid + vec2(-W, W)) + at(mid + vec2(W, -W)) + at(mid + vec2(-W, -W))
+          + nR + nL + nU + nD + 2.0 * col) / 10.0;
+        col = mix(wide, col, smoothstep(smoothK, 2.5 * smoothK, length(col - wide)));
+      }
       col = mix(col, hi, smoothstep(keepBright, keepBright + 0.12, hl - lum(col)));
       // 2. glow from bright neighbours
       vec3 g = vec3(0.0); float own = max(lum(col), glowFrom);
-      for (int k = 0; k < 8; k++) {
+      if (glow > 0.0) for (int k = 0; k < 8; k++) {
         float a = float(k) * PI / 4.0 + 0.39;
         for (int r = 1; r <= 2; r++) {
           vec3 c = at(mid + vec2(cos(a), sin(a)) * glowRadius * P * float(r) * 0.5);
@@ -151,7 +157,7 @@ function pixelLineLayer(ctx, game, W, H) {
 }
 function pixelLineInit() {
   const cv = document.createElement('canvas');
-  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false, alpha: true });
+  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: false, antialias: false, alpha: true });
   if (!gl) { PIXEL.lineFailed = true; return null; }
   const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
   const fs = `
@@ -168,14 +174,17 @@ function pixelLineInit() {
     void main() {
       vec2 blk = floor(gl_FragCoord.xy);
       vec2 base = vec2(blk.x * P, res.y - (ores.y - blk.y) * P), mid = base + 0.5 * P;
-      vec4 hi = vec4(0.0); float hs = -1.0;
-      for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
-        vec4 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 2.0);
-        float sc = c.a * (0.3 + lum(c.rgb)); if (sc > hs) { hs = sc; hi = c; }
+      vec4 hi = at(mid);
+      if (P > 1.5) { float hs = -1.0; // bigger line pixels: the strongest of 2x2 samples
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+          vec4 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 2.0);
+          float sc = c.a * (0.3 + lum(c.rgb)); if (sc > hs) { hs = sc; hi = c; }
+        }
       }
+      if (hi.a < 0.004 && glow <= 0.0) { gl_FragColor = vec4(0.0); return; } // empty: nothing to do
       float a = floor(hi.a * alphaSteps + 0.5) / alphaSteps;      // the fade, in steps; soft AA edges drop out: crisp pixels
       vec3 gc = vec3(0.0); float ga = 0.0;                         // glow from the line pixels around
-      for (int k = 0; k < 8; k++) {
+      if (glow > 0.0) for (int k = 0; k < 8; k++) {
         float an = float(k) * PI / 4.0 + 0.39;
         for (int r = 1; r <= 2; r++) { vec4 c = at(mid + vec2(cos(an), sin(an)) * P * float(r) * 1.2); float w = c.a / float(r); gc += c.rgb * w; ga += w; }
       }
