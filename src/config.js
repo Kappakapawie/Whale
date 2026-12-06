@@ -797,6 +797,7 @@ const CONFIG = {
           box: { w: 320, h: 110, above: 80, font: 64, bob: 3, amp: 6, dot: 9, trail: 90 },
           words: { hallo: { say: 'Hallo!', contour: [[0, 0.35], [0.14, 0.62], [0.28, 0.55], [0.44, 0.8], [0.6, 0.5], [0.76, 0.28], [0.9, 0.42], [1, 0.36]], cycles: [8, 26] } },
           hello: ['Hello!', 'Hello there!', 'Hi! Hello!'],
+          again: ['Nice talking to you, friend!'], // the opening line once you have talked with it before
           success: ['You speak dolphin! Hi hi hi!', 'Yes! Hallo, friend!', 'Eee! You said it!'],
           close: ['Almost! Try again!', 'So close! Again!'],
           fail: ['Huh? Try again!', '...what? Say it again!'],

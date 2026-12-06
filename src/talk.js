@@ -38,7 +38,7 @@ function updateTalk(game, dt) {
   }
   switch (tk.phase) {
     case 'idle':
-      if (w.alive && d < R) { tk.phase = 'hello'; tk.t = 0; game.speak(tk.dolphin, pick(T.hello)); }
+      if (w.alive && d < R) { tk.phase = 'hello'; tk.t = 0; game.speak(tk.dolphin, tk.talked ? pick(T.again) : pick(T.hello)); } // friends after the first talk
       break;
     case 'hello':
       if (tk.t >= T.helloDelay) {
@@ -72,7 +72,7 @@ function updateTalk(game, dt) {
         tk.acc = tk.n ? tk.sum / tk.n : 0; tk.phase = 'result'; tk.t = 0;
         if (tk.acc >= T.pass) { // said it: any letters still scribbled come clear one after another
           tk.revealAt.forEach((r, i) => { if (r < 0) tk.revealAt[i] = game.time + 0.12 * i; });
-          tk.ok = true; game.speak(w, T.words[tk.word].say);
+          tk.ok = true; tk.talked = (tk.talked || 0) + 1; game.speak(w, T.words[tk.word].say);
           game.speak(tk.dolphin, pick(T.success), { delay: 1.1 });
           game.think(pick(T.proud), 2.6);
         } else {
