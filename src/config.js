@@ -151,9 +151,10 @@ const CONFIG = {
   evolveUI: {
     whaleScale: 1.8, inner: [268, 150], outer: [345, 208], fan: 0.2, fanMany: 0.17, dim: 0.14, pulseEvery: 2.2,
     skin: { id: 'blubber', gap: 3.5, width: 1.5 }, // Blubber = the skin: one outline layer around the whale per level
+    lungs: { id: 'lungs', at: [31, -9], size: [15, 9], breathe: 1.3, breatheAmp: 0.06 }, // Lungs glow in the chest, per level
     levelRing: { gap: 3, width: 1.4 }, // one tight ring around a skill per level it has: gold bought, blue from quests
     angle: { rapid: 0, jaws: 30, sentient: 62, stomach: 98, pressure: 140, agility: 180, blubber: -136, lungs: -94, focus: -50 },
-    anchor: { breach: [2, -3], rapid: [91, -2], focus: [45, -13], jaws: [60, 17], lungs: [24, -13], stomach: [-14, 16],
+    anchor: { breach: [-8, -3], rapid: [91, -2], focus: [63, -14], jaws: [60, 17], lungs: [31, -9], stomach: [-14, 16],
               blubber: [-38, -14], pressure: [-60, 3], agility: [-95, 0], sentient: [30, 3] },
   },
   upgrades: [

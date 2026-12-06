@@ -424,7 +424,8 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   outer ring. Levels show as tight RINGS around a skill's circle, one per level (`levelRing`: gold bought, blue from
   quests) - a maxed skill has 4 rings; no level squares. BLUBBER is the skin: each of its levels also adds an outline layer
   around the whale's body (`skin`, an offset of the body outline, gold/blue), and while it is a choice or hovered the next
-  layer shows as a dashed pulsing preview. The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
+  layer shows as a dashed pulsing preview. LUNGS glow inside the chest (`lungs`: one side-view lobe that breathes slowly,
+  brighter per level, a blue rim once quest levels come in; a pulsing glow previews the next level while it's a choice). The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
   every skill that is not one of them is dimmed to `dim` (0.14) and the chosen ones pulse with a 1/2/3 badge. Hovering
   a dot draws a line to its node and rings it; clicking a dot, its node, or 1/2/3 buys it. A level going up sends a gold
   ping from its node (`game.evoPings`). Underwater (read only) nothing is dimmed.
