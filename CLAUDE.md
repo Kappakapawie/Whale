@@ -160,7 +160,10 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   in right angles, junction boxes, pressure tanks and blinking lamps (`CONFIG.outpost.look`; painted ONCE per variant
   into a cached sprite - `balloonSprite`/`balloonTech` - and drawn again after the darkness at `look.glow` with live
   twinkles and lamps, `drawBalloonLights`, so it shows in the deep); conduits instead of ropes down to a wicker basket
-  with a generator box (`drawBalloonRig`), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
+  with a generator box (`drawBalloonRig`), and it is ALWAYS anchored to the seabed - and that is where its POWER comes from: the
+  anchor is a generator bolted to the seabed, and the anchor line is a tech cable (`look.tether`, `drawBalloonTether`,
+  after the darkness, culled to the view) with blinking red lamps and violet energy pulses rising from the glowing
+  generator up into the balloon (gone once it is drained), anchored to the seabed by a long line (`line`, over floors `floorMin`-`floorMax`,
   at least `minY` deep - below 1000 m, where submarines go), tugging gently at it. Rare: `chance` per `checkEvery` s,
   not before `firstAfter` s, `cooldown` s after the last one, one at a time, never near the start. Around each float
   `divers` small DIVERS in very heavy suits (brass helmet with a porthole, lead boots) on air hoses to the basket. They

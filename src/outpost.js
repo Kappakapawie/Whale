@@ -328,6 +328,39 @@ function drawBalloonRig(ctx, v, t) {
     strokePipe(ctx, { pts: [[x * 1.1, 92], [x, 112], [x * 0.9, 130]], w, col, thin: w < 3 }, L);
   }
 }
+// the anchor line after the darkness: a faint cable with lamps and energy rising from the anchor on the seabed
+function drawBalloonTether(ctx, game, b, t, px, spent) {
+  const T = CONFIG.outpost.look.tether, [bx, by] = b.bottom(), cx = (bx + b.ax) / 2 + 30, cy = (by + b.ay) / 2;
+  const z = game.cam.z, x0 = game.cam.x - 50, y0 = game.cam.y - 50, x1 = x0 + game.cw / z + 100, y1 = y0 + game.ch / z + 100; // cam = top-left
+  if (Math.max(by, b.ay) < y0 || Math.min(by, b.ay) > y1 || Math.max(bx, b.ax, cx) < x0 || Math.min(bx, b.ax, cx) > x1) return;
+  const at = f => { const u = 1 - f; return [u * u * bx + 2 * u * f * cx + f * f * b.ax, u * u * by + 2 * u * f * cy + f * f * b.ay]; };
+  const len = Math.max(1, Math.hypot(b.ax - bx, b.ay - by)), k = spent ? 0.4 : 1;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = `rgba(${T.color},${(T.alpha * k).toFixed(3)})`; ctx.lineWidth = Math.max(1.5 * px, 2);
+  ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(cx, cy, b.ax, b.ay); ctx.stroke();
+  const n = Math.floor(len / T.step);
+  for (let i = 1; i <= n; i++) { // lamps along the cable
+    const [x, y] = at(i / (n + 1)); if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const on = 0.5 + 0.5 * Math.sin(t * 2.4 - i * 0.7); if (on < 0.3) continue;
+    ctx.fillStyle = `rgba(${T.lamp},${(0.9 * on * k).toFixed(3)})`; ctx.fillRect(x - 2 * px, y - 2 * px, 4 * px, 4 * px);
+  }
+  if (!spent) for (let d = (t * T.speed) % T.pulseGap; d < len; d += T.pulseGap) { // power rising from the seabed into the balloon
+    const [x, y] = at(1 - d / len);
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, 14 * px);
+    g.addColorStop(0, `rgba(${T.color},0.8)`); g.addColorStop(1, `rgba(${T.color},0)`);
+    ctx.fillStyle = g; ctx.fillRect(x - 14 * px, y - 14 * px, 28 * px, 28 * px);
+  }
+  if (b.ax > x0 - 200 && b.ax < x1 + 200 && b.ay > y0 - 200 && b.ay < y1 + 200) { // the power source: a generator on the seabed
+    const on = 0.5 + 0.5 * Math.sin(t * 3), hum = 0.75 + 0.25 * Math.sin(t * TAU / CONFIG.outpost.energy.period);
+    const R = T.coreGlow, g = ctx.createRadialGradient(b.ax, b.ay - 12, 0, b.ax, b.ay - 12, R);
+    g.addColorStop(0, `rgba(${T.color},${(0.55 * k * hum).toFixed(3)})`); g.addColorStop(1, `rgba(${T.color},0)`);
+    ctx.fillStyle = g; ctx.fillRect(b.ax - R, b.ay - 12 - R, R * 2, R * 2);
+    ctx.fillStyle = `rgba(235,220,255,${(0.8 * k * hum).toFixed(3)})`; ctx.fillRect(b.ax - 24, b.ay - 16, 48, 4); // the glowing core slot
+    ctx.fillStyle = `rgba(${T.lamp},${(0.9 * on).toFixed(3)})`; ctx.fillRect(b.ax - 3 * px, b.ay - 36 - 3 * px, 6 * px, 6 * px);
+  }
+  ctx.restore();
+}
 // lamps and twinkling stars, drawn after the darkness (world space)
 function drawBalloonLights(ctx, b, t, px, k) {
   const L = CONFIG.outpost.look, spr = balloonSprite(b.look || 0), T = spr.tech, s = b.scale;
@@ -355,9 +388,11 @@ function drawOutposts(ctx, game, inView, t) {
   for (const o of game.outposts || []) {
     const b = o.balloon, s = b.scale, [bx, by] = b.bottom();
     // the anchor line, sagging a little, and the anchor block on the seabed
-    ctx.strokeStyle = '#3a3530'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#0b0e13'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo((bx + b.ax) / 2 + 30, (by + b.ay) / 2, b.ax, b.ay); ctx.stroke();
-    ctx.fillStyle = '#4a4540'; ctx.fillRect(b.ax - 26, b.ay - 18, 52, 22);
+    ctx.strokeStyle = '#3a4452'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = '#2c333d'; ctx.fillRect(b.ax - 34, b.ay - 26, 68, 30); // the anchor: a machine bolted to the seabed
+    ctx.fillStyle = '#56606e'; ctx.fillRect(b.ax - 40, b.ay - 6, 80, 10); ctx.fillRect(b.ax - 10, b.ay - 36, 20, 12);
     if (!inView(b.solid, 80)) { drawDiverBodies(ctx, o, inView, t); continue; }
     ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.angle); ctx.scale(s, s);
     // conduits from the mouth to the basket instead of ropes, and a tech box on the basket
@@ -405,6 +440,7 @@ function drawDiverBodies(ctx, o, inView, t) {
 function drawOutpostEnergy(ctx, game, px) {
   const O = CONFIG.outpost, E = O.energy, t = game.time;
   for (const o of game.outposts || []) {
+    drawBalloonTether(ctx, game, o.balloon, t, px, o.state === 'spent');
     drawBalloonLights(ctx, o.balloon, t, px, o.state === 'spent' ? O.look.spentGlow : O.look.glow);
     if (o.state === 'spent') continue;
     const b = o.balloon, s = b.scale;

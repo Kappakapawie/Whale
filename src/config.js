@@ -639,7 +639,11 @@ const CONFIG = {
                      sky: ['#0a0620', '#03020c'], nebula: 5, nebulaAlpha: 0.45, stars: 190, twinkle: 22,
                      meridians: 5, rings: 3, runs: 16, panels: 7, tanks: 3, lights: 16,
                      pipe: ['#3a4452', '#4a3f38', '#2f4a4a'], pipeDark: '#0b0e13', pipeHi: '#a8b8cc',
-                     cable: ['#b0703a', '#3aa0a0', '#8a6ad0', '#c0c8d0'], lightColors: ['255,80,80', '120,255,200', '255,200,90', '150,160,255'] },
+                     cable: ['#b0703a', '#3aa0a0', '#8a6ad0', '#c0c8d0'], lightColors: ['255,80,80', '120,255,200', '255,200,90', '150,160,255'],
+                     // tether: the anchor line is a tech cable down to the seabed - the balloon's POWER comes from the generator
+                     // anchored there (coreGlow: its glow radius) and rises up the cable, seen after the darkness: a faint core
+                     // (alpha), a lamp every `step` units (blinking red), energy pulses rising from the anchor (one every pulseGap units, speed)
+                     tether: { alpha: 0.35, color: '150,120,255', step: 160, lamp: '255,90,80', pulseGap: 420, speed: 260, coreGlow: 120 } },
              energy: { period: 1.8, bands: 3, alpha: 0.55, stars: 18, halo: 0.16,
                        colors: ['190,120,255', '110,210,255', '255,120,220'] } },
 
