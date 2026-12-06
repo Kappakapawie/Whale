@@ -86,7 +86,7 @@ const CONFIG = {
   // per 100x100 units). The seabed there grows dense, colourful coral: branching corals and sea fans that sway (`coralTall`).
   // Pixel-art look (src/pixel.js, V toggles): blocks of `size` screen px, HSV posterized with a Bayer dither, blacks
   // lifted to navy. keepBright: how readily a bright sample (sonar line, spark) wins over the block average.
-  pixelArt: { on: true, size: 4, valueLevels: 6, satLevels: 4, hueSteps: 18, dither: 0.38, keepBright: 0.22,
+  pixelArt: { on: true, size: 2, valueLevels: 8, satLevels: 5, hueSteps: 24, dither: 0.38, keepBright: 0.22,
     saturation: 1.15, gamma: 1.12, lift: 0.5, navy: [9, 11, 32] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
