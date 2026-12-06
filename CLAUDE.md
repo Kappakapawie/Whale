@@ -787,9 +787,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   steps are relative to lightness - the water goes blue -> indigo -> navy instead of grey bands.
   **Colour shifts between bands from the surface down** (`bandHue`, `bandTop`): every darker band of a cool (water)
   colour turns its hue a little further, cyan -> teal-blue -> blue -> indigo (1.1 was too purple by 200 m; 0.6 is it).
-- **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): three layers of far-off seabed ridges behind
-  the real terrain, each following the camera at `par` (0.25 / 0.45 / 0.68) and faded into the water colour (further =
-  paler), so the ocean has depth. Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
+- **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): FOUR layers of far-off mountain ridges behind
+  the real terrain like a landscape, each following the camera at `par` (0.12 / 0.26 / 0.42 / 0.6) - dark silhouettes
+  (`color`, `alpha` rising with nearness: the water haze makes far ones pale), craggy tops (`crag`) and a faint lit
+  ridge line (`rim`). Works with or without the pixel look. Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
   drawn before the darkness (gone in the deep) - it leaks nothing.
 - **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
   warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,

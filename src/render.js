@@ -546,20 +546,26 @@ function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
 function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
   const B = CONFIG.backdrop; if (!B || !B.on) return;
   const ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2, step = Math.max(B.step, 4 * px);
-  const hill = (u, s) => Math.sin(u / 1700 + s) * 0.45 + Math.sin(u / 760 + s * 2.3) * 0.3 + Math.sin(u / 310 + s * 4.1) * 0.15 + Math.sin(u / 97 + s * 7.7) * 0.06;
+  const hill = (u, s) => Math.sin(u / 1700 + s) * 0.45 + Math.sin(u / 760 + s * 2.3) * 0.3 + Math.sin(u / 310 + s * 4.1) * 0.15 + Math.sin(u / 97 + s * 7.7) * 0.06 +
+    (0.5 - Math.abs(Math.sin(u / 260 + s * 3.3))) * B.crag; // crag: sharp ridges between the round hills
   for (const L of B.layers) { // far first
     const ox = ccx * (1 - L.par), oy = ccy * (1 - L.par) * B.vertical; // shift so it moves at par x the camera
-    const top = L.depth - L.height + oy;
-    if (top - L.height > y1) continue;
+    const ridge = x => { const u = (x - ox) / L.scale; // the layer's own coordinate
+      return L.depth + oy - L.height * (0.5 + hill(u, L.seed)) - Math.max(0, hill(u * 0.37, L.seed + 9) - 0.3) * L.peaks; };
+    const pts = []; let top = Infinity;
+    for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; }
+    if (top > y1) continue;
     ctx.beginPath(); ctx.moveTo(x0 - step, y1 + 10);
-    for (let x = x0 - step; x <= x1 + step; x += step) {
-      const u = (x - ox) / L.scale; // the layer's own coordinate
-      ctx.lineTo(x, L.depth + oy - L.height * (0.5 + hill(u, L.seed)) - Math.max(0, hill(u * 0.37, L.seed + 9) - 0.35) * L.peaks);
-    }
+    for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
     ctx.lineTo(x1 + step, y1 + 10); ctx.closePath();
+    // a silhouette darker than the water behind it - the nearer the layer, the darker (water haze = distance)
     const g = ctx.createLinearGradient(0, top, 0, top + L.fade);
-    g.addColorStop(0, `rgba(${L.color},${L.alpha})`); g.addColorStop(1, `rgba(${L.color},${(L.alpha * 1.25).toFixed(3)})`);
+    g.addColorStop(0, `rgba(${B.color},${L.alpha})`); g.addColorStop(1, `rgba(${B.color},${Math.min(1, L.alpha * B.deepen).toFixed(3)})`);
     ctx.fillStyle = g; ctx.fill();
+    if (L.rim > 0) { // the ridge line catches a little light from above
+      ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
+      ctx.strokeStyle = `rgba(${B.rimColor},${L.rim})`; ctx.lineWidth = 2.5 * px; ctx.stroke();
+    }
   }
 }
 // A colour overlay along the seabed (CONFIG.seabed.overlay): bands that follow the floor - warm coral light in the

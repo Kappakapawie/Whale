@@ -104,10 +104,11 @@ const CONFIG = {
   // par: how fast a layer follows the camera (lower = further away); vertical: share of that in y; depth/height: base
   // depth and hill height (world units); peaks: extra tall summits; scale: stretches the hills; color/alpha: faded into
   // the water (the darkness covers them in the deep).
-  backdrop: { on: true, step: 24, vertical: 0.6, layers: [
-    { par: 0.25, depth: 950, height: 420, peaks: 700, scale: 1.6, seed: 1.3, color: '60,118,160', alpha: 0.32, fade: 900 },
-    { par: 0.45, depth: 880, height: 380, peaks: 560, scale: 1.2, seed: 4.1, color: '38,86,128', alpha: 0.45, fade: 800 },
-    { par: 0.68, depth: 820, height: 330, peaks: 420, scale: 1, seed: 7.9, color: '20,54,88', alpha: 0.58, fade: 700 }] },
+  backdrop: { on: true, step: 20, vertical: 0.55, crag: 0.22, color: '2,14,24', deepen: 1.35, rimColor: '190,235,255', layers: [
+    { par: 0.12, depth: 820, height: 560, peaks: 900, scale: 2.4, seed: 1.3, alpha: 0.12, fade: 900, rim: 0.05 },
+    { par: 0.26, depth: 780, height: 500, peaks: 760, scale: 1.8, seed: 4.1, alpha: 0.2, fade: 850, rim: 0.06 },
+    { par: 0.42, depth: 740, height: 440, peaks: 620, scale: 1.35, seed: 7.9, alpha: 0.3, fade: 800, rim: 0.07 },
+    { par: 0.6, depth: 700, height: 380, peaks: 480, scale: 1, seed: 11.2, alpha: 0.42, fade: 700, rim: 0.08 }] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,
