@@ -90,7 +90,9 @@ const CONFIG = {
   // edge/outline/rim: dark outlines and rim highlights on strong edges (in light steps). navy/lift: lifted blacks.
   pixelArt: { on: true, size: 2, smooth: 0.035, keepBright: 0.14, glow: 0.9, glowFrom: 0.5, glowRadius: 3,
     lightSteps: 12, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 1, rim: 0.7, saturation: 1.12,
-    lift: 0.5, navy: [9, 11, 32] },
+    lift: 0.5, navy: [9, 11, 32],
+    // the line renders (echo lines, holograms, self-outline): their own finer pass
+    lineSize: 1, lineAlphaSteps: 5, lineGlow: 1.4 },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,

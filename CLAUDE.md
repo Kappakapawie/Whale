@@ -767,6 +767,11 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   `outline`, `rim`); blacks lifted to navy (`navy`, `lift`). No dither (the user found it messy). History: a plain
   HSV/brightness posterize looked like a contour map and was replaced. Speech, the talk lane and the HUD are drawn after
   it and stay crisp. Without WebGL (or if the shader fails) it silently does nothing.
+  **Layers on top of the pixel art:** the light on the water (sun shafts + caustic net, `drawSurfaceLight`) is drawn after
+  the pixel pass, faded by `lightAt(depth)` the way the darkness used to fade it (when the look is off it is drawn in its
+  old place). The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer
+  (`pixelLineLayer`) that gets its own FINER pass (`pixelLinePass`: `lineSize` 1 px, OKLCH bands, the fade in
+  `lineAlphaSteps`, a stepped glow `lineGlow`) - pixel art at a higher pixel count, so thin lines stay readable.
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
   behind that flag). **The sky** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl gradient, a big soft

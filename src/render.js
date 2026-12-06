@@ -151,10 +151,10 @@ function drawGame(game) {
   seaPath(); ctx.fill();
   drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1);
 
-  // --- Sunlight breaking through the waves: shafts of light hanging from the surface
-  drawLightShafts(ctx, game, x0, x1, y0, y1, px, t);
-
+  // --- Sunlight breaking through the waves: shafts of light and the caustic net (drawn later, over the pixel art,
+  // when the pixel-art look is on)
   drawWaterShading(ctx, game, x0, x1, y0, y1, px, t);
+  if (!(CONFIG.pixelArt.on && !PIXEL.failed)) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, false);
   }
 
   // --- Terrain (cosmic rock in space)
@@ -306,22 +306,27 @@ function drawGame(game) {
   // Pixel-art look (pixel.js) over everything drawn so far. The LINE renders below - the self-outline, holograms and
   // sonar echo lines - are drawn after it at full resolution, so thin lines stay sharp and easy to see.
   ctx.save(); pixelPass(ctx, game, W, H); ctx.restore();
+  // light on the water (sun shafts, caustics) is layered ON TOP of the pixel art, faded with depth like the darkness did
+  if (PIXEL.gl && CONFIG.pixelArt.on && !game.cosmic) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, true);
+  // the LINE renders go on their own layer and get a finer pixel pass of their own (pixel.js), so they stay readable
+  const lc = pixelLineLayer(ctx, game, W, H) || ctx;
   // Faint self-outline so the player can find themself in the dark
   const selfA = game.cosmic ? 0.3 : 0.5 * (1 - lightAt(w.y));
   if (selfA > 0.02 && !blink) {
-    ctx.strokeStyle = `rgba(150,180,210,${selfA})`;
-    drawWhaleModel(ctx, w, 'outline', px);
+    lc.strokeStyle = `rgba(150,180,210,${selfA})`;
+    drawWhaleModel(lc, w, 'outline', px);
   }
   if (w.pingLitT > 0 && !blink) { // the Goblin Shark's ping just found you: you light up in its colour
     const c = CONFIG.tracker.pingColor, k = Math.min(1, w.pingLitT / CONFIG.tracker.litTime);
-    ctx.save(); ctx.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; ctx.shadowBlur = 14;
-    ctx.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
-    drawWhaleModel(ctx, w, 'outline', px); drawWhaleModel(ctx, w, 'outline', px * 0.6);
-    ctx.restore();
+    lc.save(); lc.shadowColor = `rgba(${c[0]},${c[1]},${c[2]},${k.toFixed(3)})`; lc.shadowBlur = 14;
+    lc.strokeStyle = `rgba(${c[0]},${c[1]},${c[2]},${(0.95 * k).toFixed(3)})`;
+    drawWhaleModel(lc, w, 'outline', px); drawWhaleModel(lc, w, 'outline', px * 0.6);
+    lc.restore();
   }
 
-  drawModels(ctx, game, px);
-  drawSonar(ctx, game, px);
+  drawModels(lc, game, px);
+  drawSonar(lc, game, px);
+  if (lc !== ctx) pixelLinePass(ctx, game, W, H);
 
   // Floating "+EP" texts
   ctx.textAlign = 'center'; ctx.font = `bold ${14 * px}px system-ui, sans-serif`;
@@ -499,22 +504,6 @@ function drawWaterShading(ctx, game, x0, x1, y0, y1, px, t) {
       ctx.fillStyle = g; ctx.fillRect(bx - r, Math.max(0, by - r), 2 * r, 2 * r);
     }
   }
-  // caustics: a moving net of light just under the surface (two layers of a tileable caustic texture sliding
-  // across each other, so the bright lines shimmer and re-form like real ones), fading with depth
-  const C = CONFIG.surface.caustics, top = waveMax() * (1 - CONFIG.surface.steep) * 0.5;
-  if (y0 < C.depth && DAYLIGHT.k > 0.05) {
-    const pat = causticPattern(ctx);
-    ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const xa = x0 - 10, xb = x1 + 10;
-    for (let L = 0; L < 2; L++) {
-      const sc = C.scale * (L ? 1.37 : 1), m = new DOMMatrix();
-      if (L) m.translateSelf(-t * 7, t * 3).rotateSelf(23).scaleSelf(sc, sc); else m.translateSelf(t * 9, t * 2).scaleSelf(sc, sc);
-      pat.setTransform(m); ctx.fillStyle = pat;
-      fadeBands(ctx, xa, xb, top, C.depth, y0, y1, f => C.alpha * DAYLIGHT.k * Math.pow(1 - f, 1.6) *
-        (0.75 + 0.25 * Math.sin(t * 0.9 + L * 2 + f * C.bands)));
-    }
-    ctx.restore();
-  }
 }
 
 // Shallow water: how shallow the seabed under x is (1 = fully shallow, 0 = open water)
@@ -689,17 +678,41 @@ function causticPattern(ctx) {
   return (CAUSTIC_PAT = ctx.createPattern(cv, 'repeat'));
 }
 
+// Light on the water: the sun shafts and the caustic net. `over` = drawn after the darkness (over the pixel art): then
+// every bit is faded by lightAt(depth), as the darkness overlay used to fade it.
+function drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, over) {
+  const dim = over ? y => lightAt(Math.max(0, y)) : () => 1;
+  drawLightShafts(ctx, game, x0, x1, y0, y1, px, t, dim);
+  // caustics: a moving net of light just under the surface (two layers of a tileable caustic texture sliding
+  // across each other, so the bright lines shimmer and re-form like real ones), fading with depth
+  const C = CONFIG.surface.caustics, top = waveMax() * (1 - CONFIG.surface.steep) * 0.5;
+  if (y0 < C.depth && DAYLIGHT.k > 0.05) {
+    const pat = causticPattern(ctx);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const xa = x0 - 10, xb = x1 + 10;
+    for (let L = 0; L < 2; L++) {
+      const sc = C.scale * (L ? 1.37 : 1), m = new DOMMatrix();
+      if (L) m.translateSelf(-t * 7, t * 3).rotateSelf(23).scaleSelf(sc, sc); else m.translateSelf(t * 9, t * 2).scaleSelf(sc, sc);
+      pat.setTransform(m); ctx.fillStyle = pat;
+      fadeBands(ctx, xa, xb, top, C.depth, y0, y1, f => dim(top + f * (C.depth - top)) * C.alpha * DAYLIGHT.k * Math.pow(1 - f, 1.6) *
+        (0.75 + 0.25 * Math.sin(t * 0.9 + L * 2 + f * C.bands)));
+    }
+    ctx.restore();
+  }
+}
 // Sun shafts: each hangs from the wave surface and widens and fades with depth, leaning away from the sun. They drift
 // slowly and flicker as the waves passing over them focus the light (a crest bends light together, so a shaft under a
 // sharply curved bit of surface shines brighter). Two layers: a far, wide, faint one (parallax) and a near one.
-function drawLightShafts(ctx, game, x0, x1, y0, y1, px, t) {
+function drawLightShafts(ctx, game, x0, x1, y0, y1, px, t, dim = () => 1) {
   const L = CONFIG.surface.shafts, k = DAYLIGHT.k;
   if (k < 0.05) return;
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
   for (const ly of L.layers) {
     if (y0 > ly.depth) continue;
     const g = ctx.createLinearGradient(0, 0, 0, ly.depth);
-    g.addColorStop(0, 'rgba(235,250,255,1)'); g.addColorStop(0.12, 'rgba(215,245,255,0.6)'); g.addColorStop(0.45, 'rgba(180,230,255,0.2)'); g.addColorStop(1, 'rgba(160,220,255,0)');
+    const D = ly.depth; // (faded with depth when drawn over the darkness)
+    g.addColorStop(0, `rgba(235,250,255,${dim(0)})`); g.addColorStop(0.12, `rgba(215,245,255,${0.6 * dim(0.12 * D)})`);
+    g.addColorStop(0.45, `rgba(180,230,255,${0.2 * dim(0.45 * D)})`); g.addColorStop(1, 'rgba(160,220,255,0)');
     ctx.fillStyle = g;
     const ox = game.cam.x * ly.parallax, lean = L.lean * ly.depth, sp = ly.spacing;
     const i0 = Math.floor((Math.min(x0, x0 - lean) - ox) / sp) - 2, i1 = Math.ceil((Math.max(x1, x1 - lean) - ox) / sp) + 2;

@@ -12,26 +12,13 @@
 //  5. Edges: on a strong lightness edge (`edge`) the darker side drops `outline` steps (a dark sprite outline) and the
 //     brighter side gains `rim` steps (a rim highlight), so creatures and rocks read as crisp sprites.
 //  6. Blacks are lifted to deep navy (`navy`, `lift`).
+// The LINE renders (self-outline, holograms, sonar echo lines) are drawn on their own layer and get their own, finer
+// pass (pixelLinePass): pixels of `lineSize`, colour in OKLCH bands, alpha (the fade) in `lineAlphaSteps` steps and a
+// small stepped glow (`lineGlow`) - pixel art too, just at a higher pixel count so thin lines stay readable.
 // Rendered at block resolution and scaled up with smoothing off. V toggles it. Without WebGL it does nothing.
-const PIXEL = { gl: null, failed: false };
-const PIXEL_UNIFORMS = ['smoothK', 'keepBright', 'glow', 'glowFrom', 'glowRadius', 'lightSteps', 'chromaSteps', 'hueSteps',
-  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift'];
-
-function pixelInit() {
-  const cv = document.createElement('canvas');
-  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
-  if (!gl) { PIXEL.failed = true; return null; }
-  const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
-  const fs = `
-    #ifdef GL_FRAGMENT_PRECISION_HIGH
-    precision highp float;
-    #else
-    precision mediump float;
-    #endif
-    uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P; uniform vec3 navy;
-    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift;
-    const float PI = 3.14159265;
-    vec3 at(vec2 s) { return texture2D(tex, s / res).rgb; }
+const PIXEL = { gl: null, failed: false, line: null, lineFailed: false };
+// shared GLSL: luminance and OKLab conversions (sRGB in/out)
+const PIXEL_GLSL_LAB = `
     float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
     vec3 toLab(vec3 c) {
       c = pow(max(c, 0.0), vec3(2.2));
@@ -52,7 +39,26 @@ function pixelInit() {
                     -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
                     -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s);
       return pow(clamp(r, 0.0, 1.0), vec3(1.0 / 2.2));
-    }
+    }`;
+const PIXEL_UNIFORMS = ['smoothK', 'keepBright', 'glow', 'glowFrom', 'glowRadius', 'lightSteps', 'chromaSteps', 'hueSteps',
+  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift'];
+
+function pixelInit() {
+  const cv = document.createElement('canvas');
+  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false });
+  if (!gl) { PIXEL.failed = true; return null; }
+  const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+  const fs = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P; uniform vec3 navy;
+    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift;
+    const float PI = 3.14159265;
+    vec3 at(vec2 s) { return texture2D(tex, s / res).rgb; }
+${PIXEL_GLSL_LAB}
     float angTo(float h, float t, float k) { float d = mod(t - h + PI, 2.0 * PI) - PI; return h + d * k; }
     void main() {
       vec2 blk = floor(gl_FragCoord.xy);
@@ -130,4 +136,87 @@ function pixelPass(ctx, game, W, H) {
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
   ctx.drawImage(cv, 0, 0, ow * P, oh * P); ctx.restore();
+}
+
+// ---- the line layer: a transparent canvas the line renders draw into, pixelated finer and laid over the world
+function pixelLineLayer(ctx, game, W, H) {
+  const C = CONFIG.pixelArt;
+  if (!C.on || PIXEL.failed || PIXEL.lineFailed || !PIXEL.gl) return null;
+  let lc = game.lineCanvas;
+  if (!lc) { lc = game.lineCanvas = document.createElement('canvas'); game.lineCtx = lc.getContext('2d'); }
+  if (lc.width !== W || lc.height !== H) { lc.width = W; lc.height = H; }
+  const l = game.lineCtx; l.setTransform(1, 0, 0, 1, 0, 0); l.clearRect(0, 0, W, H);
+  l.setTransform(ctx.getTransform()); l.globalAlpha = 1; l.globalCompositeOperation = 'source-over';
+  return l;
+}
+function pixelLineInit() {
+  const cv = document.createElement('canvas');
+  const gl = cv.getContext('webgl', { premultipliedAlpha: false, preserveDrawingBuffer: true, antialias: false, alpha: true });
+  if (!gl) { PIXEL.lineFailed = true; return null; }
+  const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
+  const fs = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
+    precision mediump float;
+    #endif
+    uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P;
+    uniform float lightSteps, chromaSteps, hueSteps, saturation, alphaSteps, glow;
+    const float PI = 3.14159265;
+    ${PIXEL_GLSL_LAB}
+    vec4 at(vec2 s) { return texture2D(tex, s / res); }
+    void main() {
+      vec2 blk = floor(gl_FragCoord.xy);
+      vec2 base = vec2(blk.x * P, res.y - (ores.y - blk.y) * P), mid = base + 0.5 * P;
+      vec4 hi = vec4(0.0); float hs = -1.0;
+      for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+        vec4 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 2.0);
+        float sc = c.a * (0.3 + lum(c.rgb)); if (sc > hs) { hs = sc; hi = c; }
+      }
+      float a = floor(hi.a * alphaSteps + 0.5) / alphaSteps;      // the fade, in steps; soft AA edges drop out: crisp pixels
+      vec3 gc = vec3(0.0); float ga = 0.0;                         // glow from the line pixels around
+      for (int k = 0; k < 8; k++) {
+        float an = float(k) * PI / 4.0 + 0.39;
+        for (int r = 1; r <= 2; r++) { vec4 c = at(mid + vec2(cos(an), sin(an)) * P * float(r) * 1.2); float w = c.a / float(r); gc += c.rgb * w; ga += w; }
+      }
+      vec3 col = a > 0.0 ? hi.rgb : (ga > 0.001 ? gc / ga : vec3(0.0));
+      float outA = a > 0.0 ? a : floor(min(ga / 12.0 * glow, 0.5) * alphaSteps + 0.5) / alphaSteps;
+      vec3 lab = toLab(col);
+      float L = clamp(floor(lab.x * lightSteps + 0.5) / lightSteps, 0.0, 1.0);
+      float C = length(lab.yz) * saturation, h = atan(lab.z, lab.y), cs = 0.3 / chromaSteps;
+      C = floor(C / cs + 0.5) * cs; h = floor(h / (2.0 * PI) * hueSteps + 0.5) / hueSteps * 2.0 * PI;
+      gl_FragColor = vec4(fromLab(vec3(L, C * cos(h), C * sin(h))), outA);
+    }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn('pixel line shader:', gl.getShaderInfoLog(s)); return null; } return s; };
+  const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
+  if (!v || !f) { PIXEL.lineFailed = true; return null; }
+  const prog = gl.createProgram(); gl.attachShader(prog, v); gl.attachShader(prog, f); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { PIXEL.lineFailed = true; return null; }
+  gl.useProgram(prog);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const u = {}; for (const n of ['tex', 'res', 'ores', 'P', 'lightSteps', 'chromaSteps', 'hueSteps', 'saturation', 'alphaSteps', 'glow']) u[n] = gl.getUniformLocation(prog, n);
+  return (PIXEL.line = { cv, gl, u });
+}
+// Pixelate the line layer (finer than the world) and lay it over the main canvas.
+function pixelLinePass(ctx, game, W, H) {
+  const C = CONFIG.pixelArt, lc = game.lineCanvas;
+  const S = PIXEL.line || (PIXEL.lineFailed ? null : pixelLineInit());
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (!S) { ctx.drawImage(lc, 0, 0); ctx.restore(); return; } // no shader: just the plain lines
+  const { cv, gl, u } = S, P = Math.max(1, C.lineSize), ow = Math.ceil(W / P), oh = Math.ceil(H / P);
+  if (cv.width !== ow || cv.height !== oh) { cv.width = ow; cv.height = oh; }
+  gl.viewport(0, 0, ow, oh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, lc);
+  gl.uniform1i(u.tex, 0); gl.uniform2f(u.res, W, H); gl.uniform2f(u.ores, ow, oh); gl.uniform1f(u.P, P);
+  gl.uniform1f(u.lightSteps, C.lightSteps * 1.5); gl.uniform1f(u.chromaSteps, C.chromaSteps); gl.uniform1f(u.hueSteps, C.hueSteps);
+  gl.uniform1f(u.saturation, C.saturation); gl.uniform1f(u.alphaSteps, C.lineAlphaSteps); gl.uniform1f(u.glow, C.lineGlow);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  ctx.imageSmoothingEnabled = false; ctx.drawImage(cv, 0, 0, ow * P, oh * P); ctx.restore();
 }
