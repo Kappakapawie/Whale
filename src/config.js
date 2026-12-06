@@ -115,8 +115,9 @@ const CONFIG = {
     waves: [[7.5, 1150, 18, 0], [3.6, 470, -12, 1.7], [1.8, 190, 14, 4.1], [0.7, 70, 9, 2.3]], steep: 0.3,
     foam: 0.72, sheen: 26,
     shafts: { lean: -0.22, focus: 2.5, layers: [
-      { spacing: 150, width: [10, 46], spread: 2.4, depth: 1100, alpha: 0.05, parallax: 0.35, skip: 0.25, seed: 3 },
-      { spacing: 95, width: [5, 26], spread: 1.9, depth: 800, alpha: 0.1, parallax: 0, skip: 0.3, seed: 9 }] },
+      // few, long shafts: wide spacing + many skipped slots, reaching far down
+      { spacing: 300, width: [14, 52], spread: 2.2, depth: 2300, alpha: 0.09, parallax: 0.35, skip: 0.45, seed: 3 },
+      { spacing: 210, width: [8, 30], spread: 1.7, depth: 1800, alpha: 0.16, parallax: 0, skip: 0.5, seed: 9 }] },
     caustics: { depth: 340, scale: 0.5, alpha: 0.2, bands: 9 },
   },
   sky: { top: [150, 175, 225], mid: [214, 200, 236], horizon: [255, 226, 214], sunX: 0.68, sunY: 0.55, sunGlow: 260,
@@ -397,6 +398,8 @@ const CONFIG = {
   // The deep sun (life.js updateDeepSun/drawDeepSun): below `depthM` metres one big glowing particle appears near you -
   // a small dim sun that drifts in slow swirls (orbit `orbit` units around a wandering centre), with a few motes
   // circling it. It is a real light (lightRadius) and parts the algae haze.
+  // lights: every light cut out of the darkness tints what it lights in its colour (lightTint: strength of that tint)
+  lightTint: { tint: 1, haze: 0.6 },
   deepSun: { depthM: 3000, leaveM: 2800, radius: 26, lightRadius: 320, light: 0.55, orbit: 260, orbitSpeed: 0.18,
              wander: 18, motes: 7, color: [255, 214, 150] },
 
@@ -874,7 +877,7 @@ const CONFIG = {
     { id: 'vampire',   name: 'Vampire Squid',  shape: 'squid',   length: 11,   color: '#5a2d3a', depthMin: 2000, depthMax: 4500, count: 3, speed: 12,
       glow: { c: [120, 190, 255], pts: [[-20, 0], [20, 0]], r: 8, speed: 1.5 } },
     { id: 'angler',    name: 'Anglerfish',     shape: 'angler',  length: 70,   color: '#3a3530', depthMin: 2200, depthMax: 7000, count: 1, spawnChance: 0.12, speed: 14, lure: true, // rare: at most one nearby
-      glow: { c: [180, 255, 210], pts: [[62, -42]], r: 16, speed: 1.2 } },
+      glow: { c: [60, 235, 255], pts: [[62, -42]], r: 16, speed: 1.2 } },
     { id: 'hatchet',   name: 'Hatchetfish',    shape: 'fatfish', length: 10,   color: '#b8c4cc', depthMin: 1800, depthMax: 6000, count: 3, group: 7, speed: 22,
       glow: { c: [140, 200, 255], pts: [[0, 22]], r: 4, speed: 2.5 } },
     // The deep (~2-4 km): rattails, gulper eels, glowing atolla jellies, dumbo octopuses, giant isopods, sixgill sharks.
@@ -943,7 +946,7 @@ const CONFIG = {
   // and stay hidden (uncatchable) until you have been gone calmTime s.
   kelp: { maxDepth: 1600, anchorFloor: 760, deepShare: 0.2, deepDepth: 1400, perScreenWidth: 3, group: [3, 6], groupSpread: 90, anchoredLen: [220, 620],
           floatLen: [70, 160], floatWidth: 14, floatDepth: [60, 700], segments: 16, leafWidth: 30, sway: 40, swaySpeed: 0.7, drift: 6,
-          wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[128, 140, 52], [104, 128, 46], [146, 124, 48], [88, 116, 52]],
+          wave: 16, waveK: 5, waveSpeed: 1.2, bob: 12, floatTurn: 0.08, colors: [[196, 172, 48], [178, 160, 40], [210, 160, 44], [168, 150, 52]], // golden yellow: answers the blue water
           hideReach: 600, hideNotice: 260, hideNoticePerSize: 140, hideSpeed: 70, calmTime: 5 },
   // The water the whale pushes (life.js whaleFlowAt, pushKelp): invisible movement vectors, used only to move the kelp.
   // Within `radius` (x body scale) of the whale's body the water is carried along at `carry` x its velocity and pushed
@@ -972,7 +975,8 @@ const CONFIG = {
   // around it (lightRadius, cut out of the darkness). Smaller fish and squid (length < preyRatio x the angler's)
   // within lureRange are drawn in toward the light; when one is within strikeRange of its mouth, it lunges
   // (strikeSpeed for strikeTime s) and swallows it, then digests for `digest` s.
-  angler: { lightRadius: 260, lureRange: 650, preyRatio: 0.7, strikeRange: 70, strikeSpeed: 330, strikeTime: 0.45,
+  angler: { lightRadius: 260, color: [0, 225, 255], // an intense teal-blue light
+            lureRange: 650, preyRatio: 0.7, strikeRange: 70, strikeSpeed: 330, strikeTime: 0.45,
             digest: 14, lureSpeed: 0.8, checkEvery: 1 },
 
   // Seafloor cables: lie on the seabed in some chunks. Touching one shocks you (uses the hurt cooldown).
@@ -1003,7 +1007,7 @@ const CONFIG = {
            // radioactive fish swim around each site (fish per site, within `roam` of it). Eating one poisons you;
            // after glowAfter of them you glow: a small light around you (glowRadius x body scale, growing a little
            // with every further fish up to glowMax x); the glow fades glowTime s (10 min) after the last one
-           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 52, glowTime: 600, glowPerFish: 0.35, glowMax: 6, glowColor: [80, 255, 60] },
+           fish: [6, 10], roam: 520, glowAfter: 1, glowRadius: 52, glowTime: 600, glowPerFish: 0.35, glowMax: 6, glowColor: [60, 255, 40] }, // the glow sits at the whale's nose
 
   // Poison (from eating a stonefish): for `duration` s you lose damage x max health per s, don't regenerate, and swim
   // at speedMult. A sickly green tint pulses at the screen edges and the HUD says POISONED. Eating one gives `energy`.

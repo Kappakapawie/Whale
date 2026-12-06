@@ -786,6 +786,12 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
   warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,
   seabed skin, reef fish and reef decor (drawn now BEFORE the prey), fading with depth (`fullTo`/`fadeOver`/`minK`).
+- **Coloured lights in the deep** (`CONFIG.lightTint`, `drawLitDarkness`): every light cut out of the darkness has a
+  `color` and paints what it lights in it (`color` blend, `tint`) plus a haze (`haze`) - intense, not a grey hole. The
+  anglerfish light is teal-blue (`angler.color`, lure glow too); the radioactive glow sits at the whale's NOSE
+  (`whaleNose`: the jaw tip) and is pure green (`toxic.glowColor`).
+- **Golden kelp**: kelp strands, drifting leaves (`kelp.colors`) and the seabed kelp decor are yellow-gold to answer the
+  blue water. **Few, deep sun shafts** (`surface.shafts`: wide spacing, half the slots skipped, reaching ~1800-2300 units).
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
   behind that flag). **The sky** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl gradient, a big soft

@@ -380,9 +380,18 @@ function drawLitDarkness(ctx, game, lights, x, y, w, h, W, H, z, cx, cy) {
   }
   o.globalCompositeOperation = 'source-over';
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(oc, 0, 0); ctx.restore();
-  // the light itself: a faint green-white haze around each lure
-  ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const L of lights) glowDot(ctx, L.x, L.y, L.r * 0.9, [150, 255, 200], 0.2 * L.a);
+  // the light's own colour, intense: what it lights takes its hue ('color' blend keeps the brightness), plus a haze
+  const LT = CONFIG.lightTint;
+  ctx.save();
+  for (const L of lights) {
+    const c = L.color || [150, 255, 200];
+    ctx.globalCompositeOperation = 'color';
+    const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, L.r);
+    g.addColorStop(0, `rgba(${c},${(LT.tint * L.a).toFixed(3)})`); g.addColorStop(0.6, `rgba(${c},${(LT.tint * 0.7 * L.a).toFixed(3)})`); g.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L.x, L.y, L.r, 0, TAU); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    glowDot(ctx, L.x, L.y, L.r * 0.9, c, LT.haze * L.a);
+  }
   ctx.restore();
   drawLitCreatures(ctx, game, lights); // whatever swims in the light is lit by it
 }

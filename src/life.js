@@ -506,28 +506,35 @@ function collectLights(game, x0, x1, y0, y1) {
     const r = A.lightRadius * Math.max(0.8, f.scale / 0.7);
     if (lx < x0 - r || lx > x1 + r || ly < y0 - r || ly > y1 + r) continue;
     const pulse = 0.8 + 0.2 * Math.sin(game.time * f.def.glow.speed + f.phase);
-    out.push({ x: lx, y: ly, r: r * (f.digestT > 0 ? 0.7 : 1), a: pulse * (f.digestT > 0 ? 0.6 : 1) });
+    out.push({ x: lx, y: ly, r: r * (f.digestT > 0 ? 0.7 : 1), a: pulse * (f.digestT > 0 ? 0.6 : 1), color: A.color });
   }
   const ds = game.deepSun; // the deep sun is a real (dim) light
-  if (ds && ds.k > 0.01) out.push({ x: ds.x, y: ds.y, r: CONFIG.deepSun.lightRadius, a: CONFIG.deepSun.light * ds.k * (0.85 + 0.15 * Math.sin(game.time * 0.9)) });
+  if (ds && ds.k > 0.01) out.push({ x: ds.x, y: ds.y, r: CONFIG.deepSun.lightRadius, a: CONFIG.deepSun.light * ds.k * (0.85 + 0.15 * Math.sin(game.time * 0.9)), color: CONFIG.deepSun.color });
   const w = game.whale, T = CONFIG.toxic; // a whale that ate enough radioactive fish glows a little
   if (radGlowing(w)) { // the more radioactive fish, the wider the glow
     const k = radGlowK(w);
-    out.push({ x: w.x, y: w.y, r: T.glowRadius * w.bodyScale() * k, a: 0.75 + 0.15 * Math.sin(game.time * 2.2), whale: true });
+    const [nx, ny] = whaleNose(w);
+    out.push({ x: nx, y: ny, r: T.glowRadius * w.bodyScale() * k, a: 0.75 + 0.15 * Math.sin(game.time * 2.2), whale: true, color: T.glowColor });
   }
   return out;
 }
 
+// the tip of the whale's snout: the end of its jaw segment furthest from the body centre
+function whaleNose(w) {
+  const m = w.mouthSeg; if (!m) return [w.x, w.y];
+  return Math.hypot(m[0] - w.x, m[1] - w.y) > Math.hypot(m[2] - w.x, m[3] - w.y) ? [m[0], m[1]] : [m[2], m[3]];
+}
 function radGlowing(w) { return w.alive && (w.radEaten || 0) >= CONFIG.toxic.glowAfter && w.radGlowT > 0; }
 function radGlowK(w) { const T = CONFIG.toxic; return Math.min(T.glowMax, 1 + ((w.radEaten || 0) - T.glowAfter) * T.glowPerFish); }
 function drawRadGlow(ctx, game, px) { // neon green aura + outline, drawn after the darkness
   const w = game.whale, T = CONFIG.toxic;
   if (!radGlowing(w)) return;
   const k = radGlowK(w), c = T.glowColor, R = T.glowRadius * w.bodyScale() * k, pulse = 0.8 + 0.2 * Math.sin(game.time * 2.2);
+  const [nx, ny] = whaleNose(w); // it glows from the nose
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  const g = ctx.createRadialGradient(w.x, w.y, R * 0.15, w.x, w.y, R);
-  g.addColorStop(0, `rgba(${c},${(0.28 * pulse).toFixed(3)})`); g.addColorStop(0.5, `rgba(${c},${(0.12 * pulse).toFixed(3)})`); g.addColorStop(1, `rgba(${c},0)`);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, TAU); ctx.fill();
+  const g = ctx.createRadialGradient(nx, ny, 0, nx, ny, R);
+  g.addColorStop(0, `rgba(${c},${(0.6 * pulse).toFixed(3)})`); g.addColorStop(0.25, `rgba(${c},${(0.3 * pulse).toFixed(3)})`); g.addColorStop(1, `rgba(${c},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(nx, ny, R, 0, TAU); ctx.fill();
   ctx.shadowColor = `rgba(${c},0.9)`; ctx.shadowBlur = 16; ctx.strokeStyle = `rgba(${c},${(0.85 * pulse).toFixed(3)})`;
   drawWhaleModel(ctx, w, 'outline', px);
   ctx.restore();
