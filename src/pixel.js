@@ -1,9 +1,12 @@
 // Pixel-art look (CONFIG.pixelArt): a WebGL post-process over the finished world picture (before the speech, talk
-// lane and HUD, which stay crisp). Each block of `size` screen px becomes one art pixel: its colour is the block's
-// average, but a much brighter sample wins (so thin sonar lines, glows and sparks survive as bright pixels); then the
-// colour is posterized in HSV (few value / saturation levels, stepped hues) with an ordered 4x4 Bayer dither, and the
-// blacks are lifted to a deep navy - the night-blue, glowing, dithered look. Rendered at block resolution and scaled
-// up with smoothing off, so it is cheap. V toggles it. Without WebGL it does nothing.
+// lane and HUD, which stay crisp). Each block of `size` screen px becomes one art pixel:
+//  - its colour is the block's (linear-filtered) average;
+//  - in FLAT areas the colour comes from a wider neighbourhood instead (`smooth`), so faint texture/noise in the
+//    source never turns into speckles or ragged band edges - flat water becomes clean bands;
+//  - a MUCH brighter sample wins (`keepBright`): thin sonar lines, glows and sparks stay bright pixels;
+//  - then the brightness is stepped into `levels` bands, keeping the hue and saturation as they are (no colour jitter
+//    in the dark), and the blacks are lifted to a deep navy.
+// Rendered at block resolution and scaled up with smoothing off, so it is cheap. V toggles it. Without WebGL it does nothing.
 const PIXEL = { gl: null, failed: false };
 
 function pixelInit() {
@@ -13,40 +16,31 @@ function pixelInit() {
   const vs = `attribute vec2 p; void main() { gl_Position = vec4(p, 0.0, 1.0); }`;
   const fs = `precision mediump float;
     uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P;
-    uniform float vLv, sLv, hSt, dith, keep, lift, sat, gam; uniform vec3 navy;
+    uniform float lv, smth, keep, lift, sat, gam; uniform vec3 navy;
     float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-    float b2(vec2 a) { a = floor(a); return fract(a.x / 2.0 + a.y * a.y * 0.75); }
-    float bayer(vec2 a) { return b2(0.5 * a) * 0.25 + b2(a); }
-    vec3 rgb2hsv(vec3 c) {
-      vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
-      vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
-      vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
-      float d = q.x - min(q.w, q.y), e = 1.0e-10;
-      return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
-    }
-    vec3 hsv2rgb(vec3 c) {
-      vec3 p = abs(fract(c.xxx + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
-      return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
-    }
+    vec3 at(vec2 s) { return texture2D(tex, s / res).rgb; }
     void main() {
       vec2 blk = floor(gl_FragCoord.xy);
       // gl_FragCoord is bottom-up; the source canvas was uploaded flipped, so uv (0,0) is its bottom-left too
-      vec2 base = vec2(blk.x * P, res.y - (ores.y - blk.y) * P);
+      vec2 base = vec2(blk.x * P, res.y - (ores.y - blk.y) * P), mid = base + 0.5 * P;
       vec3 sum = vec3(0.0), hi = vec3(0.0); float hl = -1.0;
       for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) {
-        vec2 s = base + (vec2(float(i), float(j)) + 0.5) * P / 3.0;
-        vec3 c = texture2D(tex, s / res).rgb; sum += c;
+        vec3 c = at(base + (vec2(float(i), float(j)) + 0.5) * P / 3.0); sum += c;
         float l = lum(c); if (l > hl) { hl = l; hi = c; }
       }
       vec3 col = sum / 9.0;
-      col = mix(col, hi, smoothstep(0.06, 0.06 + keep, hl - lum(col)));
+      // wide neighbourhood (about 4 blocks across): used where the picture is flat
+      float W = 1.5 * P;
+      vec3 wide = (at(mid + vec2(W, W)) + at(mid + vec2(-W, W)) + at(mid + vec2(W, -W)) + at(mid + vec2(-W, -W))
+        + at(mid + vec2(2.0 * W, 0.0)) + at(mid - vec2(2.0 * W, 0.0)) + at(mid + vec2(0.0, 2.0 * W)) + at(mid - vec2(0.0, 2.0 * W)) + 2.0 * col) / 10.0;
+      float dv = length(col - wide);
+      col = mix(wide, col, smoothstep(smth, 2.5 * smth, dv));
+      col = mix(col, hi, smoothstep(keep, keep + 0.12, hl - lum(col)));
       col = pow(col, vec3(gam));
-      float d = (bayer(blk) - 0.5) * dith;
-      vec3 h = rgb2hsv(col);
-      h.x = floor(h.x * hSt + 0.5) / hSt;
-      h.y = clamp(floor(h.y * sat * sLv + 0.5 + d) / sLv, 0.0, 1.0);
-      h.z = clamp(floor(h.z * vLv + 0.5 + d) / vLv, 0.0, 1.0);
-      col = hsv2rgb(h);
+      col = max(mix(vec3(lum(col)), col, sat), 0.0);
+      float v = max(max(col.r, col.g), col.b);
+      float vq = floor(v * lv + 0.5) / lv;
+      col = v > 0.0005 ? col * (vq / v) : vec3(0.0);
       col = navy + col * (1.0 - navy * lift);
       gl_FragColor = vec4(col, 1.0);
     }`;
@@ -61,10 +55,10 @@ function pixelInit() {
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  const u = {}; for (const n of ['tex', 'res', 'ores', 'P', 'vLv', 'sLv', 'hSt', 'dith', 'keep', 'lift', 'sat', 'gam', 'navy']) u[n] = gl.getUniformLocation(prog, n);
+  const u = {}; for (const n of ['tex', 'res', 'ores', 'P', 'lv', 'smth', 'keep', 'lift', 'sat', 'gam', 'navy']) u[n] = gl.getUniformLocation(prog, n);
   return (PIXEL.gl = { cv, gl, u });
 }
 
@@ -78,8 +72,7 @@ function pixelPass(ctx, game, W, H) {
   gl.viewport(0, 0, ow, oh);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, ctx.canvas);
   gl.uniform1i(u.tex, 0); gl.uniform2f(u.res, W, H); gl.uniform2f(u.ores, ow, oh); gl.uniform1f(u.P, P);
-  gl.uniform1f(u.vLv, C.valueLevels); gl.uniform1f(u.sLv, C.satLevels); gl.uniform1f(u.hSt, C.hueSteps);
-  gl.uniform1f(u.dith, C.dither); gl.uniform1f(u.keep, C.keepBright); gl.uniform1f(u.lift, C.lift);
+  gl.uniform1f(u.lv, C.levels); gl.uniform1f(u.smth, C.smooth); gl.uniform1f(u.keep, C.keepBright); gl.uniform1f(u.lift, C.lift);
   gl.uniform1f(u.sat, C.saturation); gl.uniform1f(u.gam, C.gamma);
   gl.uniform3f(u.navy, C.navy[0] / 255, C.navy[1] / 255, C.navy[2] / 255);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
