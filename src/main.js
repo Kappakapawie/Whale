@@ -692,13 +692,17 @@ class Game {
     window.addEventListener('keydown', e => {
       this.sfx.ensure(); this.lastInputT = this.time; // (for AFK checks - the Gobble)
       if (keyMap[e.code]) { this.input[keyMap[e.code]] = true; e.preventDefault(); }
-      if (e.code === 'Space') { if (this.state !== 'upgrades') this.input.beamHeld = true; e.preventDefault(); }
+      // Space opens the Evolve menu (sonar beam is left click). With prey in your jaws it stays the power bite.
+      if (e.code === 'Space') { e.preventDefault();
+        if (this.state === 'playing' && this.grab) this.input.beamHeld = true;
+        else if (this.state === 'playing' && !e.repeat) { this.openEvolve(); return; } }
       if (e.code === 'KeyE') this.input.burstHeld = true;
       if (e.code === 'KeyM') this.sfx.toggleMute();
       if (this.state === 'upgrades' && !e.repeat && ['Digit1', 'Digit2', 'Digit3', 'Space'].includes(e.code)) { // pick one of the three choices
         // (Space takes the default choice: the dot you hover, else choice 1)
         const r = this.menuRects[e.code === 'Space' ? (this.evoDefault || 0) : +e.code.slice(5) - 1];
         if (r && this.canEvolve() && this.whale.buy(r.upgrade)) { this.sfx.chomp(); this.evolveChoices = null; }
+        else if (e.code === 'Space') this.state = 'playing'; // nothing to buy (underwater / can't afford): Space closes it
       }
       if (e.code === 'KeyF') this.showChain = !this.showChain; // full food chain panel
       if (e.code === 'Enter' && this.state === 'title') this.state = 'playing';
@@ -1116,7 +1120,7 @@ class Game {
     w.update(dt, this, this.input);
     updateGrab(this, dt); // whatever is in your jaws (life.js)
     this.updateBreach(dt, prevY);
-    if (this.input.beamHeld && !this.grab) this.fireSonar('beam'); // with prey in your jaws, Space / click is a power bite
+    if (this.input.beamHeld && !this.grab) this.fireSonar('beam'); // with prey in your jaws, Space / click is a power bite (otherwise Space opens Evolve)
     checkMythicBite(this, dt);
     if (this.input.burstHeld) this.fireSonar('burst');
 
@@ -1156,7 +1160,7 @@ class Game {
     this.updateMealDirector(dt);
     if (!w.firstPointGiven && w.points > 0) { // the first upgrade point comes with a bonus one - and the lesson: evolve at the surface, then BREACH
       w.firstPointGiven = true; w.points += CONFIG.points.firstBonus;
-      this.say(`Your first upgrade point - plus ${CONFIG.points.firstBonus} bonus! Rush up and BREACH (leap out of the water), then press U to EVOLVE: your first evolution is Breach Strike - every other skill grows from it.`, 9, '#ffd166');
+      this.say(`Your first upgrade point - plus ${CONFIG.points.firstBonus} bonus! Rush up and BREACH (leap out of the water), then press SPACE to EVOLVE: your first evolution is Breach Strike - every other skill grows from it.`, 9, '#ffd166');
     }
     this.updateHumans(dt);
 

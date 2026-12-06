@@ -672,8 +672,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 ## Current gameplay (v0.2)
 
 - WASD/arrows swim, Shift sprint (burns more air + energy).
-- Left click / Space: narrow long-range sonar beam toward the mouse. Right click / E: short 360° burst.
-- U / Tab: evolve menu - opens anywhere to read (hover skills for tooltips); spending points works **only at the
+- Left click: narrow long-range sonar beam toward the mouse. Right click / E: short 360° burst.
+- **Space opens the Evolve menu** (U / Tab too). In the menu Space buys the default choice; when there is nothing to buy
+  (underwater, or no affordable choice) Space closes it. With prey in your jaws Space is still the power bite.
+- Space / U / Tab: evolve menu - opens anywhere to read (hover skills for tooltips); spending points works **only at the
   surface** (`Game.canEvolve`): an EVOLVE button shows bottom right while you are up for air. Quests are shown top right. F: full food chain panel.
 - **HUD style "Sonar Instrument"** (`HUD` palette + helpers in render.js, Space Mono / Space Grotesk from Google Fonts in
   `index.html`): thin cyan stat lines without numbers (AIR, HP, FOOD, SIZE) top left; big depth readout + dive limit

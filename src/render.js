@@ -1246,7 +1246,7 @@ function drawHUD(ctx, game) {
       ctx.fillStyle = press ? 'rgba(255,209,102,0.35)' : hover ? 'rgba(127,227,240,0.28)' : 'rgba(2,14,26,0.85)'; roundRect(ctx, bx, by, bw, bh, 6); ctx.fill();
       ctx.strokeStyle = airborne || (can && blinkOn) ? HUD.food : HUD.cyan; ctx.lineWidth = 1.5; roundRect(ctx, bx + 0.5, by + 0.5, bw - 1, bh - 1, 6); ctx.stroke();
       ctx.textAlign = 'center'; hudFont(ctx, 15, false, true); ctx.fillStyle = can ? HUD.food : HUD.ink;
-      ctx.fillText('EVOLVE  [U]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
+      ctx.fillText('EVOLVE  [SPACE]', bx + bw / 2, by + bh / 2 + 1); ctx.textAlign = 'left';
       game.evolveRect = { x: bx, y: by, w: bw, h: bh };
     }
     if (w.mystery > 0) { ctx.textAlign = 'right'; hudLabel(ctx, `◆ ${w.mystery} MYSTERY POINT${w.mystery === 1 ? '' : 'S'}`, W - 54, H - (w.points > 0 ? 48 : 30), '#d8b8ff'); ctx.textAlign = 'left'; }
@@ -1333,7 +1333,7 @@ function drawHUD(ctx, game) {
     `Hunt your FAVORITE SNACK (bottom left) to move up the food chain — and finally hunt the Giant Squid.`,
     '',
     'WASD / Arrows — swim      Shift — sprint (burns air + energy)',
-    'Left click / Space — sonar beam toward mouse      Right click / E — 360° burst',
+    'Left click — sonar beam toward mouse      Right click / E — 360° burst      Space — evolve',
     'U — evolve (spend upgrade points)      F — food chain      M — mute      P — pause + sound settings',
     'Quests (top right) give free upgrades. The thread on the right edge shows your depth and dive limit.',
     'Surface for air. Orcas hear your clicks. Once you are big, whalers hunt the surface.',
@@ -1492,7 +1492,7 @@ function drawUpgradeMenu(ctx, game) {
     ? `${pts}  ·  ${choices.length === 1 && choices[0].id === CONFIG.upgradeRoot ? 'your first evolution: Breach Strike' : 'choose one of the three below'}`
     : w.points > 0 ? `${pts}  ·  nothing you can afford right now` : 'No upgrade points - grow your diet and finish quests to earn them', 28, 66);
   ctx.textAlign = 'right'; hudFont(ctx, 12); ctx.fillStyle = '#6f8aa0';
-  ctx.fillText('hover a skill to read it  ·  Space, 1 / 2 / 3 or click a choice  ·  U / Esc to close', W - 28, 44);
+  ctx.fillText('hover a skill to read it  ·  Space, 1 / 2 / 3 or click a choice  ·  U / Esc to close (Space closes when there is nothing to buy)', W - 28, 44);
 
   // layout: the tree fits a 820 x 470 box above the choice row
   const bottom = 128, k = Math.max(0.45, Math.min(W / 840, (H - 84 - bottom) / 470));
