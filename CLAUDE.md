@@ -591,8 +591,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   out of the darkness (`collectLights`/`drawLitDarkness`) and creatures inside it are drawn lit (`drawLitCreatures`).
   Smaller fish and squid (incl. food-chain prey and hatchetfish) within `lureRange` are drawn toward the lure; one that
   reaches its mouth is struck with a fast lunge and swallowed, then it digests for a while. Fear of you breaks the lure.
-- **Creature colors: green, blue and yellow.** Echoes, holograms and indicators for creatures are GREEN only for the
-  species you are hunting (your top species), the seafloor's BLUE (`sonar.colors.old`) for food you have outgrown plus carcasses,
+- **Creature colors: green, blue and yellow.** Echoes, holograms and indicators for creatures are GREEN only for your
+  current FAVORITE SNACK - ALWAYS, also when the snack is a fight one tier above your diet (it used to show yellow then;
+  `Game.echoClass` checks the snack first, by species id), the seafloor's BLUE (`sonar.colors.old`) for food you have outgrown plus carcasses,
   swimmers and stonefish, and YELLOW for everything else (`Game.echoClass`). Terrain is cyan. Never make creatures red.
 - **No ship arrow**: the old orange 'propellers' edge arrow for ships you could hear was removed at the user's request.
 - **Learned creatures off-screen.** When a 100%-scanned creature is pinged outside the screen, an edge arrow with a

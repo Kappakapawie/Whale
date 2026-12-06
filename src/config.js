@@ -303,7 +303,7 @@ const CONFIG = {
     // yellow = everything else (prey you haven't unlocked, predators, ships). Terrain stays cyan.
     colors: {
       terrain:   [120, 230, 255],
-      edible:    [110, 255, 140], // the species you are HUNTING (your top species) - the only green creatures
+      edible:    [110, 255, 140], // your FAVORITE SNACK (also when it is a fight above your diet) - the only green creatures
       old:       [120, 230, 255], // species you can eat but have outgrown, carcasses, swimmers, stonefish: the same blue as the seafloor
       inedible:  [255, 222, 90],
       cable:     [225, 160, 255],

@@ -694,8 +694,10 @@ class Game {
     // green only for the species you are HUNTING (your top species); other food you have outgrown, carcasses,
     // swimmers and stonefish are seafloor blue; everything else is yellow
     if (o instanceof Swimmer || o instanceof Diver || o instanceof Carcass || (o instanceof Fauna && o.def.venom)) return 'old';
-    if (!(o instanceof Prey) || !this.whale.canEat(o.sp)) return 'inedible';
-    return o.sp === this.whale.snackSpecies() ? 'edible' : 'old'; // green = your favorite snack
+    if (!(o instanceof Prey)) return 'inedible';
+    const snack = this.whale.snackSpecies(); // green = your favorite snack, ALWAYS - also when it is a fight above your diet
+    if (snack && o.sp && o.sp.id === snack.id) return 'edible';
+    return this.whale.canEat(o.sp) ? 'old' : 'inedible';
   }
 
   // Each sonar hit on a creature is one scan of its species. Familiarity (scans / scansForFull) controls
