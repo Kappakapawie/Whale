@@ -85,14 +85,15 @@ const CONFIG = {
   // with chance `streamChance`, `perStream` bubbles, rising at `rise` units/s) plus loose drifting bubbles (`loose`
   // per 100x100 units). The seabed there grows dense, colourful coral: branching corals and sea fans that sway (`coralTall`).
   // Pixel-art look (src/pixel.js, V toggles - the steps are explained at the top of that file). size: screen px per art
-  // pixel. smooth/keepBright: flat-area smoothing and bright-detail keeping. glow/glowFrom/glowRadius: halos round bright
-  // things. light/chroma/hueSteps: OKLCH colour bands. hueShift: shadows toward blue-violet, lights toward warm.
-  // edge/outline/rim: dark outlines and rim highlights on strong edges (in light steps). navy/lift: lifted blacks.
-  pixelArt: { on: true, size: 2, smooth: 0.035, keepBright: 0.14, glow: 0.9, glowFrom: 0.5, glowRadius: 3,
-    lightSteps: 12, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 1, rim: 0.7, saturation: 1.12,
+  // pixel. keepBright: a much brighter sample wins its block. light/chroma/hueSteps: OKLCH colour bands. hueShift:
+  // shadows toward blue-violet, lights toward warm. navy/lift: lifted blacks.
+  // OFF (0) because they put a blurry band of colour round things: smooth (wide averaging in flat areas), glow (halos),
+  // outline/rim (edge bands), lineGlow. They still work if set above 0.
+  pixelArt: { on: true, size: 2, smooth: 0, keepBright: 0.14, glow: 0, glowFrom: 0.5, glowRadius: 3,
+    lightSteps: 12, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 0, rim: 0, saturation: 1.12,
     lift: 0.5, navy: [9, 11, 32],
     // the line renders (echo lines, holograms, self-outline): their own finer pass
-    lineSize: 1, lineAlphaSteps: 5, lineGlow: 1.4 },
+    lineSize: 1, lineAlphaSteps: 5, lineGlow: 0 },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,

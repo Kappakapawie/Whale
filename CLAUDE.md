@@ -767,6 +767,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   `outline`, `rim`); blacks lifted to navy (`navy`, `lift`). No dither (the user found it messy). History: a plain
   HSV/brightness posterize looked like a contour map and was replaced. Speech, the talk lane and the HUD are drawn after
   it and stay crisp. Without WebGL (or if the shader fails) it silently does nothing.
+  **No bands round things:** `smooth`, `glow`, `outline`/`rim` and `lineGlow` are set to 0 - the user found that they
+  put a blurry band of colour around things (wide averaging smeared thin coral/kelp, halos, edge bands). Keep them off
+  unless asked; each art pixel should show only what is in it.
   **Layers on top of the pixel art:** the light on the water (sun shafts + caustic net, `drawSurfaceLight`) is drawn after
   the pixel pass, faded by `lightAt(depth)` the way the darkness used to fade it (when the look is off it is drawn in its
   old place). The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer

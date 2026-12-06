@@ -75,7 +75,7 @@ ${PIXEL_GLSL_LAB}
       float W = 1.5 * P;
       vec3 wide = (at(mid + vec2(W, W)) + at(mid + vec2(-W, W)) + at(mid + vec2(W, -W)) + at(mid + vec2(-W, -W))
         + nR + nL + nU + nD + 2.0 * col) / 10.0;
-      col = mix(wide, col, smoothstep(smoothK, 2.5 * smoothK, length(col - wide)));
+      if (smoothK > 0.0) col = mix(wide, col, smoothstep(smoothK, 2.5 * smoothK, length(col - wide))); // 0 = off (it smeared thin things)
       col = mix(col, hi, smoothstep(keepBright, keepBright + 0.12, hl - lum(col)));
       // 2. glow from bright neighbours
       vec3 g = vec3(0.0); float own = max(lum(col), glowFrom);
@@ -86,7 +86,7 @@ ${PIXEL_GLSL_LAB}
           g += c * max(lum(c) - own, 0.0) / (1.0 - glowFrom) / float(r); // only light spilling from something BRIGHTER than here
         }
       }
-      col += glow * g / 12.0;
+      col += glow * g / 12.0; // 0 = off: a halo is a band of colour round things
       // 3-5. OKLCH bands, hue-shifted ramps, outlines and rims
       vec3 lab = toLab(col);
       float L = lab.x, C = length(lab.yz) * saturation, h = atan(lab.z, lab.y);
