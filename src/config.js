@@ -14,7 +14,7 @@ const CONFIG = {
     despawnDepth: 3000, spawnDepth: 0.85,
     shelfDepth: 520, abyssDepth: 6500,   // used to scale roughness/ridges between shallow and deep segments
     // Open water: rocks are few and pillars are uncommon (deep sea segments only).
-    rocksPerChunk: [1, 4], pillarChance: 0.2, ridgeHeight: 2600,
+    rocksPerChunk: [1, 4], pillarChance: 0.2, ridgeHeight: 1300,
   },
 
   // The map is stitched from segments (world.js). Each new segment is rolled with weights that slide from
@@ -26,13 +26,13 @@ const CONFIG = {
   segments: {
     types: {
       // little shallow water: shelves and beaches are the exception, open and deep sea the rule
-      beach: { weight: [0.03, 0.002], width: [1600, 2400], depth: [200, 250] }, // ~80-100 m, beach on the horizon
-      shelf: { weight: [0.12, 0.005], width: [1800, 3500], depth: [375, 625] },   // ~150-250 m
-      open:  { weight: [0.55, 0.04], width: [3000, 7000], depth: [1500, 3750] }, // ~600-1500 m
-      deep:  { weight: [0.30, 0.15], width: [3500, 8000], depth: [5500, 6500] }, // ~2200-2600 m
+      beach: { weight: [0.02, 0.002], width: [1600, 2400], depth: [200, 250] }, // ~80-100 m, beach on the horizon
+      shelf: { weight: [0.07, 0.005], width: [1800, 3500], depth: [375, 625] },   // ~150-250 m
+      open:  { weight: [0.28, 0.04], width: [3000, 7000], depth: [1500, 3750] }, // ~600-1500 m
+      deep:  { weight: [0.23, 0.15], width: [3500, 8000], depth: [5500, 6500] }, // ~2200-2600 m
       // open ocean: the late game. The abyss has NO reachable bottom: the seabed is ~9000-9500 m down, far below even a
       // maxed whale's dive limit (~7100 m with every Pressure Tolerance level + quest bonus) - flat, no ridges or pillars
-      pelagic: { weight: [0, 0.75], width: [6000, 14000], depth: [22500, 23750] },
+      pelagic: { weight: [0.40, 0.75], width: [6000, 14000], depth: [22500, 23750] }, // bottomless from the start: reachable bottoms are the exception
       // trench (ascension): even deeper and also bottomless; the ritual starts by DEPTH there (ascension.triggerM)
       trench: { weight: [0, 0.06], width: [4200, 5200], depth: [25000, 25500] },
     },

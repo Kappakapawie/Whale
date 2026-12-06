@@ -215,6 +215,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   Hunter in the Deep, Abyssal Shark in the Abyss. They live where you are while you're in their zone, chase you below
   your swim speed and give up after `chaseTime`. You can fight back (a struggle `fightGap` tiers up, extra `hp`) and
   kill one (`Game.finishPrey`: adaptation, no meal); once you rule their zone they flee from you. Never edible.
+- **Few reachable bottoms** (the user hit the floor too often): the bottomless open ocean (`pelagic`) is in the mix FROM
+  THE START (weight 0.40 for a new whale), open/deep sea and shelves are rarer, and ridges are lower (`ridgeHeight` 1300,
+  was 2600). Share of the map where the seabed is above your dive limit: ~16-24% at saves 1-4 (was 30-47%).
 - **Little shallow water**: shelves and beaches are rare segment rolls (~11% of the map is shallower than ~280 m for a
   new whale, ~3% later) - open and deep sea are the rule.
 - **Open water.** The ocean is mostly deep (`abyssDepth` 6500, ~70% deeper than 2000 m) with few rocks and rare,
