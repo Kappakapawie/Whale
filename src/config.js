@@ -111,7 +111,7 @@ const CONFIG = {
     // seabed, not mountains: hills flattened toward `terraces` levels by `terrace`, rock outcrops only above outcropFrom;
     // life: silhouettes of kelp / fans / sponges / boulders on the ridges every ~gap (x layer scale), size x layer scale
     terraces: 5, terrace: 0.55, outcropFrom: 0.42, life: { gap: 120, density: 0.55, size: 14 },
-    color: '2,12,22', deepen: 1.12, glow: { color: '150,210,240', alpha: 0.09, width: 14, passes: 4 }, // glow: a faint halo above each ridge (width in screen px) that lifts it off the layer behind
+    color: '2,12,22', deepen: 1.12, glow: { color: '150,210,240', alpha: 0.09, width: 14, passes: 2 }, // glow: a faint halo above each ridge (width in screen px) that lifts it off the layer behind
      rimColor: '190,235,255',
     // you can't see far under water: SIX layers close behind the terrain (par 0.45-0.9 of your speed - slower ones look
     // glued to the screen), stacked a little lower each, the farthest palest
@@ -122,7 +122,7 @@ const CONFIG = {
     { par: 0.72, depth: 760, height: 270, peaks: 270, scale: 1.1, seed: 11.2, alpha: 0.54, fade: 540, rim: 0.13 },
     { par: 0.81, depth: 840, height: 260, peaks: 240, scale: 1, seed: 15.7, alpha: 0.68, fade: 520, rim: 0.14 },
     { par: 0.9, depth: 920, height: 250, peaks: 210, scale: 0.92, seed: 19.4, alpha: 0.82, fade: 500, rim: 0.15 }] },
-  shallows: { bubbles: false, full: 520, // bubbles: rising bubble streams in shallow water (off for now, at the user's request)
+  shallows: { bubbles: true, full: 520, // bubbles: rising bubble streams in shallow water (set false to switch them off)
     none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 10, density: 0.55, shallow: 700, shallowStep: 9, mid: 2200,
@@ -958,7 +958,7 @@ const CONFIG = {
   // spacing: centre distance between neighbours in units of their width (below 1 = they overlap a little).
   cluster: { big: [1, 2], mid: [1, 3], small: [0, 3], scale: [1, 0.62, 0.34], jitter: 0.1, spacing: 0.8 },
   // clusters: decoration clusters of one kind per chunk; kelpH: height of a cluster's big seabed kelp
-  decor: { clusters: [2, 4], kelpH: [90, 220], seagrassChance: 0.55, seagrassBlades: [26, 50] },
+  decor: { clusters: [1, 2], kelpH: [90, 220], seagrassChance: 0.55, seagrassBlades: [26, 50] },
 
   // Coral reefs (life.js): on shallow floors (< maxFloor units) a chunk gets a reef with `chance`: a wide bed of bright
   // corals (pieces) with reef fish (fish per reef, from the reef: true fauna) that dart about and hide in the coral
@@ -985,6 +985,10 @@ const CONFIG = {
   // (`kelpDrag` per s) and spring back (`kelpSpring`), slowly and a little past rest, so they look like they float;
   // shallow seabed kelp leans with it (`decorLean` s, at most `decorMax` units).
   flow: { radius: 300, carry: 1, spread: 0.6, kelpDrag: 2.4, kelpSpring: 0.55, kelpMax: 0.5, decorLean: 1.4, decorMax: 90 },
+  // Leaf level of detail (life.js drawLeaf): by a leaf's length on screen in px - below `one` it is one flat shape,
+  // below `quarter` every 4th shaded quad, below `half` every 2nd, else all (kelp and drifting leaves; they were the
+  // slowest thing to draw near the surface).
+  leafLod: { one: 45, quarter: 110, half: 220 },
   drift: { maxDepth: 900, perScreen: 14, current: 8, push: 160, leaves: [1, 3], leafLen: [22, 50], leafWidth: [4, 7] },
 
   // Glowing algae (life.js): from startM metres down, bioluminescent plankton fills the water - perScreen[0] specks on
@@ -1096,7 +1100,7 @@ const CONFIG = {
   // instead of flipping round. ~2 s for a manta to turn round, ~4 s for a giant squid, ~8 s for a blue whale.
   // Orcas and subs are exempt (agile); small animals (and the Humboldt squid's turn on a dime) are untouched.
   weight: { from: 100, rate: 2.2, exp: 0.7, align: 2.5, yawMult: 1.2 },
-  models3d: { enabled: true, waveAmp: 8, ring: 10, yawRate: 2.6, yawWander: 0.45, bend: 14, lowPx: 30, lowRing: 6, minPx: 3 }, // LOD: under lowPx on screen use lowRing segments, under minPx flat
+  models3d: { enabled: true, waveAmp: 8, ring: 10, yawRate: 2.6, yawWander: 0.45, bend: 14, lowPx: 40, lowRing: 6, minPx: 12 }, // LOD: under lowPx on screen use lowRing segments, under minPx flat (was 30/3 - tiny reef fish as full meshes were slow)
 
   // Eating zone: a capsule along the lower jaw, from `front` to `back` (whale-local units, body length ~190,
   // snout tip at x 90), `reach` x size around it. Prey whose body touches it can be bitten.

@@ -63,6 +63,14 @@ function skyColors(t) {
   }
   return [SKY_KEYS[0][1], SKY_KEYS[0][2]];
 }
+// Is any part of the kraken (body or arms) inside the view? A cheap box test over its arm points.
+function krakenInView(k, x0, x1, y0, y1) {
+  const m = 400; // margin: mantle, arm width, lash
+  if (k.x > x0 - m && k.x < x1 + m && k.y > y0 - m && k.y < y1 + m) return true;
+  for (const a of k.armWorld || []) for (const p of a.pts) if (p[0] > x0 - m && p[0] < x1 + m && p[1] > y0 - m && p[1] < y1 + m) return true;
+  return false;
+}
+const CLOUD_CACHE = new Map(); // cloud sprites by layer:cell (drawSky)
 function drawSky(ctx, game, W, H) {
   const z = game.cam.z, horizon = (0 - game.cam.y) * z; // screen y of the water surface
   if (horizon + waveMax() * z <= 0) return; // (the sky still shows in the wave troughs)
@@ -97,15 +105,26 @@ function drawSky(ctx, game, W, H) {
       for (let k = 0; k < towers; k++) { const u = 0.25 + 0.5 * hash(gx * 5 + k, 13), r = wid * (0.22 + 0.16 * hash(gx + k * 3, 17));
         puffs.push([cx - wid + u * wid * 2, base - r * 0.9 - wid * 0.12 * Math.sin(u * Math.PI), r]); }
       const al = 0.7 + 0.3 * depth;
-      ctx.save(); ctx.globalAlpha = al; ctx.beginPath(); ctx.rect(cx - wid * 2, 0, wid * 4, base); ctx.clip(); // flat base
-      ctx.fillStyle = 'rgb(200,194,222)'; // shaded body
-      for (const [x, y, r] of puffs) { ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
-      for (const [x, y, r] of puffs) { // sunlit tops: soft white, lit from above
-        const lg = ctx.createRadialGradient(x + r * 0.15, y - r * 0.35, 0, x + r * 0.15, y - r * 0.35, r * 1.05);
-        lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.6, 'rgba(250,248,252,0.85)'); lg.addColorStop(1, 'rgba(250,248,252,0)');
-        ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+      // each cloud is painted ONCE into a cached image (a radial gradient per puff every frame was slow), then blitted
+      const key = L + ':' + gx, cache = CLOUD_CACHE;
+      let spr = cache.get(key);
+      if (!spr) {
+        let top = base; for (const [, y, r] of puffs) top = Math.min(top, y - r);
+        const ox0 = cx - wid * 2, oy0 = Math.floor(top) - 2, cw = Math.ceil(wid * 4), ch = Math.ceil(base - oy0) + 1;
+        const cv = document.createElement('canvas'); cv.width = Math.max(1, cw); cv.height = Math.max(1, ch);
+        const c2 = cv.getContext('2d'); c2.translate(-ox0, -oy0);
+        c2.beginPath(); c2.rect(ox0, oy0, cw, base - oy0); c2.clip(); // flat base
+        c2.fillStyle = 'rgb(200,194,222)'; // shaded body
+        for (const [x, y, r] of puffs) { c2.beginPath(); c2.arc(x, y, r, 0, TAU); c2.fill(); }
+        for (const [x, y, r] of puffs) { // sunlit tops: soft white, lit from above
+          const lg = c2.createRadialGradient(x + r * 0.15, y - r * 0.35, 0, x + r * 0.15, y - r * 0.35, r * 1.05);
+          lg.addColorStop(0, 'rgba(255,255,255,1)'); lg.addColorStop(0.6, 'rgba(250,248,252,0.85)'); lg.addColorStop(1, 'rgba(250,248,252,0)');
+          c2.fillStyle = lg; c2.beginPath(); c2.arc(x, y, r, 0, TAU); c2.fill();
+        }
+        spr = { cv, dx: ox0 - cx, dy: oy0 - base };
+        cache.set(key, spr); if (cache.size > 80) cache.delete(cache.keys().next().value); // keep it small
       }
-      ctx.restore();
+      ctx.globalAlpha = al; ctx.drawImage(spr.cv, cx + spr.dx, base + spr.dy); ctx.globalAlpha = 1;
     }
   }
   // haze: drifting mist bands lying over the horizon
@@ -204,7 +223,7 @@ function drawGame(game) {
     if (cb.x1 < x0 || cb.x0 > x1 || cb.y1 < y0 || cb.y0 > y1) continue;
     ctx.beginPath(); cb.line.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke();
   }
-  if (game.kraken) drawKrakenBody(ctx, game.kraken);
+  if (game.kraken && krakenInView(game.kraken, x0, x1, y0, y1)) drawKrakenBody(ctx, game.kraken); // it was drawn even km away
   for (const sb of game.subs) { // submarines (3D hull) and their torpedoes
     if (!inView(sb.solid, 60)) continue;
     if (!(CONFIG.models3d.enabled && drawCreature3D(ctx, sb, t, { color: '#3d444c', belly: '#2b3036' }))) { ctx.fillStyle = '#3d444c'; tracePoly(ctx, sb.poly); ctx.fill(); }
@@ -560,25 +579,31 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
   const ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2, step = Math.max(B.step, 4 * px);
   const hill = (u, s) => Math.sin(u / 900 + s) * 0.36 + Math.sin(u / 410 + s * 2.3) * 0.3 + Math.sin(u / 180 + s * 4.1) * 0.2 + Math.sin(u / 68 + s * 7.7) * 0.07 +
     (0.5 - Math.abs(Math.sin(u / 260 + s * 3.3))) * B.crag; // crag: sharp ridges between the round hills
-  for (const L of B.layers) { // far first
+  // pass 1: every layer's ridge line (so a layer is only filled down to where the nearer one covers it - less overdraw)
+  const lay = B.layers.map(L => {
     const ox = ccx * (1 - L.par), oy = ccy * (1 - L.par) * B.vertical; // shift so it moves at par x the camera
     const ridge = x => { const u = (x - ox) / L.scale; // the layer's own coordinate
       // a seabed, not mountains: broad hills flattened into plateaus (terrace), and now and then a rock outcrop
       let h = 0.5 + hill(u, L.seed); { const f = h * B.terraces, i = Math.floor(f), r = f - i, e = r * r * (3 - 2 * r); h = lerp(h, (i + e * e * (3 - 2 * e)) / B.terraces, B.terrace); } // soft ledges
       const y = L.depth + oy - L.height * h - Math.max(0, hill(u * 0.37, L.seed + 9) - B.outcropFrom) * L.peaks;
       return y > B.minDepth + 120 ? y : B.minDepth + 120 * Math.exp((y - B.minDepth - 120) / 120); }; // eases in above minDepth
-    const pts = []; let top = Infinity;
-    for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; }
+    const pts = []; let top = Infinity, low = -Infinity;
+    for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; if (y > low) low = y; }
+    return { L, ox, ridge, pts, top, low };
+  });
+  for (let li = 0; li < lay.length; li++) { // far first
+    const { L, ox, ridge, pts, top } = lay[li];
     if (top > y1) continue;
+    const bottom = Math.min(y1 + 10, li + 1 < lay.length ? lay[li + 1].low + 4 * px : Infinity); // hidden below this
     if (B.glow && B.glow.alpha > 0) { // a faint halo above the ridge (the layer's fill covers its lower half), so each
       // layer is lifted off the one behind it - drawn as a few soft strokes, widest and faintest first
       const G = B.glow; ctx.save(); ctx.lineJoin = 'round'; ctx.strokeStyle = `rgb(${G.color})`;
       ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
       for (let q = G.passes; q >= 1; q--) { ctx.globalAlpha = G.alpha / G.passes; ctx.lineWidth = G.width * 2 * q / G.passes * px; ctx.stroke(); }
       ctx.restore(); }
-    ctx.beginPath(); ctx.moveTo(x0 - step, y1 + 10);
-    for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], pts[i + 1]);
-    ctx.lineTo(x1 + step, y1 + 10); ctx.closePath();
+    ctx.beginPath(); ctx.moveTo(x0 - step, bottom);
+    for (let i = 0; i < pts.length; i += 2) ctx.lineTo(pts[i], Math.min(bottom, pts[i + 1]));
+    ctx.lineTo(x1 + step, bottom); ctx.closePath();
     // OPAQUE: the water's own colour at that depth, darkened the nearer the layer is (water haze = distance), so a
     // front layer fully hides the ones behind it - no see-through overlaps
     const dark = B.color.split(',').map(Number), tone = (y, a) => waterRGB(y, game, ccx).map((v, j) => Math.round(v + (dark[j] - v) * Math.min(1, a)));
@@ -600,30 +625,33 @@ function drawBackdropLife(ctx, game, B, L, ridge, ox, x0, x1, px) {
   const D = B.life, gap = D.gap * L.scale, sz = D.size * L.scale, t = game.time;
   if (sz < 3 * px) return;
   const hash = k => { const v = Math.sin(k * 12.9898 + L.seed * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const fine = sz > 10 * px; // fewer bends and branches when they are small on screen
   ctx.fillStyle = ctx.strokeStyle = `rgb(${L._rgb})`; ctx.lineCap = 'round'; // the layer's own solid colour
+  ctx.lineWidth = Math.max(px, sz * 0.055);
+  // batched: every stalk and branch goes into ONE stroke path and every sponge/boulder into ONE fill path
+  const st = new Path2D(), fl = new Path2D();
   for (let k = Math.floor((x0 - ox) / gap) - 1; k <= Math.ceil((x1 - ox) / gap) + 1; k++) {
     const h = hash(k); if (h > D.density) continue;
     const h2 = hash(k + 0.5), x = ox + (k + h2 * 0.8) * gap, y = ridge(x) + sz * 0.15, s = sz * (0.55 + hash(k + 0.25) * 0.9);
     const kind = h2 < 0.4 ? 'kelp' : h2 < 0.62 ? 'fan' : h2 < 0.8 ? 'sponge' : 'rock';
     if (kind === 'kelp') { // a few tall swaying stalks
-      ctx.lineWidth = Math.max(px, s * 0.07);
+      const Q = fine ? 6 : 3;
       for (let j = 0; j < 3; j++) { const hh = s * (1.1 + hash(k + j) * 1.0), bx = x + (j - 1) * s * 0.22;
-        ctx.beginPath(); ctx.moveTo(bx, y);
-        for (let q = 1; q <= 6; q++) ctx.lineTo(bx + Math.sin(t * 0.7 + k + j + q * 0.6) * s * 0.06 * q, y - hh * q / 6);
-        ctx.stroke(); }
+        st.moveTo(bx, y);
+        for (let q = 1; q <= Q; q++) { const qq = q * 6 / Q; st.lineTo(bx + Math.sin(t * 0.7 + k + j + qq * 0.6) * s * 0.06 * qq, y - hh * q / Q); } }
     } else if (kind === 'fan') { // a branching sea fan
-      ctx.lineWidth = Math.max(px, s * 0.05);
       const br = (bx, by, a, len, d) => { const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len;
-        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke();
+        st.moveTo(bx, by); st.lineTo(ex, ey);
         if (d > 0) { br(ex, ey, a - 0.45, len * 0.72, d - 1); br(ex, ey, a + 0.45, len * 0.72, d - 1); } };
-      br(x, y, -Math.PI / 2 + (h2 - 0.5) * 0.3, s * 0.55, 3);
+      br(x, y, -Math.PI / 2 + (h2 - 0.5) * 0.3, s * 0.55, fine ? 3 : 2);
     } else if (kind === 'sponge') { // barrel sponges / tube clusters
       for (let j = 0; j < 3; j++) { const w = s * (0.16 + hash(k + j * 3) * 0.1), hh = s * (0.5 + hash(k + j * 7) * 0.7);
-        ctx.fillRect(x + (j - 1) * s * 0.3 - w / 2, y - hh, w, hh + s * 0.2); }
+        fl.rect(x + (j - 1) * s * 0.3 - w / 2, y - hh, w, hh + s * 0.2); }
     } else { // a boulder half sunk in the sand
-      ctx.beginPath(); ctx.ellipse(x, y, s * 0.6, s * 0.38, 0, Math.PI, 0); ctx.fill();
+      fl.moveTo(x + s * 0.6, y); fl.ellipse(x, y, s * 0.6, s * 0.38, 0, 0, Math.PI, true); fl.closePath();
     }
   }
+  ctx.stroke(st); ctx.fill(fl);
 }
 // A colour overlay along the seabed (CONFIG.seabed.overlay): bands that follow the floor - warm coral light in the
 // water just above it, rose then violet sinking into the ground - blended with 'soft-light' so the reef and the sand
@@ -653,13 +681,17 @@ function drawSeabedGlow(ctx, game, x0, x1, y0, y1, px) {
 function drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t) {
   const S = CONFIG.shallows, w = game.world;
   if (!S.bubbles || y0 > S.none || y1 < 0) return;
+  // batched: bubbles are collected into a few paths by alpha bucket (one fill + one rim + one highlight per bucket)
+  // instead of three draw calls each - they were one of the costliest things to draw in the shallows
+  const NB = 6, body = [], hi = [];
+  for (let i = 0; i < NB; i++) { body.push(new Path2D()); hi.push(new Path2D()); }
   const bub = (x, y, r, a) => {
-    r = Math.max(r, 0.9 * px);
-    ctx.globalAlpha = a; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); ctx.stroke();
-    ctx.globalAlpha = a * 0.9; ctx.beginPath(); ctx.arc(x - r * 0.35, y - r * 0.35, r * 0.3, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
-    ctx.fillStyle = 'rgba(210,250,255,0.18)';
+    if (a <= 0.02) return;
+    r = Math.max(r, 0.9 * px); const i = Math.min(NB - 1, Math.floor(a * NB));
+    body[i].moveTo(x + r, y); body[i].arc(x, y, r, 0, TAU);
+    if (r > 1.6 * px) { const hx = x - r * 0.35, hy = y - r * 0.35; hi[i].moveTo(hx + r * 0.3, hy); hi[i].arc(hx, hy, r * 0.3, 0, TAU); } // a highlight only where it shows
   };
-  ctx.save(); ctx.fillStyle = 'rgba(210,250,255,0.18)'; ctx.strokeStyle = 'rgba(235,255,255,0.75)'; ctx.lineWidth = Math.max(0.5, 0.8 * px);
+  ctx.save(); ctx.lineWidth = Math.max(0.5, 0.8 * px);
   // streams
   for (let gx = Math.floor(x0 / S.streamGap) - 1; gx <= Math.ceil(x1 / S.streamGap) + 1; gx++) {
     if (hash(gx, 5.1) > S.streamChance) continue;
@@ -687,6 +719,9 @@ function drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t) {
       }
     }
   }
+  for (let i = 0; i < NB; i++) { const a = (i + 0.5) / NB;
+    ctx.globalAlpha = a; ctx.fillStyle = 'rgba(210,250,255,0.18)'; ctx.fill(body[i]); ctx.strokeStyle = 'rgba(235,255,255,0.75)'; ctx.stroke(body[i]);
+    ctx.globalAlpha = a * 0.9; ctx.fillStyle = '#fff'; ctx.fill(hi[i]); }
   ctx.restore();
 }
 

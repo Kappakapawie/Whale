@@ -730,7 +730,7 @@ function drawDrift(ctx, game, px) { // torn-off kelp leaves: long flat blades th
       const a = d.rot + b.a, ux = Math.cos(a), uy = Math.sin(a), P = [];
       for (let i = 0; i <= N; i++) { const f = i / N, o = Math.sin(t * 1.3 - f * 5 + d.ph + b.ph) * b.len * 0.09 * (0.3 + f);
         P.push([d.x + ux * f * b.len - uy * o, d.y + uy * f * b.len + ux * o]); }
-      drawLeaf(ctx, P, b.w, d.col, t, d.ph + b.ph, f => Math.pow(Math.sin(Math.PI * (0.05 + f * 0.9)), 0.6));
+      drawLeaf(ctx, P, b.w, d.col, t, d.ph + b.ph, f => Math.pow(Math.sin(Math.PI * (0.05 + f * 0.9)), 0.6), px);
     }
   }
   ctx.restore();
@@ -1831,8 +1831,11 @@ function makeKelp(x, y, len, anchored) {
 function kelpSolids(game) { return (game.kelp || []).map(k => k.solid); }
 // A flat leaf along a spine: a ribbon that is narrow at the stem and the tip and twists as it waves - where it turns
 // edge-on it narrows and darkens, so it reads as a flat blade turning in the water. `wf(f)` = width profile (0..1).
-function drawLeaf(ctx, P, width, col, t, ph, wf) {
+function drawLeaf(ctx, P, width, col, t, ph, wf, px) {
   const n = P.length - 1, L = [], R = [], sh = [];
+  // level of detail (CONFIG.leafLod): a leaf that is small on screen gets fewer shaded quads, a tiny one a single shape
+  let len = 0; for (let i = 1; i <= n; i++) len += Math.abs(P[i][0] - P[i - 1][0]) + Math.abs(P[i][1] - P[i - 1][1]);
+  const LD = CONFIG.leafLod, sl = len / (px || 1), stride = sl < LD.one ? n : sl < LD.quarter ? 4 : sl < LD.half ? 2 : 1;
   for (let i = 0; i <= n; i++) {
     const a = P[Math.max(0, i - 1)], b = P[Math.min(n, i + 1)], f = i / n;
     let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l;
@@ -1841,10 +1844,20 @@ function drawLeaf(ctx, P, width, col, t, ph, wf) {
     L.push([P[i][0] + nx * w * ruf, P[i][1] + ny * w * ruf]); R.push([P[i][0] - nx * w, P[i][1] - ny * w]); sh.push(0.55 + 0.45 * Math.abs(tw));
   }
   const [r, g, b] = col;
-  for (let i = 0; i < n; i++) { // shaded quads (lit face bright, edge-on dark)
-    const k = (sh[i] + sh[i + 1]) / 2, c = `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
+  if (stride >= n) { // tiny on screen: one shape in the average shade, no midrib
+    const k = sh.reduce((a, v) => a + v, 0) / sh.length;
+    ctx.fillStyle = `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
+    ctx.beginPath(); L.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    for (let i = n; i >= 0; i--) ctx.lineTo(R[i][0], R[i][1]);
+    ctx.closePath(); ctx.fill(); return;
+  }
+  for (let i = 0; i < n; i += stride) { // shaded quads (lit face bright, edge-on dark)
+    const j = Math.min(n, i + stride), k = (sh[i] + sh[j]) / 2, c = `rgb(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)})`;
     ctx.fillStyle = c; ctx.strokeStyle = c; ctx.lineWidth = 0.6;
-    ctx.beginPath(); ctx.moveTo(L[i][0], L[i][1]); ctx.lineTo(L[i + 1][0], L[i + 1][1]); ctx.lineTo(R[i + 1][0], R[i + 1][1]); ctx.lineTo(R[i][0], R[i][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(L[i][0], L[i][1]);
+    for (let q = i + 1; q <= j; q++) ctx.lineTo(L[q][0], L[q][1]);
+    for (let q = j; q >= i; q--) ctx.lineTo(R[q][0], R[q][1]);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   ctx.strokeStyle = `rgba(${Math.min(255, r + 70)},${Math.min(255, g + 60)},${Math.min(255, b + 30)},0.55)`; ctx.lineWidth = Math.max(0.8, width * 0.06); // midrib
   ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
@@ -1853,7 +1866,7 @@ const KELP_SHAPE = f => Math.min(1, f * 6) * Math.pow(Math.sin(Math.PI * Math.mi
 function drawKelp(ctx, game, px) {
   const t = game.time;
   ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  for (const k of game.kelp || []) drawLeaf(ctx, k.spine, k.wid, k.col, t, k.ph, k.anchored ? KELP_SHAPE : f => Math.pow(Math.sin(Math.PI * (0.04 + f * 0.92)), 0.6));
+  for (const k of game.kelp || []) drawLeaf(ctx, k.spine, k.wid, k.col, t, k.ph, k.anchored ? KELP_SHAPE : f => Math.pow(Math.sin(Math.PI * (0.04 + f * 0.92)), 0.6), px);
   ctx.restore();
 }
 // Stonefish hide in kelp: when you come close they slip into the nearest strand (out of your jaws' reach, and the

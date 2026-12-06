@@ -571,7 +571,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Shallow water is green and alive** (`CONFIG.shallows`, `shallowK`/`drawShallowTint`/`drawShallowBubbles` in render.js):
   over a seabed shallower than `full` (fading out by `none`) the water turns a rich green (a horizontal gradient sampled
   from the floor across the view, plus a sunlit glow near the surface) and bubbles rise everywhere - streams from the
-  seabed and loose drifting bubbles (procedural, no state). The bubbles are OFF for now (`shallows.bubbles: false`, the user's request - set true to bring them back).
+  seabed and loose drifting bubbles (procedural, no state). `shallows.bubbles` switches them off (they are on).
 - **Seagrass meadows and coral reefs** (`buildShallowLife`, `CONFIG.reefs`/`decor`): shallow floors get swaying
   seagrass meadows and colourful coral reefs (brain, staghorn, table, pillar, tube, fan, barrel corals) full of reef
   fish (clownfish, tangs, butterflyfish, damselfish, wrasse - `reef: true` fauna, `manageReefFish`/`reefFishUpdate`)
@@ -579,7 +579,7 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
 - **Plants and corals grow in natural clusters** (`CONFIG.cluster`, `clusterLayout` in util.js): a design rule - one or
   more BIG items in the middle, then on each side its own random number of MEDIUM ones and, outside those, SMALL ones
   (e.g. 2 medium + 1 small left, 1 medium + 3 small right), so every group tapers big -> small toward its edges and is
-  never symmetric. Used by seabed decor (`buildDecor`: `decor.clusters` groups of one kind per chunk), coral reefs
+  never symmetric. Used by seabed decor (`buildDecor`: `decor.clusters` [1, 2] groups of one kind per chunk), coral reefs
   (`reefs.clusters`/`bigSize`/`spacing`) and the seabed kelp forests (`updateKelp`, `kelp.forestWidth`). Seabed kelp
   was too big: forests `kelp.anchoredLen` 110-240 with `leafWidth` 18, decor kelp `decor.kelpH` 90-220.
 - **Plants echo in detail** (`decorSolids`): every decoration has a detailed sonar outline (kelp stalk + leaves, coral
@@ -627,6 +627,17 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   adult at size 3, and every species has its real length and real depth range (see comments in `CONFIG.species`;
   the food chain is ordered by real size). Max dive depth grows with size (1000 m -> 2200 m: `growth.depthPerSize` 0.6, so you hit it early) and Pressure
   Tolerance (+30% a level) is what takes you deeper; below it the pressure hurts.
+
+## Performance notes
+
+The late game (a big, zoomed-out whale sees a lot more world) near the shallow start ran slow. Fixed by cutting draw
+calls (~5100 -> ~1500 per frame there): the Kraken is only drawn when in view (`krakenInView` - it used to be drawn
+every frame from kilometres away); clouds are painted once into cached sprites (`CLOUD_CACHE`); bubbles are batched into
+a few paths by alpha bucket; background plant silhouettes are batched into one stroke + one fill path per layer; each
+backdrop layer is only filled down to where the nearer layer covers it; leaves (kelp, drifting leaves) have a level of
+detail (`CONFIG.leafLod`); 3D creatures under `models3d.minPx` (12) px are drawn flat (tiny reef fish were full meshes);
+decor clusters per chunk `decor.clusters` [1, 2]. Measure with Playwright: count canvas calls per draw function per
+frame, and compare rAF fps against the previous commit served on another port (software rendering is noisy - repeat).
 
 ## How to run
 
