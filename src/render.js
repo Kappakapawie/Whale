@@ -558,7 +558,7 @@ function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
 function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
   const B = CONFIG.backdrop; if (!B || !B.on) return;
   const ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2, step = Math.max(B.step, 4 * px);
-  const hill = (u, s) => Math.sin(u / 1700 + s) * 0.45 + Math.sin(u / 760 + s * 2.3) * 0.3 + Math.sin(u / 310 + s * 4.1) * 0.15 + Math.sin(u / 97 + s * 7.7) * 0.06 +
+  const hill = (u, s) => Math.sin(u / 900 + s) * 0.36 + Math.sin(u / 410 + s * 2.3) * 0.3 + Math.sin(u / 180 + s * 4.1) * 0.2 + Math.sin(u / 68 + s * 7.7) * 0.07 +
     (0.5 - Math.abs(Math.sin(u / 260 + s * 3.3))) * B.crag; // crag: sharp ridges between the round hills
   for (const L of B.layers) { // far first
     const ox = ccx * (1 - L.par), oy = ccy * (1 - L.par) * B.vertical; // shift so it moves at par x the camera

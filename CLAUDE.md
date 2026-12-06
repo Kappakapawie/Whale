@@ -790,8 +790,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   steps are relative to lightness - the water goes blue -> indigo -> navy instead of grey bands.
   **Colour shifts between bands from the surface down** (`bandHue`, `bandTop`): every darker band of a cool (water)
   colour turns its hue a little further, cyan -> teal-blue -> blue -> indigo (1.1 was too purple by 200 m; 0.6 is it).
-- **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): FOUR layers of far-off mountain ridges behind
-  the real terrain like a landscape, each following the camera at `par` (0.12 / 0.26 / 0.42 / 0.6) sideways but barely up and down (`vertical` 0.12 -
+- **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): SIX close layers of seabed ridges behind
+  the real terrain like a landscape (you can't see far underwater, so they are near and many), each following the camera at `par` (0.45 .. 0.9 - low par made the far bumps look glued to the screen, moving 1:1 with you) sideways but barely up and down (`vertical` 0.12 -
   at 0.55 the ranges rode up to the surface with you, which looked wrong), never shallower than `minDepth` (~170 m) - OPAQUE silhouettes
   (no see-through overlaps - the user disliked them): each layer is the water's own colour at its depth (`waterRGB`)
   darkened toward `color` by `alpha` (rising with nearness), and farther layers sit higher (`depth`) so each peeks over
