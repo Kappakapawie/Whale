@@ -422,7 +422,9 @@ and `drawCosmos` are inert. Trench segments stay as rare extra-deep terrain.)
   of the whale and its gold pulse rings stay INSIDE the body (clipped to the outline); the 8 main skills + Sentient sit
   on an inner ring (`angle`), each joined by a dotted leader line to its body part (`anchor`), nested skills on the
   outer ring. Levels show as tight RINGS around a skill's circle, one per level (`levelRing`: gold bought, blue from
-  quests) - a maxed skill has 4 rings; no level squares. The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
+  quests) - a maxed skill has 4 rings; no level squares. BLUBBER is the skin: each of its levels also adds an outline layer
+  around the whale's body (`skin`, an offset of the body outline, gold/blue), and while it is a choice or hovered the next
+  layer shows as a dashed pulsing preview. The three choices are big numbered DOTS at the bottom (the "cards": name + price); while you can buy,
   every skill that is not one of them is dimmed to `dim` (0.14) and the chosen ones pulse with a 1/2/3 badge. Hovering
   a dot draws a line to its node and rings it; clicking a dot, its node, or 1/2/3 buys it. A level going up sends a gold
   ping from its node (`game.evoPings`). Underwater (read only) nothing is dimmed.

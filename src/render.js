@@ -1296,6 +1296,30 @@ function drawUpgradeMenu(ctx, game) {
     ctx.strokeStyle = `rgba(255,209,102,${(0.35 * (1 - q)).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(bp[0], bp[1], r, r * 0.55, 0, 0, TAU); ctx.stroke(); }
   ctx.restore();
   ctx.strokeStyle = 'rgba(150,180,210,0.6)'; ctx.lineJoin = 'round'; drawWhaleModel(ctx, fake, 'outline', 1);
+  { // BLUBBER is the whale's skin: each level adds a layer of outline around the body (gold bought, blue from quests);
+    // while it is one of the choices (or hovered) the next layer shows as a pulsing preview
+    const bu = U.find(u => u.id === E.skin.id);
+    if (bu) {
+      // the body outline as one open line: along the back from the tail to the snout, round the snout, back along the belly
+      const P = [];
+      for (let i = 26; i >= 0; i--) { const u = i / 26, [tp] = whaleProfile(u); P.push([94 - 174 * u, off(u) + tp]); }
+      { const [t0, b0] = whaleProfile(0), m = (t0 + b0) / 2 + off(0); for (let k2 = 1; k2 < 6; k2++) { const a2 = -Math.PI / 2 + Math.PI * k2 / 6; P.push([94 + 2 * Math.cos(a2), m + (b0 - t0) / 2 * Math.sin(a2)]); } }
+      for (let i = 0; i <= 26; i++) { const u = i / 26, [, bt] = whaleProfile(u); P.push([94 - 174 * u, off(u) + bt]); }
+      const S = P.map(([x, y]) => [wx + x * z, wy + y * z]);
+      const skin = (d) => { ctx.beginPath();
+        S.forEach((p, i) => { const a2 = S[Math.max(0, i - 1)], b2 = S[Math.min(S.length - 1, i + 1)], dx = b2[0] - a2[0], dy = b2[1] - a2[1], L = Math.hypot(dx, dy) || 1;
+          const x = p[0] + dy / L * d, y = p[1] - dx / L * d; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+        ctx.stroke(); };
+      const bl = w.levels[bu.id] || 0, ql = w.bonusLevels[bu.id] || 0, n = Math.min(bu.max, bl + ql);
+      const mp = ring(E.angle[bu.id] ?? 0, E.inner), hov = Math.hypot(mx - mp[0], my - mp[1]) < 30 * k;
+      ctx.save(); ctx.lineJoin = 'round'; ctx.globalAlpha = choosing && !pick.has(bu.id) ? E.dim + 0.2 : 1;
+      if (n) { ctx.shadowColor = 'rgba(255,209,102,0.6)'; ctx.shadowBlur = 6; }
+      for (let i = 0; i < n; i++) { ctx.lineWidth = E.skin.width; ctx.strokeStyle = i < bl ? HUD.food : '#9fe8ff'; skin(E.skin.gap * (i + 1)); }
+      if ((pick.has(bu.id) || hov) && n < bu.max) { ctx.globalAlpha = 0.25 + 0.6 * (0.5 + 0.5 * Math.sin(t * 3.9)); ctx.shadowBlur = 0;
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = '#ffe7a8'; ctx.lineWidth = E.skin.width; skin(E.skin.gap * (n + 1)); }
+      ctx.restore();
+    }
+  }
 
   // skill state + drawing helpers
   const st = u => w.totalLevel(u.id) > 0 ? 'own' : w.canBuy(u) ? 'open' : 'lock';

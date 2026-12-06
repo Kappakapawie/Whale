@@ -150,6 +150,7 @@ const CONFIG = {
   // outer ring. While choosing, everything that isn't one of the three choices is dimmed to `dim`.
   evolveUI: {
     whaleScale: 1.8, inner: [268, 150], outer: [345, 208], fan: 0.2, fanMany: 0.17, dim: 0.14, pulseEvery: 2.2,
+    skin: { id: 'blubber', gap: 3.5, width: 1.5 }, // Blubber = the skin: one outline layer around the whale per level
     levelRing: { gap: 3, width: 1.4 }, // one tight ring around a skill per level it has: gold bought, blue from quests
     angle: { rapid: 0, jaws: 30, sentient: 62, stomach: 98, pressure: 140, agility: 180, blubber: -136, lungs: -94, focus: -50 },
     anchor: { breach: [2, -3], rapid: [91, -2], focus: [45, -13], jaws: [60, 17], lungs: [24, -13], stomach: [-14, 16],
