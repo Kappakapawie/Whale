@@ -726,8 +726,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   upgrade you only bump off ships.
 - **Talking** (`src/talk.js`, `CONFIG.talk`, `game.talk`): a pitch-following "say it back" game. A talker (so far only
   the test dolphin, `f.talker`) says hello when you come close; then the word ("hallo") is spelled out above your head
-  with its sound drawn over it as a wave (pitch contour, wiggling faster where the pitch is higher). A pulse with a
-  trailing light sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
+  in a sea-chart font (`talk.font`, Pirata One, letters bobbing on a swell, no backing box) with its sound drawn over
+  it as a wave (pitch contour, wiggling faster where the pitch is higher). A count-in follows: metronome clicks on
+  beats 1-3 while the pulse already runs up a dotted track left of the word, reaching the first letter (GO) exactly
+  on beat 4. A pulse with a trailing light then sweeps the word and the MOUSE HEIGHT is your pitch: keep the big dot on the wave (you hear your
   whistle, WebAudio). Average closeness >= `pass` and the whale says the word and the dolphin answers; otherwise it
   asks you to try again. Test: pause menu "Talk to a dolphin" (`talkTest`: fresh game, calm water - `game.calm`
   stops orcas and subs). Direct launchers: `?test=talk` (or `#talk`) on the game URL, and the separate

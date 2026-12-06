@@ -38,9 +38,18 @@ function updateTalk(game, dt) {
         if (tk.tries === 1) game.say('Say it back: move the mouse up and down to keep the dot on the wave', 5, '#bfefff');
       }
       break;
-    case 'spell': // the letters appear, then the pulse starts
-      if (tk.t >= T.spellTime + T.readyTime) { tk.phase = 'sweep'; tk.t = 0; tk.trace = []; tk.sum = 0; tk.n = 0; startVoice(game); }
+    case 'spell': // the letters appear...
+      if (tk.t >= T.spellTime) { tk.phase = 'count'; tk.t = 0; tk.beat = -1; }
       break;
+    case 'count': { // ...then a count-in: a click on beats 1-3, and the pulse starts ON beat 4
+      const b = Math.floor(tk.t / T.beat);
+      if (b !== tk.beat && b < T.countIn) { tk.beat = b; countClick(game, false); }
+      if (tk.t >= T.countIn * T.beat) {
+        countClick(game, true);
+        tk.phase = 'sweep'; tk.t = 0; tk.trace = []; tk.sum = 0; tk.n = 0; startVoice(game);
+      }
+      break;
+    }
     case 'sweep': {
       const u = Math.min(1, tk.t / T.sweepTime), p = talkPitch(game), target = talkContour(tk.word, u);
       const err = Math.abs(p - target), s = clamp(1 - (err - T.tolerance) / T.falloff, 0, 1);
@@ -83,6 +92,13 @@ function talkerUpdate(f, dt, game) {
   f.updatePoly();
 }
 
+// A metronome click for the count-in (the 4th, accented, starts the sweep).
+function countClick(game, accent) {
+  const s = game.sfx; s.ensure();
+  s.tone(accent ? 1900 : 1250, accent ? 1700 : 1150, 0.06, accent ? 0.11 : 0.08, 'triangle');
+  s.noise(0.02, 0.004, accent ? 3000 : 2200, 1.2, 0.35, 0, 'bandpass', 'effects');
+}
+
 // ---- the whistle you make (WebAudio): a sine with a little vibrato, following your pitch
 function startVoice(game) {
   const s = game.sfx; s.ensure();
@@ -107,28 +123,55 @@ function stopVoice(game) {
 // ---- drawing (screen space, above the whale's head)
 function drawTalk(ctx, game, W, H) {
   const T = CONFIG.talk, tk = game.talk;
-  if (!tk || !['spell', 'sweep', 'result'].includes(tk.phase)) return;
+  if (!tk || !['spell', 'count', 'sweep', 'result'].includes(tk.phase)) return;
   const w = game.whale, z = game.cam.z, B = T.box, word = T.words[tk.word].say.replace(/[^a-z]/gi, '').toLowerCase();
   const hx = (w.x - game.cam.x) * z, hy = (w.y - game.cam.y) * z - 34 * w.bodyScale() * z;
-  const x0 = clamp(hx - B.w / 2, 16, W - B.w - 16), y0 = clamp(hy - B.above - B.h, 70, H - B.h - 16);
+  const runUp = T.countIn * T.beat / T.sweepTime * B.w; // (room on the left for the run-up)
+  const x0 = clamp(hx - B.w / 2 + runUp / 2, 16 + runUp, W - B.w - 16), y0 = clamp(hy - B.above - B.h, 70, H - B.h - 16);
   const X = u => x0 + u * B.w, Y = p => y0 + (1 - p) * B.h;
   const fade = tk.phase === 'result' ? clamp(1 - (tk.t - (T.resultTime - 0.6)) / 0.6, 0, 1) : 1;
   const u = tk.phase === 'sweep' ? Math.min(1, tk.t / T.sweepTime) : tk.phase === 'result' ? 1 : 0;
+  // the run-up: during the count-in the pulse already moves (same speed) from left of the word, so that it reaches
+  // the word's first letter exactly on beat 4. lead = how far left of the word it starts (in word widths)
+  const lead = T.countIn * T.beat / T.sweepTime, beatU = i => -(T.countIn - i) * T.beat / T.sweepTime;
+  const pu = tk.phase === 'count' ? -(T.countIn * T.beat - tk.t) / T.sweepTime : tk.phase === 'spell' ? -lead : u; // where the pulse / dot is
   ctx.save(); ctx.globalAlpha = fade;
-  // a soft dark backing so it reads over bright water
-  ctx.save(); ctx.translate(x0 + B.w / 2, y0 + B.h / 2); ctx.scale(1, (B.h + 60) / (B.w + 80)); // a soft oval
-  const bg = ctx.createRadialGradient(0, 0, 10, 0, 0, (B.w + 80) / 2);
-  bg.addColorStop(0, 'rgba(2,12,22,0.55)'); bg.addColorStop(1, 'rgba(2,12,22,0)');
-  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(0, 0, (B.w + 80) / 2, 0, TAU); ctx.fill(); ctx.restore();
   // the word, spelled out letter by letter; letters light up as the pulse passes them
-  ctx.font = `bold ${B.font}px ${CONFIG.speech.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+  ctx.font = `${B.font}px ${T.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   const shown = tk.phase === 'spell' ? Math.min(word.length, Math.floor(tk.t / T.spellTime * word.length) + 1) : word.length;
-  for (let i = 0; i < shown; i++) {
+  for (let i = 0; i < shown; i++) { // letters bob on a swell; sea-glass colours, foam where the pulse has passed
     const lu = (i + 0.5) / word.length, lit = u >= lu ? 1 : 0, pop = tk.phase === 'spell' && i === shown - 1 ? 1.15 : 1;
-    ctx.save(); ctx.translate(X(lu), y0 + B.h / 2); ctx.scale(pop, pop);
-    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(4,14,24,0.9)'; ctx.strokeText(word[i], 0, 0);
-    ctx.fillStyle = lit ? '#fff3d0' : 'rgba(190,220,240,0.55)'; ctx.fillText(word[i], 0, 0);
+    const bob = Math.sin(game.time * 2.2 + i * 0.9) * B.bob, tilt = Math.sin(game.time * 1.6 + i * 1.3) * 0.06;
+    ctx.save(); ctx.translate(X(lu), y0 + B.h / 2 + bob); ctx.rotate(tilt); ctx.scale(pop, pop);
+    const g = ctx.createLinearGradient(0, -B.font * 0.5, 0, B.font * 0.5);
+    if (lit) { g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#c9f6ff'); g.addColorStop(1, '#4fd0e0'); }
+    else { g.addColorStop(0, 'rgba(170,225,235,0.75)'); g.addColorStop(1, 'rgba(40,120,150,0.75)'); }
+    ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(3,22,40,0.95)'; ctx.strokeText(word[i], 0, 0);
+    ctx.fillStyle = g; ctx.fillText(word[i], 0, 0);
+    if (lit) { ctx.lineWidth = 1.2; ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.strokeText(word[i], 0, -1); } // a foam rim
     ctx.restore();
+  }
+  // the run-up track: a dotted line from where the pulse starts to the word, at the word's first pitch, with the four
+  // beats on it - three clicks on the way, and beat 4 sits on the first letter: that's where you start singing
+  if (tk.phase === 'spell' || tk.phase === 'count' || (tk.phase === 'sweep' && tk.t < 0.5)) {
+    const ty = Y(talkContour(tk.word, 0)), fadeT = tk.phase === 'sweep' ? 1 - tk.t / 0.5 : 1;
+    ctx.save(); ctx.globalAlpha *= fadeT;
+    ctx.setLineDash([4, 6]); ctx.strokeStyle = 'rgba(190,235,250,0.45)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(X(-lead), ty); ctx.lineTo(X(0), ty); ctx.stroke(); ctx.setLineDash([]);
+    const cb = tk.phase === 'count' ? Math.floor(tk.t / T.beat) : tk.phase === 'sweep' ? T.countIn : -1;
+    const since = tk.phase === 'count' ? tk.t - cb * T.beat : tk.t;
+    for (let i = 0; i <= T.countIn; i++) {
+      const bx = X(beatU(i)), on = i <= cb, now = i === cb, go = i === T.countIn;
+      const r = (go ? 7 : 5) + (now ? 5 * Math.max(0, 1 - since / 0.25) : 0);
+      ctx.fillStyle = on ? (go ? '#ffd666' : '#bfefff') : 'rgba(190,230,245,0.28)';
+      ctx.strokeStyle = 'rgba(3,22,40,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, ty, r, 0, TAU); ctx.stroke(); ctx.fill();
+      if (now) { ctx.strokeStyle = `rgba(255,255,255,${Math.max(0, 0.8 - since * 2).toFixed(2)})`; ctx.beginPath(); ctx.arc(bx, ty, r + since * 40, 0, TAU); ctx.stroke(); }
+      ctx.font = `bold 13px ${CONFIG.speech.font}`; ctx.fillStyle = on ? (go ? '#ffd666' : '#e8f8ff') : 'rgba(190,230,245,0.4)';
+      ctx.textBaseline = 'alphabetic'; ctx.fillText(go ? 'GO' : `${i + 1}`, bx, ty - r - 6);
+    }
+    ctx.restore();
+    ctx.font = `${B.font}px ${T.font}`; ctx.textBaseline = 'middle';
   }
   // the sound: a wave around the pitch contour, wiggling faster where the pitch is higher
   const C = T.words[tk.word], steps = 140;
@@ -145,11 +188,13 @@ function drawTalk(ctx, game, W, H) {
   ctx.strokeStyle = 'rgba(140,230,255,0.85)'; ctx.lineWidth = 2; ctx.shadowColor = 'rgba(120,220,255,0.8)'; ctx.shadowBlur = 8; ctx.stroke();
   ctx.shadowBlur = 0;
   // the pulse: a bright line sweeping across, with light trailing behind it
-  if (tk.phase === 'sweep') {
-    const px = X(u), tl = ctx.createLinearGradient(px - B.trail, 0, px, 0);
+  if (tk.phase === 'sweep' || tk.phase === 'count') { // (dimmer during the run-up)
+    if (tk.phase === 'count') { ctx.save(); ctx.globalAlpha *= 0.55; }
+    const px = X(pu), tl = ctx.createLinearGradient(px - B.trail, 0, px, 0);
     tl.addColorStop(0, 'rgba(255,240,190,0)'); tl.addColorStop(1, 'rgba(255,240,190,0.28)');
     ctx.fillStyle = tl; ctx.beginPath(); ctx.ellipse(px - B.trail / 2, y0 + B.h / 2, B.trail / 2, B.h / 2 + 14, 0, 0, TAU); ctx.fill();
     ctx.strokeStyle = 'rgba(255,248,220,0.95)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y0 - 16); ctx.lineTo(px, y0 + B.h + 16); ctx.stroke();
+    if (tk.phase === 'count') ctx.restore();
   }
   // your trace so far: bright where you were on the wave, dim where you were off
   const tr = tk.trace || [];
@@ -160,16 +205,16 @@ function drawTalk(ctx, game, W, H) {
   }
   // the big pitch dot (you): at the pulse while singing, waiting at the start before
   if (tk.phase !== 'result') {
-    const p = talkPitch(game), dx = X(u), dy = Y(p), good = tk.phase === 'sweep' && tr.length ? tr[tr.length - 1][2] : 0.5;
+    const p = talkPitch(game), dx = X(pu), dy = Y(p), good = tk.phase === 'sweep' && tr.length ? tr[tr.length - 1][2] : 0.5;
+    const beatPop = tk.phase === 'count' ? 1 + 0.35 * Math.max(0, 1 - (tk.t % T.beat) / 0.2) : 1; // the dot throbs on the beat
     const glow = ctx.createRadialGradient(dx, dy, 2, dx, dy, B.dot * 2.6);
     glow.addColorStop(0, `rgba(255,214,102,${(0.35 + 0.4 * good).toFixed(2)})`); glow.addColorStop(1, 'rgba(255,214,102,0)');
     ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(dx, dy, B.dot * 2.6, 0, TAU); ctx.fill();
     ctx.fillStyle = '#ffd666'; ctx.strokeStyle = 'rgba(20,14,4,0.9)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(dx, dy, B.dot, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(dx, dy, B.dot * beatPop, 0, TAU); ctx.fill(); ctx.stroke();
   }
   // ready... / the result
   ctx.font = `bold 15px ${CONFIG.speech.font}`; ctx.textBaseline = 'alphabetic';
-  if (tk.phase === 'spell' && tk.t > T.spellTime) { ctx.fillStyle = '#bfefff'; ctx.fillText('get ready...', x0 + B.w / 2, y0 + B.h + 34); }
   if (tk.phase === 'result') {
     ctx.font = `bold 22px ${CONFIG.speech.font}`; ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(4,14,24,0.9)';
     const txt = `${tk.ok ? '✓ ' : ''}${Math.round(tk.acc * 100)}%`;
