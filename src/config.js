@@ -104,7 +104,10 @@ const CONFIG = {
   // par: how fast a layer follows the camera (lower = further away); vertical: share of that in y; depth/height: base
   // depth and hill height (world units); peaks: extra tall summits; scale: stretches the hills; color/alpha: faded into
   // the water (the darkness covers them in the deep).
-  backdrop: { on: true, step: 20, vertical: 0.55, crag: 0.22, color: '2,14,24', deepen: 1.35, rimColor: '190,235,255', layers: [
+  backdrop: { on: true, step: 20, vertical: 0.55, crag: 0.07,
+    // seabed, not mountains: hills flattened toward `terraces` levels by `terrace`, rock outcrops only above outcropFrom;
+    // life: silhouettes of kelp / fans / sponges / boulders on the ridges every ~gap (x layer scale), size x layer scale
+    terraces: 5, terrace: 0.55, outcropFrom: 0.42, life: { gap: 140, density: 0.55, size: 26 }, color: '2,14,24', deepen: 1.35, rimColor: '190,235,255', layers: [
     { par: 0.12, depth: 820, height: 560, peaks: 900, scale: 2.4, seed: 1.3, alpha: 0.12, fade: 900, rim: 0.05 },
     { par: 0.26, depth: 780, height: 500, peaks: 760, scale: 1.8, seed: 4.1, alpha: 0.2, fade: 850, rim: 0.06 },
     { par: 0.42, depth: 740, height: 440, peaks: 620, scale: 1.35, seed: 7.9, alpha: 0.3, fade: 800, rim: 0.07 },

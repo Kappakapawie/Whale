@@ -551,7 +551,9 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
   for (const L of B.layers) { // far first
     const ox = ccx * (1 - L.par), oy = ccy * (1 - L.par) * B.vertical; // shift so it moves at par x the camera
     const ridge = x => { const u = (x - ox) / L.scale; // the layer's own coordinate
-      return L.depth + oy - L.height * (0.5 + hill(u, L.seed)) - Math.max(0, hill(u * 0.37, L.seed + 9) - 0.3) * L.peaks; };
+      // a seabed, not mountains: broad hills flattened into plateaus (terrace), and now and then a rock outcrop
+      let h = 0.5 + hill(u, L.seed); { const f = h * B.terraces, i = Math.floor(f), r = f - i, e = r * r * (3 - 2 * r); h = lerp(h, (i + e * e * (3 - 2 * e)) / B.terraces, B.terrace); } // soft ledges
+      return L.depth + oy - L.height * h - Math.max(0, hill(u * 0.37, L.seed + 9) - B.outcropFrom) * L.peaks; };
     const pts = []; let top = Infinity;
     for (let x = x0 - step; x <= x1 + step; x += step) { const y = ridge(x); pts.push(x, y); if (y < top) top = y; }
     if (top > y1) continue;
@@ -562,9 +564,42 @@ function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
     const g = ctx.createLinearGradient(0, top, 0, top + L.fade);
     g.addColorStop(0, `rgba(${B.color},${L.alpha})`); g.addColorStop(1, `rgba(${B.color},${Math.min(1, L.alpha * B.deepen).toFixed(3)})`);
     ctx.fillStyle = g; ctx.fill();
+    drawBackdropLife(ctx, game, B, L, ridge, ox, x0, x1, px); // distant kelp, coral fans and boulders, same colour
     if (L.rim > 0) { // the ridge line catches a little light from above
       ctx.beginPath(); for (let i = 0; i < pts.length; i += 2) i ? ctx.lineTo(pts[i], pts[i + 1]) : ctx.moveTo(pts[i], pts[i + 1]);
       ctx.strokeStyle = `rgba(${B.rimColor},${L.rim})`; ctx.lineWidth = 2.5 * px; ctx.stroke();
+    }
+  }
+}
+// Seabed life on a backdrop layer: silhouettes of kelp, coral fans, sponges and boulders standing on its ridge, in
+// the layer's own single colour (so the far seabed stays one tone). Placed by hash in the layer's coordinates, so
+// they scroll with the layer.
+function drawBackdropLife(ctx, game, B, L, ridge, ox, x0, x1, px) {
+  const D = B.life, gap = D.gap * L.scale, sz = D.size * L.scale, t = game.time;
+  if (sz < 3 * px) return;
+  const hash = k => { const v = Math.sin(k * 12.9898 + L.seed * 78.233) * 43758.5453; return v - Math.floor(v); };
+  ctx.fillStyle = ctx.strokeStyle = `rgba(${B.color},${L.alpha})`; ctx.lineCap = 'round';
+  for (let k = Math.floor((x0 - ox) / gap) - 1; k <= Math.ceil((x1 - ox) / gap) + 1; k++) {
+    const h = hash(k); if (h > D.density) continue;
+    const h2 = hash(k + 0.5), x = ox + (k + h2 * 0.8) * gap, y = ridge(x) + sz * 0.15, s = sz * (0.55 + hash(k + 0.25) * 0.9);
+    const kind = h2 < 0.4 ? 'kelp' : h2 < 0.62 ? 'fan' : h2 < 0.8 ? 'sponge' : 'rock';
+    if (kind === 'kelp') { // a few tall swaying stalks
+      ctx.lineWidth = Math.max(px, s * 0.07);
+      for (let j = 0; j < 3; j++) { const hh = s * (1.6 + hash(k + j) * 1.6), bx = x + (j - 1) * s * 0.22;
+        ctx.beginPath(); ctx.moveTo(bx, y);
+        for (let q = 1; q <= 6; q++) ctx.lineTo(bx + Math.sin(t * 0.7 + k + j + q * 0.6) * s * 0.06 * q, y - hh * q / 6);
+        ctx.stroke(); }
+    } else if (kind === 'fan') { // a branching sea fan
+      ctx.lineWidth = Math.max(px, s * 0.05);
+      const br = (bx, by, a, len, d) => { const ex = bx + Math.cos(a) * len, ey = by + Math.sin(a) * len;
+        ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(ex, ey); ctx.stroke();
+        if (d > 0) { br(ex, ey, a - 0.45, len * 0.72, d - 1); br(ex, ey, a + 0.45, len * 0.72, d - 1); } };
+      br(x, y, -Math.PI / 2 + (h2 - 0.5) * 0.3, s * 0.55, 3);
+    } else if (kind === 'sponge') { // barrel sponges / tube clusters
+      for (let j = 0; j < 3; j++) { const w = s * (0.16 + hash(k + j * 3) * 0.1), hh = s * (0.5 + hash(k + j * 7) * 0.7);
+        ctx.fillRect(x + (j - 1) * s * 0.3 - w / 2, y - hh, w, hh + s * 0.2); }
+    } else { // a boulder half sunk in the sand
+      ctx.beginPath(); ctx.ellipse(x, y, s * 0.6, s * 0.38, 0, Math.PI, 0); ctx.fill();
     }
   }
 }

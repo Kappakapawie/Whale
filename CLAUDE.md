@@ -790,7 +790,9 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
 - **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): FOUR layers of far-off mountain ridges behind
   the real terrain like a landscape, each following the camera at `par` (0.12 / 0.26 / 0.42 / 0.6) - dark silhouettes
   (`color`, `alpha` rising with nearness: the water haze makes far ones pale), craggy tops (`crag`) and a faint lit
-  ridge line (`rim`). Works with or without the pixel look. Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
+  ridge line (`rim`). Works with or without the pixel look. It reads as SEABED, not mountains: hills eased into soft
+  ledges (`terraces`/`terrace`), rare rock outcrops (`outcropFrom`), and silhouettes of kelp, sea fans, sponges and
+  boulders on the ridges (`life`, `drawBackdropLife`) - all in the layer's ONE colour (the user wants few colours). Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
   drawn before the darkness (gone in the deep) - it leaks nothing.
 - **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
   warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,
