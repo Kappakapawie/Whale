@@ -41,7 +41,7 @@ const PIXEL_GLSL_LAB = `
       return pow(clamp(r, 0.0, 1.0), vec3(1.0 / 2.2));
     }`;
 const PIXEL_UNIFORMS = ['smoothK', 'keepBright', 'glow', 'glowFrom', 'glowRadius', 'lightSteps', 'chromaSteps', 'hueSteps',
-  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift', 'darkChroma', 'deepChroma', 'deepHue'];
+  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift', 'darkChroma', 'deepChroma', 'deepHue', 'bandHue', 'bandTop'];
 
 function pixelInit() {
   const cv = document.createElement('canvas');
@@ -55,7 +55,7 @@ function pixelInit() {
     precision mediump float;
     #endif
     uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P; uniform vec3 navy;
-    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift, darkChroma, deepChroma, deepHue;
+    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift, darkChroma, deepChroma, deepHue, bandHue, bandTop;
     const float PI = 3.14159265;
     vec3 at(vec2 s) { return texture2D(tex, s / res).rgb; }
 ${PIXEL_GLSL_LAB}
@@ -107,6 +107,11 @@ ${PIXEL_GLSL_LAB}
       C *= 1.0 + darkChroma * dk;
       float minC = deepChroma * dk * clamp(L / 0.22, 0.0, 1.0);
       if (C < minC) { h = angTo(h, deepHue, 1.0 - C / minC); C = minC; }
+      // colour shifts between bands: every lighter-to-darker step of a cool (water) colour turns its hue a little
+      // further from cyan toward blue and violet (bandHue rad per unit of lightness below bandTop), so the bands read as
+      // different colours all the way from the surface down, not just lighter and darker
+      float cool = smoothstep(0.2, 0.7, cos(h + 2.1));
+      h += bandHue * cool * (bandTop - L);
       // chroma steps are relative to the lightness, so the faint colour of a dark band isn't rounded down to grey
       float cs = 0.3 / chromaSteps * (0.3 + 0.7 * L); C = max(floor(C / cs + 0.5), C > cs * 0.2 ? 1.0 : 0.0) * cs;
       h = floor(h / (2.0 * PI) * hueSteps + 0.5) / hueSteps * 2.0 * PI;

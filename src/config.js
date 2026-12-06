@@ -95,6 +95,9 @@ const CONFIG = {
     // darker, not greyer, with depth: darkChroma gives back the colour the darkness drains (x(1 + darkChroma) at black);
     // deepChroma is the least colour a dark band keeps, pulled toward deepHue (OKLab radians: -1.9 = deep sea blue)
     darkChroma: 1.4, deepChroma: 0.085, deepHue: -1.95,
+    // bandHue: hue turn per unit of lightness for cool (water) colours - cyan at bandTop, then blue, indigo, violet down
+    // the bands. lightOver: draw the sun shafts/caustics over the pixel art (false = inside the pixel pipeline)
+    bandHue: 0.6, bandTop: 0.8, lightOver: false,
     // the line renders (echo lines, holograms, self-outline): their own finer pass
     lineSize: 1, lineAlphaSteps: 5, lineGlow: 0 },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,

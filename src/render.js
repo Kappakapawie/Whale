@@ -154,7 +154,7 @@ function drawGame(game) {
   // --- Sunlight breaking through the waves: shafts of light and the caustic net (drawn later, over the pixel art,
   // when the pixel-art look is on)
   drawWaterShading(ctx, game, x0, x1, y0, y1, px, t);
-  if (!(CONFIG.pixelArt.on && !PIXEL.failed)) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, false);
+  if (!CONFIG.pixelArt.lightOver || !(CONFIG.pixelArt.on && !PIXEL.failed)) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, false); // in the pixel pipeline
   }
 
   // --- Terrain (cosmic rock in space)
@@ -308,7 +308,7 @@ function drawGame(game) {
   // sonar echo lines - are drawn after it at full resolution, so thin lines stay sharp and easy to see.
   ctx.save(); pixelPass(ctx, game, W, H); ctx.restore();
   // light on the water (sun shafts, caustics) is layered ON TOP of the pixel art, faded with depth like the darkness did
-  if (PIXEL.gl && CONFIG.pixelArt.on && !game.cosmic) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, true);
+  if (CONFIG.pixelArt.lightOver && PIXEL.gl && CONFIG.pixelArt.on && !game.cosmic) drawSurfaceLight(ctx, game, x0, x1, y0, y1, px, t, true);
   // the LINE renders go on their own layer and get a finer pixel pass of their own (pixel.js), so they stay readable
   const lc = pixelLineLayer(ctx, game, W, H) || ctx;
   // Faint self-outline so the player can find themself in the dark

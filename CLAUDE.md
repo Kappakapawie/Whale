@@ -773,14 +773,16 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   **Speed:** features set to 0 cost nothing (their texture reads are skipped in the shader), blocks take 2x2 samples,
   the line pass reads one texel per pixel and returns early on empty ones, no preserveDrawingBuffer - together ~4x
   cheaper than the first version (measured in software GL: ~310 -> ~72 ms of shader time per frame).
-  **Layers on top of the pixel art:** the light on the water (sun shafts + caustic net, `drawSurfaceLight`) is drawn after
-  the pixel pass, faded by `lightAt(depth)` the way the darkness used to fade it (when the look is off it is drawn in its
-  old place). The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer
+  **Layers:** the light on the water (sun shafts + caustic net, `drawSurfaceLight`) is drawn INSIDE the pixel pipeline
+  again, in its old place before the darkness (the user wanted it back in the shader); `pixelArt.lightOver: true` puts
+  it over the pixel art instead, faded by `lightAt(depth)`. The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer
   (`pixelLineLayer`) that gets its own FINER pass (`pixelLinePass`: `lineSize` 1 px, OKLCH bands, the fade in
   `lineAlphaSteps`, a stepped glow `lineGlow`) - pixel art at a higher pixel count, so thin lines stay readable.
   **Darker, not greyer:** the darkness overlay drains colour, so the shader gives chroma back as the light drops
   (`darkChroma`), keeps at least `deepChroma` in dark bands (pulled toward the deep-sea hue `deepHue`), and its chroma
   steps are relative to lightness - the water goes blue -> indigo -> navy instead of grey bands.
+  **Colour shifts between bands from the surface down** (`bandHue`, `bandTop`): every darker band of a cool (water)
+  colour turns its hue a little further, cyan -> teal-blue -> blue -> indigo (1.1 was too purple by 200 m; 0.6 is it).
 - **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
   warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,
   seabed skin, reef fish and reef decor (drawn now BEFORE the prey), fading with depth (`fullTo`/`fadeOver`/`minK`).
