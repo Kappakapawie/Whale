@@ -22,6 +22,7 @@ class Game {
   }
 
   reset(stage = 1) {
+    if (this.talkVoice) stopVoice(this); // (no whistle left playing through a restart)
     this.world = new World(undefined, () => this.progress());
     this.whale = new Whale(0, 120);
     this.sonar = new Sonar();
@@ -49,6 +50,7 @@ class Game {
     this.world.ensureAround(0, this.despawnRadius());
     this.managePopulation(true);
     this.updateCamera(1, true);
+    if (this.testMode === 'talk') setupTalkScene(this); // a restart in the talk test sets the test up again
   }
 
   // ------------------------------------------------------------ endless world population
@@ -828,9 +830,9 @@ class Game {
       else if (r.action === 'mute') this.sfx.toggleMute();
       else if (r.action === 'continue') this.state = 'playing';
       else if (r.action === 'unstuck') this.unstuck();
-      else if (r.action === 'veil') veilTest(this);
+      else if (r.action === 'veil') { this.testMode = null; veilTest(this); }
       else if (r.action === 'talk') talkTest(this);
-      else if (r.stage) this.loadStage(r.stage);
+      else if (r.stage) { this.testMode = null; this.loadStage(r.stage); } // a save leaves the test
       return;
     }
   }

@@ -178,21 +178,29 @@ function drawTalk(ctx, game, W, H) {
   ctx.restore();
 }
 
-// Testing (pause menu): a fresh game in calm open water with a friendly dolphin waiting to talk.
+// Testing (pause menu / ?test=talk): a fresh game in calm open water with a friendly dolphin waiting to talk. The
+// game remembers it is in the test (game.testMode), so every restart (R, clicking after dying) sets it up again;
+// starting another save or the Veil test leaves it.
 function talkTest(game) {
-  game.loadStage(1);
+  game.testMode = 'talk';
+  game.loadStage(1); // -> reset() -> setupTalkScene
+  game.say('Test: a friendly dolphin is waiting to the right. Swim up to it.', 5, '#bfefff');
+}
+function setupTalkScene(game) {
+  if (game.talkVoice) stopVoice(game);
   const w = game.whale;
   let x = w.x;
   for (let k = 1; k < 200 && !(game.world.floorAt(x) > 900); k++) x = w.x + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 400;
   w.x = x; w.y = 160; w.vx = 0; w.vy = 0; w.angle = 0; w.updatePoly();
   game.calm = true; // no orcas or submarines in the test
   game.pods = []; game.orcas = []; game.subs = []; game.torpedoes = [];
+  game.speech = []; game.speechQueue = [];
   game.world.ensureAround(w.x, game.despawnRadius());
+  game.fauna = game.fauna.filter(f => !f.talker);
   const def = CONFIG.fauna.find(f => f.id === 'dolphin'), f = new Fauna(def, w.x + 700, 200);
   f.talker = true; f.greeted = true; // (the talk does its own hello)
   game.fauna.push(f);
   game.talk = { dolphin: f, word: 'hallo', phase: 'idle', t: 0, tries: 0 };
   game.updateCamera(1, true);
   game.state = 'playing';
-  game.say('Test: a friendly dolphin is waiting to the right. Swim up to it.', 5, '#bfefff');
 }
