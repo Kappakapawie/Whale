@@ -164,6 +164,9 @@ function drawGame(game) {
     tracePoly(ctx, s.poly); ctx.fill();
   }
   if (!game.neon && !game.cosmic) { drawSeabedSkin(ctx, game, inView, x0, x1, y0, y1, px); drawShallowBubbles(ctx, game, x0, x1, y0, y1, px, t); }
+  drawReefFish(ctx, game, inView); // behind the coral, so they can hide in it
+  drawDecor(ctx, game.world.decor, x0, x1, t, game);
+  if (!game.neon && !game.cosmic) drawSeabedGlow(ctx, game, x0, x1, y0, y1, px); // colour play over reef + ground
 
   if (game.neon) drawNeonHalos(ctx, game, inView, px); // neon edges on the white floor + a glow around every neon creature
   // --- Creatures, humans
@@ -173,8 +176,6 @@ function drawGame(game) {
     if (CONFIG.models3d.enabled && drawCreature3D(ctx, p, t, { color: p.sp.color })) continue;
     ctx.fillStyle = p.sp.color; tracePoly(ctx, p.poly); ctx.fill();
   }
-  drawReefFish(ctx, game, inView); // behind the coral, so they can hide in it
-  drawDecor(ctx, game.world.decor, x0, x1, t, game);
   drawFaunaBodies(ctx, game, inView);
   drawPilots(ctx, game, inView); // little fish streaming along the big ones
   for (const o of game.orcas) {
@@ -526,6 +527,29 @@ function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
   ks.forEach((k, i) => m.addColorStop(i / n, `rgba(150,235,150,${(0.16 * k).toFixed(3)})`));
   ctx.fillStyle = m; ctx.globalCompositeOperation = 'lighter';
   fadeBands(ctx, x0, x1, 0, S.deepFade, y0, y1, f => 1 - f);
+  ctx.restore();
+}
+// A colour overlay along the seabed (CONFIG.seabed.overlay): bands that follow the floor - warm coral light in the
+// water just above it, rose then violet sinking into the ground - blended with 'soft-light' so the reef and the sand
+// answer the blue-green water instead of turning grey. Nested bands (no gradients), so no seams between columns.
+function drawSeabedGlow(ctx, game, x0, x1, y0, y1, px) {
+  const O = CONFIG.seabed.overlay, w = game.world;
+  if (!O || !O.on || !w.floorAt) return;
+  const step = Math.max(O.step, 6 * px), xs = [], fs = [];
+  for (let x = Math.floor(x0 / step) * step - step; x <= x1 + step; x += step) { xs.push(x); fs.push(w.floorAt(x)); }
+  if (Math.min(...fs) - O.height > y1 || Math.max(...fs) + O.depth < y0) return;
+  ctx.save(); ctx.globalCompositeOperation = O.mode;
+  const bands = O.bands, n = bands.length;
+  for (let i = 0; i < n; i++) {
+    const [a, b, col, al] = bands[i]; // offsets from the floor (negative = up in the water), colour, alpha
+    let k = 1; // dimmer with depth, so the abyss floor isn't lit up (it stays under the darkness anyway)
+    const fade = f => k = Math.max(O.minK, 1 - Math.max(0, f - O.fullTo) / O.fadeOver);
+    ctx.beginPath();
+    xs.forEach((x, j) => j ? ctx.lineTo(x, fs[j] + a) : ctx.moveTo(x, fs[j] + a));
+    for (let j = xs.length - 1; j >= 0; j--) ctx.lineTo(xs[j], fs[j] + b);
+    fade(fs[Math.floor(fs.length / 2)]);
+    ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(al * k * O.alpha).toFixed(3)})`; ctx.fill();
+  }
   ctx.restore();
 }
 // Bubbles in the shallows: streams rising from the seabed (vents, coral, sand) and loose bubbles drifting up.

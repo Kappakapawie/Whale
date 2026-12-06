@@ -92,11 +92,19 @@ const CONFIG = {
   pixelArt: { on: true, size: 2, smooth: 0, keepBright: 0.14, glow: 0, glowFrom: 0.5, glowRadius: 3,
     lightSteps: 12, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 0, rim: 0, saturation: 1.12,
     lift: 0.5, navy: [9, 11, 32],
+    // darker, not greyer, with depth: darkChroma gives back the colour the darkness drains (x(1 + darkChroma) at black);
+    // deepChroma is the least colour a dark band keeps, pulled toward deepHue (OKLab radians: -1.9 = deep sea blue)
+    darkChroma: 1.4, deepChroma: 0.085, deepHue: -1.95,
     // the line renders (echo lines, holograms, self-outline): their own finer pass
     lineSize: 1, lineAlphaSteps: 5, lineGlow: 0 },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,
+    // colour overlay along the floor (render.js drawSeabedGlow): bands [from, to (offsets from the floor, - = up into the
+    // water), colour, alpha], blended 'soft-light'; full strength down to fullTo, then fading over fadeOver to minK
+    overlay: { on: true, mode: 'soft-light', alpha: 1, step: 24, height: 140, depth: 320, fullTo: 900, fadeOver: 2400, minK: 0.35,
+      bands: [[-140, -90, [255, 170, 120], 0.18], [-90, -45, [255, 140, 120], 0.32], [-45, -8, [255, 110, 140], 0.5],
+        [-8, 40, [255, 90, 150], 0.75], [40, 120, [210, 80, 200], 0.7], [120, 220, [140, 70, 230], 0.6], [220, 320, [90, 60, 200], 0.5]] },
     coral: ['#ff7a8a', '#ff9f5a', '#c86bd8', '#ffd166', '#4fd1b5', '#f2a0c8', '#e86a4a', '#9a7cf0'],
     sponge: ['#b8863a', '#8a8a4a', '#a0583a', '#c8b48a', '#6f7a5a', '#9a6a8a'],
     silt: ['#5a5e60', '#6c6a62', '#4c5258', '#7a7468', '#d8d0c0'] },

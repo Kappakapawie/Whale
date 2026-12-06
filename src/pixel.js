@@ -41,7 +41,7 @@ const PIXEL_GLSL_LAB = `
       return pow(clamp(r, 0.0, 1.0), vec3(1.0 / 2.2));
     }`;
 const PIXEL_UNIFORMS = ['smoothK', 'keepBright', 'glow', 'glowFrom', 'glowRadius', 'lightSteps', 'chromaSteps', 'hueSteps',
-  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift'];
+  'hueShift', 'edge', 'outline', 'rim', 'saturation', 'lift', 'darkChroma', 'deepChroma', 'deepHue'];
 
 function pixelInit() {
   const cv = document.createElement('canvas');
@@ -55,7 +55,7 @@ function pixelInit() {
     precision mediump float;
     #endif
     uniform sampler2D tex; uniform vec2 res; uniform vec2 ores; uniform float P; uniform vec3 navy;
-    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift;
+    uniform float smoothK, keepBright, glow, glowFrom, glowRadius, lightSteps, chromaSteps, hueSteps, hueShift, edge, outline, rim, saturation, lift, darkChroma, deepChroma, deepHue;
     const float PI = 3.14159265;
     vec3 at(vec2 s) { return texture2D(tex, s / res).rgb; }
 ${PIXEL_GLSL_LAB}
@@ -101,7 +101,14 @@ ${PIXEL_GLSL_LAB}
       if (en - Lr > edge) L -= outline * st;                                   // the dark side of an edge: outline
       else if (Lr - ex > edge && lum(nU) < Lr - edge * 0.5) L += rim * st;     // the lit top side: rim highlight
       L = clamp(floor(L * lightSteps + 0.5) / lightSteps, 0.0, 1.0);
-      float cs = 0.3 / chromaSteps; C = floor(C / cs + 0.5) * cs;
+      // darker, not greyer: the darkness overlay drains chroma, so give it back as the light drops (darkChroma) and
+      // never let a dark band fall below a deep-sea colour (deepChroma at hue deepHue) - it fades into deep blue
+      float dk = clamp(1.0 - L / 0.75, 0.0, 1.0);
+      C *= 1.0 + darkChroma * dk;
+      float minC = deepChroma * dk * clamp(L / 0.22, 0.0, 1.0);
+      if (C < minC) { h = angTo(h, deepHue, 1.0 - C / minC); C = minC; }
+      // chroma steps are relative to the lightness, so the faint colour of a dark band isn't rounded down to grey
+      float cs = 0.3 / chromaSteps * (0.3 + 0.7 * L); C = max(floor(C / cs + 0.5), C > cs * 0.2 ? 1.0 : 0.0) * cs;
       h = floor(h / (2.0 * PI) * hueSteps + 0.5) / hueSteps * 2.0 * PI;
       float sh = hueShift * clamp(abs(L - 0.55) * 2.0, 0.0, 1.0);
       h = L < 0.55 ? angTo(h, -1.65, sh) : angTo(h, 1.6, sh * 0.6); // shadows toward blue-violet, lights toward warm

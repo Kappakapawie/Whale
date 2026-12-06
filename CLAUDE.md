@@ -778,6 +778,12 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   old place). The LINE renders (self-outline, holograms, sonar echo lines) draw into their own transparent layer
   (`pixelLineLayer`) that gets its own FINER pass (`pixelLinePass`: `lineSize` 1 px, OKLCH bands, the fade in
   `lineAlphaSteps`, a stepped glow `lineGlow`) - pixel art at a higher pixel count, so thin lines stay readable.
+  **Darker, not greyer:** the darkness overlay drains colour, so the shader gives chroma back as the light drops
+  (`darkChroma`), keeps at least `deepChroma` in dark bands (pulled toward the deep-sea hue `deepHue`), and its chroma
+  steps are relative to lightness - the water goes blue -> indigo -> navy instead of grey bands.
+- **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
+  warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,
+  seabed skin, reef fish and reef decor (drawn now BEFORE the prey), fading with depth (`fullTo`/`fadeOver`/`minK`).
 - **Taking damage** shows only a faint red tint at the screen edges (`CONFIG.damageFx`), never a full-screen flash.
 - **Always day** (`CONFIG.dayNight.fixed`: the clock stays at `start`; the day/night cycle code is still there
   behind that flag). **The sky** (`CONFIG.sky`, `drawSky`): a pastel periwinkle-lilac-pearl gradient, a big soft
