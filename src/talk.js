@@ -23,6 +23,7 @@ function talkLetters(word) { return CONFIG.talk.words[word].say.replace(/[^a-z]/
 function beginTry(tk) {
   const n = talkLetters(tk.word).length;
   tk.phase = 'spell'; tk.t = 0; tk.tries++;
+  tk.trace = []; tk.acc = 0; // (your pitch trail from the last try is wiped)
   tk.good = new Array(n).fill(0);     // seconds on pitch while the pulse was over each letter
   tk.revealAt = new Array(n).fill(-1); // game time each letter turned from scribble into its real letter
 }
