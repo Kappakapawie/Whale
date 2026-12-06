@@ -89,7 +89,7 @@ const CONFIG = {
   // shadows toward blue-violet, lights toward warm. navy/lift: lifted blacks.
   // OFF (0) because they put a blurry band of colour round things: smooth (wide averaging in flat areas), glow (halos),
   // outline/rim (edge bands), lineGlow. They still work if set above 0.
-  pixelArt: { on: true, size: 2, smooth: 0, keepBright: 0.14, glow: 0, glowFrom: 0.5, glowRadius: 3,
+  pixelArt: { on: false, size: 2, smooth: 0, keepBright: 0.14, glow: 0, glowFrom: 0.5, glowRadius: 3,
     lightSteps: 12, chromaSteps: 7, hueSteps: 28, hueShift: 0.22, edge: 0.09, outline: 0, rim: 0, saturation: 1.12,
     lift: 0.5, navy: [9, 11, 32],
     // darker, not greyer, with depth: darkChroma gives back the colour the darkness drains (x(1 + darkChroma) at black);
@@ -100,6 +100,14 @@ const CONFIG = {
     bandHue: 0.6, bandTop: 0.8, lightOver: false,
     // the line renders (echo lines, holograms, self-outline): their own finer pass
     lineSize: 1, lineAlphaSteps: 5, lineGlow: 0 },
+  // Underwater parallax (render.js drawBackdrop): layers of far-off seabed ridges behind the real terrain, far first.
+  // par: how fast a layer follows the camera (lower = further away); vertical: share of that in y; depth/height: base
+  // depth and hill height (world units); peaks: extra tall summits; scale: stretches the hills; color/alpha: faded into
+  // the water (the darkness covers them in the deep).
+  backdrop: { on: true, step: 24, vertical: 0.6, layers: [
+    { par: 0.25, depth: 950, height: 420, peaks: 700, scale: 1.6, seed: 1.3, color: '60,118,160', alpha: 0.32, fade: 900 },
+    { par: 0.45, depth: 880, height: 380, peaks: 560, scale: 1.2, seed: 4.1, color: '38,86,128', alpha: 0.45, fade: 800 },
+    { par: 0.68, depth: 820, height: 330, peaks: 420, scale: 1, seed: 7.9, color: '20,54,88', alpha: 0.58, fade: 700 }] },
   shallows: { full: 520, none: 820, sample: 50, color: [24, 150, 92], alpha: 0.5, deepFade: 700,
     streamGap: 70, streamChance: 0.45, perStream: 9, rise: 38, loose: 0.6, coralTall: [14, 42] },
   seabed: { texAlpha: 0.5, rim: 9, step: 8, density: 0.8, shallow: 700, shallowStep: 5, mid: 2200,

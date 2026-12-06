@@ -150,6 +150,7 @@ function drawGame(game) {
   ctx.fillStyle = `rgba(${Math.round(lerp(255, 10, nk))},${Math.round(lerp(170, 30, nk))},${Math.round(lerp(90, 90, nk))},${(0.05 + 0.28 * nk).toFixed(3)})`;
   seaPath(); ctx.fill();
   drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1);
+  if (!game.neon && !game.cosmic) { ctx.save(); seaPath(); ctx.clip(); drawBackdrop(ctx, game, x0, x1, y0, y1, px); ctx.restore(); }
 
   // --- Sunlight breaking through the waves: shafts of light and the caustic net (drawn later, over the pixel art,
   // when the pixel-art look is on)
@@ -537,6 +538,29 @@ function drawShallowTint(ctx, game, seaPath, x0, x1, y0, y1) {
   ctx.fillStyle = m; ctx.globalCompositeOperation = 'lighter';
   fadeBands(ctx, x0, x1, 0, S.deepFade, y0, y1, f => 1 - f);
   ctx.restore();
+}
+// Underwater parallax (CONFIG.backdrop): far-off seabed ridges in layers behind the real terrain. Each layer moves
+// slower than the camera (par: 0 = fixed in the distance, 1 = like the world) and is faded into the water colour, so
+// the ocean has depth instead of being flat. Pure scenery: its own noise (never the real seabed ahead), no collision,
+// drawn before the darkness - so it shows nothing in the dark and leaks nothing.
+function drawBackdrop(ctx, game, x0, x1, y0, y1, px) {
+  const B = CONFIG.backdrop; if (!B || !B.on) return;
+  const ccx = (x0 + x1) / 2, ccy = (y0 + y1) / 2, step = Math.max(B.step, 4 * px);
+  const hill = (u, s) => Math.sin(u / 1700 + s) * 0.45 + Math.sin(u / 760 + s * 2.3) * 0.3 + Math.sin(u / 310 + s * 4.1) * 0.15 + Math.sin(u / 97 + s * 7.7) * 0.06;
+  for (const L of B.layers) { // far first
+    const ox = ccx * (1 - L.par), oy = ccy * (1 - L.par) * B.vertical; // shift so it moves at par x the camera
+    const top = L.depth - L.height + oy;
+    if (top - L.height > y1) continue;
+    ctx.beginPath(); ctx.moveTo(x0 - step, y1 + 10);
+    for (let x = x0 - step; x <= x1 + step; x += step) {
+      const u = (x - ox) / L.scale; // the layer's own coordinate
+      ctx.lineTo(x, L.depth + oy - L.height * (0.5 + hill(u, L.seed)) - Math.max(0, hill(u * 0.37, L.seed + 9) - 0.35) * L.peaks);
+    }
+    ctx.lineTo(x1 + step, y1 + 10); ctx.closePath();
+    const g = ctx.createLinearGradient(0, top, 0, top + L.fade);
+    g.addColorStop(0, `rgba(${L.color},${L.alpha})`); g.addColorStop(1, `rgba(${L.color},${(L.alpha * 1.25).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fill();
+  }
 }
 // A colour overlay along the seabed (CONFIG.seabed.overlay): bands that follow the floor - warm coral light in the
 // water just above it, rose then violet sinking into the ground - blended with 'soft-light' so the reef and the sand

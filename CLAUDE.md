@@ -759,7 +759,8 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   where the creature was when it spoke and stays there (a sound, not a live marker). Blue whales, humpbacks and
   dolphin pods say hello once when you come within `greet.range` x size (pod mates chime in, the whale may reply).
   The top-centre box (`Game.say`) is kept for game info: points, WANTED, warnings, test tools.
-- **Pixel-art look** (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` just before `drawModels`; V
+- **Pixel-art look - OFF for now, kept as a backup** (`CONFIG.pixelArt.on: false` at the user's request; V turns it on
+  in-game, set `on: true` to bring it back) (`src/pixel.js`, `CONFIG.pixelArt`, `pixelPass` called in `drawGame` just before `drawModels`; V
   toggles it): the world picture (darkness and glows included; the LINE renders - self-outline, holograms, sonar echo
   lines - are drawn after it at full resolution so they stay sharp) goes through a WebGL shader built from
   the usual pixel-art tricks (the steps are listed at the top of pixel.js): blocks of `size` (2) screen px (block average;
@@ -786,6 +787,10 @@ then open http://localhost:8123 (the `deep-echo` entry in `.claude/launch.json` 
   steps are relative to lightness - the water goes blue -> indigo -> navy instead of grey bands.
   **Colour shifts between bands from the surface down** (`bandHue`, `bandTop`): every darker band of a cool (water)
   colour turns its hue a little further, cyan -> teal-blue -> blue -> indigo (1.1 was too purple by 200 m; 0.6 is it).
+- **Underwater parallax** (`CONFIG.backdrop`, `drawBackdrop` in render.js): three layers of far-off seabed ridges behind
+  the real terrain, each following the camera at `par` (0.25 / 0.45 / 0.68) and faded into the water colour (further =
+  paler), so the ocean has depth. Pure scenery: its own noise (never the real seabed ahead), no collision, no sonar,
+  drawn before the darkness (gone in the deep) - it leaks nothing.
 - **Seabed colour overlay** (`CONFIG.seabed.overlay`, `drawSeabedGlow` in render.js): bands that follow the floor -
   warm coral light in the water just above it, rose then violet into the ground - blended `soft-light` over terrain,
   seabed skin, reef fish and reef decor (drawn now BEFORE the prey), fading with depth (`fullTo`/`fadeOver`/`minK`).
